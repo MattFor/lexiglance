@@ -33,6 +33,7 @@ namespace lexiglance::gui
 			MacApp,          // Lexiglance.app, from Lexiglance-macos.dmg
 			Deb,             // the lexiglance-amd64.deb package
 			Rpm,             // the lexiglance-x86_64.rpm package
+			Pacman,          // the AUR package: pacman updates it
 			Source,          // a build tree
 			Other,           // the .tar.gz, or a system or processor there are no releases for
 		};

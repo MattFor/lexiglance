@@ -1,0 +1,71 @@
+name: Packages
+
+# Puts a published release on winget and the AUR. release.yml runs it after publishing; run it by hand to retry.
+# Each part runs only once its secret is set: WINGET_TOKEN, a classic token with the public_repo scope (the account
+# needs a fork of microsoft/winget-pkgs), and AUR_SSH_PRIVATE_KEY, the private half of the key on the AUR account.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, such as v1.6.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  aur:
+    name: AUR
+    runs-on: ubuntu-24.04
+    env:
+      KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.KEY != ''
+      - name: Version
+        if: env.KEY != ''
+        run: sed -i "s/^pkgver=.*/pkgver=${TAG#v}/; s/^pkgrel=.*/pkgrel=1/" data/linux/PKGBUILD
+      # Sets sha256sums from the release's source, writes .SRCINFO and pushes; the first push makes the package.
+      # Pinned to a commit (v4.2.0): it gets the AUR key.
+      - uses: KSXGitHub/github-actions-deploy-aur@084b0d9b15415bf9cdb65d44dad1efe37a354050
+        if: env.KEY != ''
+        with:
+          pkgname: lexiglance
+          pkgbuild: data/linux/PKGBUILD
+          updpkgsums: true
+          commit_username: MattFor
+          commit_email: MattFor@users.noreply.github.com
+          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          commit_message: Lexiglance ${{ inputs.tag }}
+
+  winget:
+    name: winget
+    runs-on: ubuntu-24.04
+    env:
+      GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.GITHUB_TOKEN != ''
+      - name: Komac
+        if: env.GITHUB_TOKEN != ''
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSLO --retry 5 --retry-all-errors https://github.com/russellbanks/Komac/releases/download/v2.17.2/komac-2.17.2-x86_64-unknown-linux-gnu.tar.gz
+          echo "b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966  komac-2.17.2-x86_64-unknown-linux-gnu.tar.gz" | sha256sum -c
+          tar -xzf komac-2.17.2-x86_64-unknown-linux-gnu.tar.gz komac
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      # Made from the newest version in winget-pkgs (1.6.0 went in by hand).
+      - name: Submit
+        if: env.GITHUB_TOKEN != ''
+        run: >-
+          komac update MattFor.Lexiglance --version "${TAG#v}" --submit
+          --urls "https://github.com/MattFor/lexiglance/releases/download/$TAG/lexiglance-windows-setup.exe"
+          --release-notes-url "https://github.com/MattFor/lexiglance/releases/tag/$TAG"

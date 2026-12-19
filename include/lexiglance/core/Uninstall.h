@@ -21,6 +21,7 @@ namespace lexiglance::uninstall
 		MacApp,          // the macOS app bundle, Lexiglance.app
 		Deb,             // the .deb package, removed with apt-get
 		Rpm,             // the .rpm package, removed with rpm
+		Pacman,          // the AUR package, removed with pacman
 		Prefix,          // installed into a prefix: cmake --install, or the .tar.gz unpacked
 		BuildTree,       // runs where it was built; the build itself stays
 	};

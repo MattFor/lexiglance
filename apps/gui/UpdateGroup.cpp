@@ -74,9 +74,13 @@ namespace lexiglance::gui
 			{
 				return Kind::Deb;
 			}
-			// Asked of rpm once.
-			static const bool rpm = uninstall::plan( uninstall::Places::current(), true ).kind == uninstall::Kind::Rpm;
-			return rpm ? Kind::Rpm : Kind::Other;
+			// Asked of rpm and pacman once.
+			static const uninstall::Kind package = uninstall::plan( uninstall::Places::current(), true ).kind;
+			if ( package == uninstall::Kind::Rpm )
+			{
+				return Kind::Rpm;
+			}
+			return package == uninstall::Kind::Pacman ? Kind::Pacman : Kind::Other;
 #endif
 		}
 
@@ -120,6 +124,7 @@ namespace lexiglance::gui
 					return QStringLiteral( "lexiglance-amd64.deb" );
 				case Kind::Rpm:
 					return QStringLiteral( "lexiglance-x86_64.rpm" );
+				case Kind::Pacman:
 				case Kind::Source:
 				case Kind::Other:
 					break;
@@ -143,6 +148,8 @@ namespace lexiglance::gui
 					return QStringLiteral( "Installed from the .deb package: updates install the new package and ask for your password." );
 				case Kind::Rpm:
 					return QStringLiteral( "Installed from the .rpm package: updates install the new package and ask for your password." );
+				case Kind::Pacman:
+					return QStringLiteral( "Installed from the AUR: update it with your AUR helper, such as paru -Syu or yay -Syu." );
 				case Kind::Source:
 					return channel != "stable" ? QStringLiteral( "Built from source: update it with git pull and a rebuild, or use Install release to put the newest release in its place." )
 					                           : QStringLiteral( "Built from source: update it with git pull and a rebuild." );
@@ -629,6 +636,7 @@ rm -rf "$app.old" || true
 				return;
 			}
 
+			case Kind::Pacman:
 			case Kind::Source:
 			case Kind::Other:
 				setBusy( false );
@@ -658,7 +666,7 @@ rm -rf "$app.old" || true
 			}
 		}
 
-		update_->setVisible( kind != Kind::Source || devBuild( kind ) );
+		update_->setVisible( ( kind != Kind::Source && kind != Kind::Pacman ) || devBuild( kind ) );
 		if ( devBuild( kind ) )
 		{
 			update_->setText( latest_.isEmpty() ? QStringLiteral( "Install release" ) : QStringLiteral( "Install release %1" ).arg( latest_ ) );

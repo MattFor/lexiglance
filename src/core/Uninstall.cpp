@@ -134,6 +134,18 @@ namespace lexiglance::uninstall
 			return process::run( rpm, owner, true ) == 0 && process::run( rpm, installed, true ) == 0;
 		}
 
+		bool pacmanOwns( const fs::path& file )
+		{
+			const fs::path pacman = process::findProgram( "pacman" );
+			if ( pacman.empty() )
+			{
+				return false;
+			}
+			const std::array<std::string, 2> owner{ "-Qqo", file.string() };
+			const std::array<std::string, 2> installed{ "-Qq", "lexiglance" };
+			return process::run( pacman, owner, true ) == 0 && process::run( pacman, installed, true ) == 0;
+		}
+
 		// A service copied from share/lexiglance/services as docs/autostart.md shows, and what enabled it.
 		void addServices( const Places& places, std::vector<fs::path>& out )
 		{
@@ -259,6 +271,13 @@ namespace lexiglance::uninstall
 			out.where   = prefix;
 			out.package = { "rpm", "--erase", "lexiglance" };
 		}
+		// The AUR package: removing its files by hand would leave pacman's database wrong.
+		else if ( ( prefix == "/usr" || prefix.string().starts_with( "/usr/" ) ) && pacmanOwns( places.executable ) )
+		{
+			out.kind    = Kind::Pacman;
+			out.where   = prefix;
+			out.package = { "pacman", "--remove", "--noconfirm", "lexiglance" };
+		}
 		else
 		{
 			out.kind = Kind::Prefix;
@@ -332,6 +351,7 @@ namespace lexiglance::uninstall
 				break;
 			case Kind::Deb:
 			case Kind::Rpm:
+			case Kind::Pacman:
 				lines.push_back( std::format( "The lexiglance package (as root: {})", joined( plan.package, " " ) ) );
 				break;
 			case Kind::Prefix:

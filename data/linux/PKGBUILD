@@ -1,0 +1,33 @@
+# Maintainer: MattFor <MattFor at users dot noreply dot github dot com>
+# The AUR package. .github/workflows/packages.yml sets pkgver and sha256sums and pushes it at each release.
+pkgname=lexiglance
+pkgver=1.6.0
+pkgrel=1
+pkgdesc='System-wide pop-up dictionary compatible with Yomitan dictionaries'
+arch=('x86_64')
+url='https://github.com/MattFor/lexiglance'
+license=('MIT')
+depends=('at-spi2-core' 'cairo' 'curl' 'glib2' 'glibc' 'hicolor-icon-theme' 'libgcc' 'libstdc++' 'libx11' 'libxext'
+         'libxfixes' 'libxi' 'libxrandr' 'pango' 'qt6-base' 'wayland' 'zlib')
+makedepends=('cmake' 'ninja' 'pipewire')
+checkdepends=('ttf-dejavu')
+optdepends=('pipewire: native windows on GNOME and KDE Plasma Wayland'
+            'ffmpeg: play audio clips (or mpv, or mpg123)')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  # A release tarball has no .git, which would make it a dev build.
+  cmake -S "$pkgname-$pkgver" -B build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr \
+    -DLEXIGLANCE_CHANNEL=stable
+  cmake --build build
+}
+
+check() {
+  ctest --test-dir build --output-on-failure
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 "$pkgname-$pkgver/LICENSE" -t "$pkgdir/usr/share/licenses/$pkgname"
+}

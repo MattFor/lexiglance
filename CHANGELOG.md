@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Lexiglance is on winget: `winget install MattFor.Lexiglance` on Windows 10 and 11. It runs the same setup, so
+  Lexiglance still updates itself, and `winget upgrade` starts it again afterwards.
+
 ## [1.6.0] - 21:07 CET 19-12-2026
 
 ### Added
