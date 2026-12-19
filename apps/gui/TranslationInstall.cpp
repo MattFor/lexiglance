@@ -13,7 +13,9 @@
 #include <QFile>
 
 #include <algorithm>
+#include <filesystem>
 #include <memory>
+#include <system_error>
 
 namespace lexiglance::gui::translation_install
 {
@@ -22,17 +24,30 @@ namespace lexiglance::gui::translation_install
 	{
 
 		// Hugging Face keeps the ONNX files in the repository's onnx/ folder; they are kept beside the others here.
+		// source.spm comes from another repository when the model's own has none.
 		QUrl address( const lang::TranslationModel& model, std::string_view file )
 		{
-			const QString folder = file.ends_with( ".onnx" ) ? QStringLiteral( "onnx/" ) : QString();
-			return { QStringLiteral( "https://huggingface.co/%1/resolve/%2/%3%4" ).arg( qs( model.repository ), qs( model.revision ), folder, qs( file ) ) };
+			const bool    elsewhere = file == translate::source_vocabulary && !model.vocabulary_repository.empty();
+			const QString folder    = file.ends_with( ".onnx" ) ? QStringLiteral( "onnx/" ) : QString();
+			return { QStringLiteral( "https://huggingface.co/%1/resolve/%2/%3%4" )
+			                 .arg( qs( elsewhere ? model.vocabulary_repository : model.repository ), qs( elsewhere ? model.vocabulary_revision : model.revision ), folder, qs( file ) ) };
+		}
+
+		QString folderOf( const lang::TranslationModel& model )
+		{
+			return qs( ( paths::translationDir() / model.directory() ).string() );
 		}
 
 	} // namespace
 
+	const lang::TranslationModel& inUse( const lang::Language& language )
+	{
+		return translate::inUse( language, paths::translationDir() );
+	}
+
 	QString folder( const lang::Language& language )
 	{
-		return qs( ( paths::translationDir() / language.translationModel().directory() ).string() );
+		return folderOf( inUse( language ) );
 	}
 
 	QString remove( const lang::Language& language, std::optional<translate::Precision> precision )
@@ -43,7 +58,8 @@ namespace lexiglance::gui::translation_install
 		}
 		QDir where( folder( language ) );
 		// One precision only, while the other one is there to translate with: its weights go, the files both use stay.
-		if ( precision && installed( language, translate::otherPrecision( *precision ) ) )
+		const auto other = precision ? translate::otherPrecision( *precision ) : translate::Precision::Compact;
+		if ( precision && present( language, other ) == other )
 		{
 			for ( const std::string_view file : translate::weightFiles( *precision ) )
 			{
@@ -62,13 +78,28 @@ namespace lexiglance::gui::translation_install
 		return {};
 	}
 
+	void removeReplaced()
+	{
+		for ( const auto& directory : translate::replaced( lang::languages(), paths::translationDir() ) )
+		{
+			std::error_code ec;
+			std::filesystem::remove_all( directory, ec );
+			if ( ec )
+			{
+				log::warn( "translation: cannot delete {}, which a newer model replaces: {}", directory.string(), ec.message() );
+				continue;
+			}
+			log::info( "translation: deleted {}, which a newer model replaces", directory.string() );
+		}
+	}
+
 	bool installed( const lang::Language& language, translate::Precision precision )
 	{
 		if ( language.translationModel().empty() )
 		{
 			return false;
 		}
-		const QString where = folder( language );
+		const QString where = folderOf( language.translationModel() );
 		return std::ranges::all_of( translate::modelFiles( precision ), [&]( std::string_view file ) { return QFile::exists( where + "/" + qs( file ) ); } );
 	}
 
@@ -78,7 +109,7 @@ namespace lexiglance::gui::translation_install
 		{
 			return std::nullopt;
 		}
-		return translate::downloaded( paths::translationDir() / language.translationModel().directory(), wanted );
+		return translate::downloaded( paths::translationDir() / inUse( language ).directory(), wanted );
 	}
 
 	std::uint64_t size( const lang::TranslationModel& model, translate::Precision precision )
@@ -88,6 +119,10 @@ namespace lexiglance::gui::translation_install
 
 	translate::Precision precisionFor( const lang::Language& language, const config::TranslationSettings& settings )
 	{
+		if ( language.translationModel().compactOnly() )
+		{
+			return translate::Precision::Compact;
+		}
 		const auto asked = translate::precisionNamed( settings.modelFor( language.code() ) );
 		if ( std::ranges::any_of( settings.models, [&]( const config::LanguageModel& chosen ) { return chosen.language == language.code(); } ) )
 		{
@@ -101,7 +136,10 @@ namespace lexiglance::gui::translation_install
 		std::vector<Wanted> out;
 		for ( const lang::Language* language : languages )
 		{
-			out.push_back( { .language = language, .precision = precisionFor( *language, settings ) } );
+			if ( &inUse( *language ) == &language->translationModel() )
+			{
+				out.push_back( { .language = language, .precision = precisionFor( *language, settings ) } );
+			}
 		}
 		return out;
 	}
@@ -147,14 +185,35 @@ namespace lexiglance::gui::translation_install
 			{
 				continue;
 			}
-			const QString where = folder( *model.language );
-			for ( const std::string_view file : translate::modelFiles( model.precision ) )
-			{
+			const QString where = folderOf( model.language->translationModel() );
+			const auto    queue = [&]( std::string_view file ) {
 				const QString target = where + "/" + qs( file );
 				if ( ( again || !QFile::exists( target ) ) && std::ranges::none_of( out, [&]( const auto& queued ) { return queued.second == target; } ) )
 				{
 					out.emplace_back( address( model.language->translationModel(), file ), target );
 				}
+			};
+			std::ranges::for_each( translate::modelFiles( model.precision ), queue );
+			queue( translate::source_vocabulary );
+		}
+		return out;
+	}
+
+	bool optional( const QString& target )
+	{
+		return target.endsWith( "/" + qs( translate::source_vocabulary ) );
+	}
+
+	std::vector<std::pair<QUrl, QString>> missingVocabularies( std::span<const lang::Language* const> languages )
+	{
+		std::vector<std::pair<QUrl, QString>> out;
+		for ( const lang::Language* language : languages )
+		{
+			const QString target = folder( *language ) + "/" + qs( translate::source_vocabulary );
+			if ( !language->translationModel().empty() && present( *language, translate::Precision::Compact ) && !QFile::exists( target ) &&
+			     std::ranges::none_of( out, [&]( const auto& queued ) { return queued.second == target; } ) )
+			{
+				out.emplace_back( address( inUse( *language ), translate::source_vocabulary ), target );
 			}
 		}
 		return out;
@@ -207,6 +266,7 @@ namespace lexiglance::gui::translation_install
 		done_ = std::move( done );
 		if ( list.empty() )
 		{
+			removeReplaced();
 			client_->call( "translation.reload" );
 			finish( {} );
 			return;
@@ -238,8 +298,8 @@ namespace lexiglance::gui::translation_install
 							progress( done_bytes, known ? all : 0 );
 						}
 					},
-					[this, remaining, failure, runtime, archive, unpack, redist]( const QString& error ) {
-						if ( !error.isEmpty() )
+					[this, remaining, failure, runtime, archive, unpack, redist, needed = !optional( list[index].second )]( const QString& error ) {
+						if ( !error.isEmpty() && needed )
 						{
 							*failure = error;
 						}
@@ -262,6 +322,7 @@ namespace lexiglance::gui::translation_install
 							finish( *failure );
 							return;
 						}
+						removeReplaced();
 						// Microsoft's runtime, which came along: installed, then the daemon starts again to find it.
 						if ( !redist.isEmpty() )
 						{
@@ -278,6 +339,32 @@ namespace lexiglance::gui::translation_install
 						finish( {} );
 					}
 			);
+		}
+	}
+
+	void Installer::fetchVocabularies( std::span<const lang::Language* const> languages )
+	{
+		const auto list = missingVocabularies( languages );
+		if ( fetching_ || list.empty() )
+		{
+			return;
+		}
+		fetching_      = true;
+		auto remaining = std::make_shared<std::size_t>( list.size() );
+		auto arrived   = std::make_shared<bool>( false );
+		for ( const auto& [url, target] : list )
+		{
+			downloader_->download( url, target, {}, [this, remaining, arrived]( const QString& error ) {
+				*arrived = *arrived || error.isEmpty();
+				if ( --*remaining == 0 )
+				{
+					fetching_ = false;
+					if ( *arrived )
+					{
+						client_->call( "translation.reload" );
+					}
+				}
+			} );
 		}
 	}
 

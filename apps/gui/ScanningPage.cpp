@@ -65,6 +65,30 @@ namespace lexiglance::gui
 			return label;
 		}
 
+		// A length key: none, or a key held with the trigger that is not one of its own, the sentence key, the other
+		// length key or a mouse button (the same rule as config::lengthKeys).
+		void fillLengthKey( QComboBox* combo, const std::string& current, const config::KeyChord& taken )
+		{
+			const QSignalBlocker blocker( combo );
+			const auto           chosen = config::parseKey( current );
+			combo->clear();
+			combo->addItem( QStringLiteral( "None" ), QString() );
+			for ( const std::string_view name : config::keyNames() )
+			{
+				const auto group = config::parseKey( name );
+				if ( !group || group->empty() || std::ranges::any_of( *group, config::isMouseButton ) || config::extraKey( name, taken ).empty() )
+				{
+					continue;
+				}
+				// Kept by its canonical name when it is one key ("Shift_R").
+				combo->addItem( qs( config::displayName( name ) ), qs( group->size() == 1 ? config::keyName( group->front() ) : name ) );
+				if ( chosen && *chosen == *group )
+				{
+					combo->setCurrentIndex( combo->count() - 1 );
+				}
+			}
+		}
+
 	} // namespace
 
 	ScanningPage::ScanningPage( const Context& context, QWidget* parent ) :
@@ -82,6 +106,8 @@ namespace lexiglance::gui
 		preferred_( new QComboBox() ),
 		wheel_( new QCheckBox( QStringLiteral( "Scroll wheel selects more or fewer characters while you hold the trigger" ) ) ),
 		wheel_lock_( new QCheckBox( QStringLiteral( "Stop the window underneath from scrolling too (uses a mouse hook some anti-cheats dislike)" ) ) ),
+		longer_( new QComboBox() ),
+		shorter_( new QComboBox() ),
 		selection_( new QComboBox() ),
 		ignored_( new QPlainTextEdit() ),
 		add_window_( new QPushButton() ),
@@ -93,12 +119,22 @@ namespace lexiglance::gui
 		layout->setContentsMargins( 24, 20, 24, 20 );
 		layout->setSpacing( 14 );
 
-		auto* trigger_box = new QGroupBox( QStringLiteral( "Trigger" ) );
-		auto* trigger     = new QVBoxLayout( trigger_box );
-		trigger->addWidget( note( QStringLiteral(
-				"Hold these keys together and point at text to look it up. Lexiglance only watches the keys: other applications and games "
-				"still get every key press."
-		) ) );
+		// There the keys come from GNOME's global shortcuts and native windows from its screen sharing.
+		const bool gnome_wayland = qEnvironmentVariableIsSet( "WAYLAND_DISPLAY" ) && qEnvironmentVariable( "XDG_CURRENT_DESKTOP" ).contains( QStringLiteral( "GNOME" ) );
+		auto*      trigger_box   = new QGroupBox( QStringLiteral( "Trigger" ) );
+		auto*      trigger       = new QVBoxLayout( trigger_box );
+		trigger->addWidget( note(
+				gnome_wayland ? QStringLiteral(
+										"Hold these keys together and point at text to look it up. On Wayland they are a GNOME shortcut: the last key of the "
+										"chord no longer reaches other applications, and over native Wayland windows a chord of modifier keys is a switch, "
+										"pressed once to start and again to stop. Check health on the Overview page says whether this GNOME has such "
+										"shortcuts."
+								)
+				              : QStringLiteral(
+										"Hold these keys together and point at text to look it up. Lexiglance only watches the keys: other applications and "
+										"games still get every key press."
+								)
+		) );
 		auto* row = new QHBoxLayout();
 		for ( std::size_t i = 0; i < keys_.size(); ++i )
 		{
@@ -164,6 +200,22 @@ namespace lexiglance::gui
 		form->addRow( known_languages_ );
 		form->addRow( wheel_ );
 		form->addRow( wheel_lock_ );
+		auto* length_row  = new QWidget();
+		auto* length_keys = new QHBoxLayout( length_row );
+		length_keys->setContentsMargins( 0, 0, 0, 0 );
+		longer_->setMinimumWidth( 130 );
+		shorter_->setMinimumWidth( 130 );
+		length_keys->addWidget( new QLabel( QStringLiteral( "Longer" ) ) );
+		length_keys->addWidget( longer_ );
+		length_keys->addSpacing( 12 );
+		length_keys->addWidget( new QLabel( QStringLiteral( "Shorter" ) ) );
+		length_keys->addWidget( shorter_ );
+		length_keys->addStretch( 1 );
+		length_row->setToolTip( QStringLiteral(
+				"Each press makes the looked-up text one character longer or shorter, as the wheel does. Lexiglance only watches "
+				"these keys, so the window underneath gets them too: the defaults type nothing and games leave them unbound."
+		) );
+		form->addRow( QStringLiteral( "Length keys (with the trigger)" ), length_row );
 #ifdef Q_OS_WIN
 		// Windows applications answer UI Automation without being asked.
 		form->setRowVisible( accessibility_, false );
@@ -180,8 +232,27 @@ namespace lexiglance::gui
 				"window underneath from scrolling needs the Accessibility permission too."
 		) ) );
 #else
-		// X11 grabs the two wheel buttons instead, which needs nothing of the user.
-		form->setRowVisible( wheel_lock_, false );
+		// X11 grabs the two wheel buttons regardless. Native windows on GNOME and KDE Wayland are out of its reach: there a
+		// window of ours covers them while the popup is open, which also eats a click. On a real X server the box asks for
+		// the best-effort reset against smooth scrolling. Elsewhere nothing: the Hyprland backend keeps the wheel itself,
+		// and the reset was not measured under XWayland.
+		const bool kde_wayland = qEnvironmentVariableIsSet( "WAYLAND_DISPLAY" ) && qEnvironmentVariable( "XDG_CURRENT_DESKTOP" ).contains( QStringLiteral( "KDE" ) );
+		if ( gnome_wayland || kde_wayland )
+		{
+			wheel_lock_->setText( QStringLiteral( "Stop the window underneath from scrolling too (a click outside the popup then only closes it)" ) );
+		}
+		else
+		{
+			wheel_lock_->setText( QStringLiteral( "Try to stop games from scrolling too (best effort)" ) );
+			wheel_lock_->setToolTip( QStringLiteral(
+					"Some games, CS2 among them, read the wheel before Lexiglance can keep it. With this on, the window under the "
+					"pointer is told that the pointer left it and came back, and it then drops the turn. A fast turn can still get "
+					"through, and the window can miss one scroll of its own after each lookup. The length keys always work."
+			) );
+		}
+		form->setRowVisible( wheel_lock_, gnome_wayland || kde_wayland || qEnvironmentVariableIsEmpty( "WAYLAND_DISPLAY" ) );
+		// Keys reach Lexiglance there through GNOME's shortcuts, and none is made for these.
+		form->setRowVisible( length_row, !gnome_wayland );
 		form->addRow( note( QStringLiteral(
 				"GTK, Qt, Firefox and LibreOffice expose their text on their own. Chromium-based browsers and Electron apps need "
 				"--force-renderer-accessibility. Looking up selections works everywhere, including terminals."
@@ -307,6 +378,23 @@ namespace lexiglance::gui
 			settings().config().scan.wheel_lock = v;
 			commit();
 		} );
+		for ( QComboBox* combo : { longer_, shorter_ } )
+		{
+			// Queued: the lists are filled again, the one that sent the signal too.
+			connect(
+					combo,
+					&QComboBox::currentIndexChanged,
+					this,
+					[this, commit, combo] {
+						auto& scan                                                = settings().config().scan;
+						( combo == longer_ ? scan.longer_key : scan.shorter_key ) = ss( combo->currentData().toString() );
+						// Each list leaves out the key the other has.
+						fillLengthKeys();
+						commit();
+					},
+					Qt::QueuedConnection
+			);
+		}
 		connect( accessibility_, &QCheckBox::toggled, this, [this, commit]( bool v ) {
 			settings().config().scan.accessibility = v;
 			commit();
@@ -433,6 +521,7 @@ namespace lexiglance::gui
 		wheel_->setChecked( scan.wheel_length );
 		wheel_lock_->setChecked( scan.wheel_lock );
 		wheel_lock_->setEnabled( scan.wheel_length );
+		fillLengthKeys();
 		selection_->setCurrentIndex( selectionIndex( scan.selection ) );
 
 		QStringList patterns;
@@ -453,6 +542,20 @@ namespace lexiglance::gui
 		{
 			settings().commit();
 		}
+	}
+
+	void ScanningPage::fillLengthKeys()
+	{
+		const auto& config = settings().config();
+		auto        taken  = config::parseChord( config.scan.trigger ).value_or( config::KeyChord{} );
+		taken.push_back( config::parseKey( config.translation.sentence_key ).value_or( config::KeyGroup{} ) );
+		const auto with = [&]( const std::string& other ) {
+			auto chord = taken;
+			chord.push_back( config::parseKey( other ).value_or( config::KeyGroup{} ) );
+			return chord;
+		};
+		fillLengthKey( longer_, config.scan.longer_key, with( config.scan.shorter_key ) );
+		fillLengthKey( shorter_, config.scan.shorter_key, with( config.scan.longer_key ) );
 	}
 
 	void ScanningPage::updateAddWindow()

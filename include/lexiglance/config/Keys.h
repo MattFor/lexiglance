@@ -61,6 +61,19 @@ namespace lexiglance::config
 	// or unknown, or the chord has one of its keys already (it would always be held with it).
 	[[nodiscard]] KeyGroup extraKey( std::string_view name, const KeyChord& chord );
 
+	// The keys that make the looked-up text longer and shorter while the trigger is held, as the wheel does.
+	struct LengthKeys
+	{
+		KeyGroup longer;
+		KeyGroup shorter;
+
+		// For a key that just went down: +1 (longer), -1 (shorter) or 0.
+		[[nodiscard]] int step( Key key ) const noexcept;
+	};
+
+	// None for a key of the trigger, the sentence key, a mouse button or the longer key again.
+	[[nodiscard]] LengthKeys lengthKeys( std::string_view longer, std::string_view shorter, const KeyChord& chord, const KeyGroup& sentence );
+
 	[[nodiscard]] std::string_view keyName( Key key ) noexcept;
 
 	// keyName as this platform's users know the key: "Left Super" on X11, "Left Win" on Windows,

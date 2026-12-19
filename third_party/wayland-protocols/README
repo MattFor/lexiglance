@@ -1,0 +1,11 @@
+Wayland protocol descriptions for the native Wayland backend (src/platform/linux/wayland). wayland-scanner turns
+them into C at configure time. They are kept here because distributions ship them in different versions or not at
+all. Each file carries its own licence (MIT or BSD-3-Clause) in its <copyright> element.
+
+File                               Source                                       Version
+hyprland-global-shortcuts-v1.xml   github.com/hyprwm/hyprland-protocols         main, 2026-12-19
+wlr-layer-shell-unstable-v1.xml    gitlab.freedesktop.org/wlroots/wlr-protocols r112.a741f0a (Arch wlr-protocols)
+wlr-screencopy-unstable-v1.xml     gitlab.freedesktop.org/wlroots/wlr-protocols r112.a741f0a
+wlr-data-control-unstable-v1.xml   gitlab.freedesktop.org/wlroots/wlr-protocols r112.a741f0a
+xdg-shell.xml                      wayland-protocols, stable                    1.50 (named by wlr-layer-shell)
+viewporter.xml                     wayland-protocols, stable                    1.50

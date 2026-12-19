@@ -1,0 +1,46 @@
+game	セーブデータを読み込みますか？	Do you want to load the save data?|Load save data?
+game	冒険者よ、武器を選べ！	Adventurer, choose your weapon!
+game	新しい仲間が加わりました。	A new companion has joined.|A new ally has joined the party.
+game	体力が足りません。	Not enough stamina.|You don't have enough HP.
+game	敵を全て倒すとクリアです。	Defeat all the enemies to clear the stage.|Defeat all enemies to clear.
+game	アイテムを使用しますか？	Do you want to use the item?|Use the item?
+game	設定を初期化してもよろしいですか？	Are you sure you want to reset the settings?|Is it okay to reset the settings?
+game	通信エラーが発生したため、タイトルに戻ります。	A communication error has occurred, so you will be returned to the title screen.|Returning to the title screen due to a communication error.
+game	残り時間はあと三十秒です。	There are thirty seconds left.|Thirty seconds remaining.
+game	村の北にある洞窟で、珍しい鉱石が採れるらしい。	Apparently rare ore can be mined in the cave north of the village.|I hear you can get rare ore in the cave to the north of the village.
+game	鍵がかかっていて開かない。	It's locked and won't open.
+game	魔王を倒すために旅に出る。	I set out on a journey to defeat the Demon King.|Setting out on a journey to defeat the Demon Lord.
+talk	ここから先は危険だから、引き返したほうがいい。	It's dangerous from here on, so you should turn back.|It's dangerous beyond this point, so we'd better turn back.
+talk	お前、本気で言ってるのか？	Are you serious?|Are you saying that seriously?
+talk	ごめん、ちょっと遅れる。	Sorry, I'll be a little late.|Sorry, I'm going to be a bit late.
+talk	別にあんたのためじゃないんだからね。	It's not like I did it for you.|It's not for your sake or anything.
+talk	昨日の夜、変な夢を見たんだ。	I had a strange dream last night.|I had a weird dream last night.
+talk	もう一度だけチャンスをください。	Please give me just one more chance.|Please give me one more chance.
+talk	彼は何も言わずに部屋を出ていった。	He left the room without saying anything.|He walked out of the room without a word.
+talk	なんでそんなこと言うの？	Why would you say something like that?|Why do you say that?
+talk	明日の放課後、屋上に来てくれないか。	Could you come to the rooftop after school tomorrow?|Will you come to the roof after school tomorrow?
+talk	この町には昔から伝わる言い伝えがある。	There is a legend that has been passed down in this town since long ago.|This town has an old legend.
+talk	やばい、財布忘れた。	Oh no, I forgot my wallet.|Crap, I forgot my wallet.
+talk	先輩、一緒に帰りませんか？	Senpai, shall we go home together?|Senpai, would you like to walk home together?
+talk	彼女の笑顔を見ると、胸が苦しくなる。	When I see her smile, my chest tightens.|Seeing her smile makes my heart ache.
+talk	確かにここに置いたはずなのに、どこにもない。	I'm sure I put it here, but it's nowhere to be found.|I definitely left it here, but it's gone.
+talk	お腹すいたから、なんか食べに行こうよ。	I'm hungry, so let's go eat something.|I'm hungry, let's go get something to eat.
+talk	こんなことになるなんて、信じられない…	I can't believe it would come to this...|I can't believe this is happening...
+talk	あいつには絶対に負けたくない。	I absolutely don't want to lose to him.|I never want to lose to that guy.
+talk	雨が降りそうだから、傘を持っていきなさい。	It looks like it's going to rain, so take an umbrella.|It looks like rain, so take an umbrella with you.
+talk	兄さんはいつも私のことを子供扱いする。	My brother always treats me like a child.|My big brother always treats me like a kid.
+talk	何を考えているのか、さっぱりわからない。	I have no idea what you're thinking.|I have no idea what he's thinking.
+talk	よろしくお願いします。	Nice to meet you.|I look forward to working with you.
+talk	気をつけて、この先に罠がある。	Be careful, there's a trap ahead.
+talk	次の電車は何時に来ますか？	What time does the next train come?|What time is the next train?
+talk	ねえ、聞いてる？	Hey, are you listening?
+talk	彼女は窓の外をぼんやりと眺めていた。	She was gazing absently out the window.|She was staring blankly out the window.
+talk	俺に任せろ。	Leave it to me.
+talk	どうして黙っていたんですか。	Why did you keep quiet?|Why didn't you say anything?
+talk	助けてくれてありがとう。	Thank you for helping me.|Thanks for saving me.
+chat	おつかれー、また明日ね	good work, see you tomorrow|thanks for today, see you tomorrow
+chat	草	lol
+chat	ナイス、今の上手かった	nice, that was good|nice, that was skillful just now
+chat	ごめんミスった	sorry, I messed up|sorry, my mistake
+chat	まじでやばくない？	isn't that seriously crazy?|seriously, isn't that bad?
+chat	回復おねがい	heal me please|heal please

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <format>
 #include <fstream>
 #include <string>
@@ -89,6 +90,63 @@ namespace lexiglance::platform
 			return rect.empty() ? std::nullopt : std::optional<Rect>( rect );
 		}
 
+		// Where an application measures places from: the screen, or (native Wayland windows) the window's top-left
+		// corner, which Firefox counts in device pixels.
+		struct Space
+		{
+			AtspiCoordType type = ATSPI_COORD_TYPE_SCREEN;
+			Point          origin;
+			double         scale = 1.0;
+
+			[[nodiscard]] Point in( Point p ) const noexcept
+			{
+				return { .x = static_cast<int>( std::lround( ( p.x - origin.x ) * scale ) ), .y = static_cast<int>( std::lround( ( p.y - origin.y ) * scale ) ) };
+			}
+
+			[[nodiscard]] std::optional<Rect> out( std::optional<Rect> r ) const noexcept
+			{
+				if ( !r || type == ATSPI_COORD_TYPE_SCREEN )
+				{
+					return r;
+				}
+				const int x0 = static_cast<int>( std::floor( r->x / scale ) );
+				const int y0 = static_cast<int>( std::floor( r->y / scale ) );
+				const int x1 = static_cast<int>( std::ceil( ( r->x + r->width ) / scale ) );
+				const int y1 = static_cast<int>( std::ceil( ( r->y + r->height ) / scale ) );
+				return Rect{ .x = origin.x + x0, .y = origin.y + y0, .width = x1 - x0, .height = y1 - y0 };
+			}
+		};
+
+		Space spaceOf( const WindowInfo& window, AtspiAccessible* application )
+		{
+			if ( !window.native )
+			{
+				return {};
+			}
+			gchar*     toolkit = atspi_accessible_get_toolkit_name( application, nullptr );
+			const bool device  = toolkit != nullptr && std::string_view( toolkit ) == "Gecko";
+			g_free( toolkit );
+			return { .type = ATSPI_COORD_TYPE_WINDOW, .origin = window.origin, .scale = device ? window.scale : 1.0 };
+		}
+
+		// GTK 4 answers no to every point in window coordinates: those are checked against the extents.
+		bool contains( AtspiComponent* component, Point point, AtspiCoordType type, ErrorSink& error )
+		{
+			if ( type == ATSPI_COORD_TYPE_SCREEN )
+			{
+				return atspi_component_contains( component, point.x, point.y, type, error.out() ) != 0;
+			}
+			const auto extents = toRect( atspi_component_get_extents( component, type, error.out() ) );
+			return extents && extents->contains( point );
+		}
+
+		// What bounds() needs of a capture.
+		struct Handle
+		{
+			Ref<AtspiText> text;
+			Space          space;
+		};
+
 		// Screen readers set org.a11y.Status.IsEnabled; toolkits such as Qt and Chromium only export their accessibility tree
 		// once it is true.
 		bool enableToolkitAccessibility()
@@ -131,8 +189,9 @@ namespace lexiglance::platform
 		class AtspiCapture final : public TextCapture
 		{
 		public:
-			explicit AtspiCapture( bool enable_accessibility ) :
-				toolkits_asked_( enable_accessibility )
+			AtspiCapture( bool enable_accessibility, bool x11_windows_only ) :
+				toolkits_asked_( enable_accessibility ),
+				x11_windows_only_( x11_windows_only )
 			{
 				if ( atspi_init() > 1 )
 				{
@@ -168,7 +227,7 @@ namespace lexiglance::platform
 			std::optional<CapturedText> capture( Point point, const WindowInfo& window, CaptureScope scope ) override
 			{
 				const std::size_t max_chars = scope.characters;
-				if ( !desktop_ )
+				if ( !desktop_ || ( x11_windows_only_ && window.id == 0 ) )
 				{
 					return std::nullopt;
 				}
@@ -179,17 +238,19 @@ namespace lexiglance::platform
 				deadline_ = Clock::now() + capture_budget;
 
 				// Without a PID any application's window under the point would match, even one hidden behind this one.
-				auto target = window.pid != 0 || window.id == 0 ? windowAt( point, window.pid ) : Ref<AtspiAccessible>();
+				Space space;
+				auto  target = window.pid != 0 || window.id == 0 ? windowAt( point, window, space ) : Ref<AtspiAccessible>();
 				if ( !target && window.active )
 				{
 					// Flatpak: _NET_WM_PID is the sandbox's PID (or missing), and the bus reports that of xdg-dbus-proxy; a window
 					// without a PID is matched by being active. Only then: another window over it would read the text it hides.
-					target = windowAt( point, window.pid, true );
+					target = windowAt( point, window, space, true );
 				}
 				if ( !target )
 				{
 					return std::nullopt;
 				}
+				const Point at = space.in( point );
 
 				// Descend to the deepest element under the pointer.
 				ErrorSink error;
@@ -200,7 +261,7 @@ namespace lexiglance::platform
 					{
 						break;
 					}
-					Ref<AtspiAccessible> child( atspi_component_get_accessible_at_point( component.get(), point.x, point.y, ATSPI_COORD_TYPE_SCREEN, error.out() ) );
+					Ref<AtspiAccessible> child( atspi_component_get_accessible_at_point( component.get(), at.x, at.y, space.type, error.out() ) );
 					if ( !child || child.get() == target.get() )
 					{
 						break;
@@ -221,7 +282,7 @@ namespace lexiglance::platform
 				{
 					// GTK notebooks (tabbed editors and terminals) do not hit-test their pages.
 					int budget = 256;
-					if ( const auto found = searchText( target.get(), point, 0, budget ) )
+					if ( const auto found = searchText( target.get(), at, space.type, 0, budget ) )
 					{
 						text.reset( atspi_accessible_get_text_iface( found.get() ) );
 					}
@@ -236,21 +297,36 @@ namespace lexiglance::platform
 					return std::nullopt;
 				}
 
-				const int offset = atspi_text_get_offset_at_point( text.get(), point.x, point.y, ATSPI_COORD_TYPE_SCREEN, error.out() );
+				int offset = atspi_text_get_offset_at_point( text.get(), at.x, at.y, space.type, error.out() );
 				if ( offset < 0 || error.failed() )
 				{
 					return std::nullopt;
 				}
 
-				// Toolkits report the nearest character even past the end of a line; require the pointer to be on it.
-				const auto character = toRect( atspi_text_get_character_extents( text.get(), offset, ATSPI_COORD_TYPE_SCREEN, error.out() ) );
-				if ( character )
+				// Toolkits report the nearest character even past the end of a line; require the pointer to be on it. GTK 4 at
+				// fractional scales hit-tests a few pixels beside the boxes it gives: a neighbour under the pointer counts.
+				const auto box = [&]( int index ) {
+					auto r = space.out( toRect( atspi_text_get_character_extents( text.get(), index, space.type, error.out() ) ) );
+					return r ? std::optional<Rect>( Rect{ .x = r->x - 2, .y = r->y - 2, .width = r->width + 4, .height = r->height + 4 } ) : r;
+				};
+				auto character = space.out( toRect( atspi_text_get_character_extents( text.get(), offset, space.type, error.out() ) ) );
+				if ( const auto slack = box( offset ); slack && !slack->contains( point ) )
 				{
-					const Rect slack{ .x = character->x - 2, .y = character->y - 2, .width = character->width + 4, .height = character->height + 4 };
-					if ( !slack.contains( point ) )
+					std::optional<int> neighbour;
+					for ( const int index : { offset - 1, offset + 1 } )
+					{
+						if ( const auto other = index >= 0 && space.type != ATSPI_COORD_TYPE_SCREEN ? box( index ) : std::nullopt; other && other->contains( point ) )
+						{
+							neighbour = index;
+							break;
+						}
+					}
+					if ( !neighbour )
 					{
 						return std::nullopt;
 					}
+					offset    = *neighbour;
+					character = space.out( toRect( atspi_text_get_character_extents( text.get(), offset, space.type, error.out() ) ) );
 				}
 
 				// Firefox reads nothing at all when asked for more than there is: the end of every short paragraph went unread.
@@ -286,29 +362,31 @@ namespace lexiglance::platform
 					}
 				}
 
-				captured.handle = std::shared_ptr<void>( text.release(), []( void* object ) { g_object_unref( object ); } );
+				captured.handle = std::make_shared<Handle>( Handle{ .text = std::move( text ), .space = space } );
 				return captured;
 			}
 
 			std::optional<Rect> bounds( const CapturedText& captured, std::size_t length ) override
 			{
-				auto* text = static_cast<AtspiText*>( captured.handle.get() );
-				if ( text == nullptr || length == 0 )
+				const auto* handle = static_cast<const Handle*>( captured.handle.get() );
+				if ( handle == nullptr || length == 0 )
 				{
 					return std::nullopt;
 				}
+				AtspiText*   text  = handle->text.get();
+				const Space& space = handle->space;
 
 				ErrorSink  error;
 				const auto start = std::max( 0, captured.offset - static_cast<gint>( captured.rewound ) );
 				const auto end   = start + static_cast<gint>( length );
-				if ( auto range = toRect( atspi_text_get_range_extents( text, start, end, ATSPI_COORD_TYPE_SCREEN, error.out() ) ) )
+				if ( auto range = space.out( toRect( atspi_text_get_range_extents( text, start, end, space.type, error.out() ) ) ) )
 				{
 					return range;
 				}
 
 				// Some toolkits do not implement range extents: join the first and last character boxes.
-				const auto first = toRect( atspi_text_get_character_extents( text, start, ATSPI_COORD_TYPE_SCREEN, error.out() ) );
-				const auto last  = toRect( atspi_text_get_character_extents( text, end - 1, ATSPI_COORD_TYPE_SCREEN, error.out() ) );
+				const auto first = space.out( toRect( atspi_text_get_character_extents( text, start, space.type, error.out() ) ) );
+				const auto last  = space.out( toRect( atspi_text_get_character_extents( text, end - 1, space.type, error.out() ) ) );
 				if ( !first || !last || last->y != first->y )
 				{
 					return first;
@@ -424,7 +502,7 @@ namespace lexiglance::platform
 
 			// The showing element with text under the point, found by walking the tree where hit-testing stops. Page tabs are
 			// entered regardless of their extents, which cover only the tab label (or nothing).
-			Ref<AtspiAccessible> searchText( AtspiAccessible* node, Point point, int depth, int& budget )
+			Ref<AtspiAccessible> searchText( AtspiAccessible* node, Point point, AtspiCoordType type, int depth, int& budget )
 			{
 				ErrorSink  error;
 				const auto count = std::min( atspi_accessible_get_child_count( node, error.out() ), 64 );
@@ -438,7 +516,7 @@ namespace lexiglance::platform
 						continue;
 					}
 					const Ref<AtspiComponent> component( atspi_accessible_get_component_iface( child.get() ) );
-					const bool                inside = component && atspi_component_contains( component.get(), point.x, point.y, ATSPI_COORD_TYPE_SCREEN, error.out() ) != 0;
+					const bool                inside = component && contains( component.get(), point, type, error );
 					if ( !inside && atspi_accessible_get_role( child.get(), error.out() ) != ATSPI_ROLE_PAGE_TAB )
 					{
 						continue;
@@ -449,7 +527,7 @@ namespace lexiglance::platform
 					}
 					if ( depth < 12 )
 					{
-						if ( auto found = searchText( child.get(), point, depth + 1, budget ) )
+						if ( auto found = searchText( child.get(), point, type, depth + 1, budget ) )
 						{
 							return found;
 						}
@@ -459,11 +537,13 @@ namespace lexiglance::platform
 			}
 
 			// The showing top-level window containing the point, preferring the active one. With `proxy`, only an active window
-			// is taken, and with a `pid` only one of an application behind xdg-dbus-proxy.
-			Ref<AtspiAccessible> windowAt( Point point, std::uint32_t pid, bool proxy = false )
+			// is taken, and with a `pid` only one of an application behind xdg-dbus-proxy. `space`: where its application
+			// measures from.
+			Ref<AtspiAccessible> windowAt( Point point, const WindowInfo& info, Space& space, bool proxy = false )
 			{
-				ErrorSink  error;
-				const auto applications = atspi_accessible_get_child_count( desktop_.get(), error.out() );
+				const std::uint32_t pid = info.pid;
+				ErrorSink           error;
+				const auto          applications = atspi_accessible_get_child_count( desktop_.get(), error.out() );
 				if ( applications != known_applications_ )
 				{
 					pids_.clear();
@@ -481,7 +561,11 @@ namespace lexiglance::platform
 						continue;
 					}
 
-					const auto windows = atspi_accessible_get_child_count( application.get(), error.out() );
+					// A native window's application only knows places in its windows, so they can't be told apart by the point
+					// (Firefox even sizes them in other units than their content): its active window is taken, else the first.
+					const Space here    = spaceOf( info, application.get() );
+					const Point at      = here.in( point );
+					const auto  windows = atspi_accessible_get_child_count( application.get(), error.out() );
 					for ( int j = 0; j < windows; ++j )
 					{
 						Ref<AtspiAccessible>     window( atspi_accessible_get_child_at_index( application.get(), j, error.out() ) );
@@ -497,7 +581,7 @@ namespace lexiglance::platform
 							continue;
 						}
 						const Ref<AtspiComponent> component( atspi_accessible_get_component_iface( window.get() ) );
-						if ( !component || atspi_component_contains( component.get(), point.x, point.y, ATSPI_COORD_TYPE_SCREEN, error.out() ) == 0 )
+						if ( !component || ( here.type == ATSPI_COORD_TYPE_SCREEN && !contains( component.get(), at, here.type, error ) ) )
 						{
 							continue;
 						}
@@ -505,6 +589,7 @@ namespace lexiglance::platform
 						{
 							best        = std::move( window );
 							best_active = active;
+							space       = here;
 						}
 					}
 				}
@@ -519,13 +604,14 @@ namespace lexiglance::platform
 			std::uint64_t                                       dispatched_       = 0;
 			bool                                                toolkits_asked_   = false;
 			bool                                                toolkits_enabled_ = false;
+			bool                                                x11_windows_only_ = false;
 		};
 
 	} // namespace
 
-	std::unique_ptr<TextCapture> createAtspiCapture( bool enable_accessibility )
+	std::unique_ptr<TextCapture> createAtspiCapture( bool enable_accessibility, bool x11_windows_only )
 	{
-		return std::make_unique<AtspiCapture>( enable_accessibility );
+		return std::make_unique<AtspiCapture>( enable_accessibility, x11_windows_only );
 	}
 
 } // namespace lexiglance::platform

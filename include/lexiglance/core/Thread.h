@@ -74,16 +74,21 @@ namespace lexiglance
 	};
 
 	// Single slot channel where a newer value replaces an unconsumed one. Used between pipeline stages so that fast
-	// pointer movement never builds a backlog: only the latest request is ever processed.
+	// pointer movement never builds a backlog: only the latest request is ever processed. A value posted with `keep`
+	// (a key press) is never replaced: it waits its turn, and the slot is behind it.
 	template <typename T>
 	class Mailbox
 	{
 	public:
-		void post( T value )
+		void post( T value, bool keep = false )
 		{
 			{
 				const std::scoped_lock lock( mutex_ );
-				slot_ = std::move( value );
+				if ( !queue_.empty() && !queue_.back().second )
+				{
+					queue_.pop_back();
+				}
+				queue_.emplace_back( std::move( value ), keep );
 			}
 			ready_.notify_one();
 		}
@@ -91,28 +96,35 @@ namespace lexiglance
 		[[nodiscard]] std::optional<T> wait( const std::stop_token& stop )
 		{
 			std::unique_lock lock( mutex_ );
-			if ( !ready_.wait( lock, stop, [this] { return slot_.has_value(); } ) )
+			if ( !ready_.wait( lock, stop, [this] { return !queue_.empty(); } ) )
 			{
 				return std::nullopt;
 			}
-			return std::exchange( slot_, std::nullopt );
+			return take();
 		}
 
 		// As wait(), but gives up after `timeout`.
 		[[nodiscard]] std::optional<T> wait( const std::stop_token& stop, std::chrono::milliseconds timeout )
 		{
 			std::unique_lock lock( mutex_ );
-			if ( !ready_.wait_for( lock, stop, timeout, [this] { return slot_.has_value(); } ) )
+			if ( !ready_.wait_for( lock, stop, timeout, [this] { return !queue_.empty(); } ) )
 			{
 				return std::nullopt;
 			}
-			return std::exchange( slot_, std::nullopt );
+			return take();
 		}
 
 	private:
-		std::mutex                  mutex_;
-		std::condition_variable_any ready_;
-		std::optional<T>            slot_;
+		std::optional<T> take()
+		{
+			std::optional<T> value( std::move( queue_.front().first ) );
+			queue_.pop_front();
+			return value;
+		}
+
+		std::mutex                     mutex_;
+		std::condition_variable_any    ready_;
+		std::deque<std::pair<T, bool>> queue_;
 	};
 
 } // namespace lexiglance

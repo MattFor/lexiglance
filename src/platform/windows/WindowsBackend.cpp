@@ -533,6 +533,7 @@ namespace lexiglance::platform
 					chord_ = std::move( *chord );
 				}
 				sentence_key_   = config.translation.enabled ? config::extraKey( config.translation.sentence_key, chord_ ) : config::KeyGroup{};
+				length_keys_    = config::lengthKeys( config.scan.longer_key, config.scan.shorter_key, chord_, sentence_key_ );
 				delay_          = std::chrono::milliseconds( config.scan.delay_ms );
 				move_threshold_ = config.scan.move_threshold;
 				selection_mode_ = config.scan.selection;
@@ -1092,7 +1093,8 @@ namespace lexiglance::platform
 				{
 					return;
 				}
-				const bool pressed = ( raw.Flags & RI_KEY_BREAK ) == 0;
+				const bool pressed  = ( raw.Flags & RI_KEY_BREAK ) == 0;
+				const bool was_down = down_.test( static_cast<std::size_t>( *key ) );
 				down_.set( static_cast<std::size_t>( *key ), pressed );
 				if ( recording_ )
 				{
@@ -1105,6 +1107,11 @@ namespace lexiglance::platform
 						finishRecordingIfReleased();
 					}
 					return;
+				}
+				// Only watched: the window underneath gets the key too. A held key repeats; its first press is the step.
+				if ( const int step = pressed && !was_down && trigger_active_ && events_.adjust_length ? length_keys_.step( *key ) : 0; step != 0 )
+				{
+					events_.adjust_length( step );
 				}
 				updateTrigger();
 			}
@@ -2071,8 +2078,9 @@ namespace lexiglance::platform
 
 			config::KeyChord chord_;
 			// Held with the trigger, the sentence under the pointer is translated.
-			config::KeyGroup sentence_key_;
-			bool             sentence_held_ = false;
+			config::KeyGroup   sentence_key_;
+			config::LengthKeys length_keys_;
+			bool               sentence_held_ = false;
 			// The sentence key went down and the scan it asked for has not gone out yet.
 			bool            sentence_pressed_ = false;
 			std::bitset<32> down_;

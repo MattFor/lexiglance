@@ -220,6 +220,29 @@ namespace lexiglance::config
 		return shared ? KeyGroup{} : std::move( *group );
 	}
 
+	int LengthKeys::step( Key key ) const noexcept
+	{
+		return std::ranges::contains( longer, key ) ? 1 : std::ranges::contains( shorter, key ) ? -1
+		                                                                                        : 0;
+	}
+
+	LengthKeys lengthKeys( std::string_view longer, std::string_view shorter, const KeyChord& chord, const KeyGroup& sentence )
+	{
+		KeyChord   taken = chord;
+		const auto key   = [&]( std::string_view name ) {
+			KeyGroup group = extraKey( name, taken );
+			if ( std::ranges::any_of( group, isMouseButton ) )
+			{
+				group.clear();
+			}
+			taken.push_back( group );
+			return group;
+		};
+		taken.push_back( sentence );
+		// A braced list runs in order: the longer key is taken before the shorter one is looked at.
+		return { .longer = key( longer ), .shorter = key( shorter ) };
+	}
+
 	std::string_view keyName( Key key ) noexcept
 	{
 		const auto index = static_cast<std::size_t>( key );

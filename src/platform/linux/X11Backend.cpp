@@ -5,11 +5,17 @@
 #endif
 #include "../Capture.h"
 #include "../ocr/OcrCapture.h"
+#include "KwinKeys.h"
+#include "Session.h"
 #include "X11Pixel.h"
 #include "X11Screen.h"
+#include "portal/Portal.h"
+#include "portal/PortalKeys.h"
 
 #include <lexiglance/config/Keys.h>
+#include <lexiglance/core/Glob.h>
 #include <lexiglance/core/Log.h>
+#include <lexiglance/core/Paths.h>
 
 #include <algorithm>
 #include <array>
@@ -20,7 +26,10 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <format>
+#include <fstream>
+#include <iterator>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -33,6 +42,7 @@
 #include <unistd.h>
 
 #include <cairo-xlib.h>
+#include <X11/XKBlib.h>
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -54,6 +64,11 @@ namespace lexiglance::platform
 		// down the pointer is looked at again.
 		constexpr double fast_pointer = 1500.0;
 		constexpr auto   settle_time  = std::chrono::milliseconds( 40 );
+		// How long a press waits for the screen cast to show the pointer (GNOME asks the first time).
+		constexpr auto cast_wait = std::chrono::seconds( 5 );
+		// How often the pointer is looked at for an ignored X11 window while the trigger is held there, or while the cast
+		// lingers.
+		constexpr auto ignored_poll = std::chrono::milliseconds( 100 );
 
 		int ignoreXErrors( Display* /*display*/, XErrorEvent* event )
 		{
@@ -108,6 +123,97 @@ namespace lexiglance::platform
 			}
 			return {};
 		}
+
+		// KWin's Legacy X11 App Support, as its settings page saved it.
+		KwinEavesdrop readKwinrc()
+		{
+			const char*                 config = std::getenv( "XDG_CONFIG_HOME" );
+			const std::filesystem::path base   = config != nullptr && *config == '/' ? std::filesystem::path( config ) : std::filesystem::path( std::getenv( "HOME" ) != nullptr ? std::getenv( "HOME" ) : "" ) / ".config";
+			std::ifstream               file( base / "kwinrc" );
+			return parseKwinrc( std::string( std::istreambuf_iterator<char>( file ), {} ) );
+		}
+
+		// A key as the portal's shortcut syntax names it: a modifier ("LOGO") or an XKB key name ("Alt_L").
+		std::string portalName( config::Key key, bool modifier )
+		{
+			using config::Key;
+			switch ( key )
+			{
+				case Key::ShiftL:
+				case Key::ShiftR:
+					return modifier ? "SHIFT" : key == Key::ShiftL ? "Shift_L"
+					                                               : "Shift_R";
+				case Key::ControlL:
+				case Key::ControlR:
+					return modifier ? "CTRL" : key == Key::ControlL ? "Control_L"
+					                                                : "Control_R";
+				case Key::AltL:
+				case Key::AltR:
+					return modifier ? "ALT" : key == Key::AltL ? "Alt_L"
+					                                           : "Alt_R";
+				case Key::SuperL:
+				case Key::SuperR:
+					return modifier ? "LOGO" : key == Key::SuperL ? "Super_L"
+					                                              : "Super_R";
+				default:
+					break;
+			}
+			if ( modifier || config::isMouseButton( key ) )
+			{
+				return {};
+			}
+			const auto  symbols = keysymsOf( key );
+			const char* name    = symbols.empty() ? nullptr : XKeysymToString( symbols.front() );
+			return name != nullptr ? name : "";
+		}
+
+		// A chord (and `extra`, held with it) as one portal shortcut, e.g. "LOGO+Alt_L": every group but the last key is a
+		// modifier. Empty when the portal can't express it: a mouse button, or an ordinary key before the last.
+		std::string portalTrigger( const config::KeyChord& chord, const config::KeyGroup& extra )
+		{
+			std::vector<config::Key> keys;
+			for ( const config::KeyGroup& group : chord )
+			{
+				if ( !group.empty() )
+				{
+					keys.push_back( group.front() );
+				}
+			}
+			if ( !extra.empty() )
+			{
+				keys.push_back( extra.front() );
+			}
+			// The ordinary key, if any, goes last.
+			std::ranges::stable_partition( keys, [&]( config::Key key ) { return !portalName( key, true ).empty(); } );
+			std::string trigger;
+			for ( std::size_t i = 0; i < keys.size(); ++i )
+			{
+				const std::string name = portalName( keys[i], i + 1 < keys.size() );
+				if ( name.empty() )
+				{
+					return {};
+				}
+				trigger.append( trigger.empty() ? "" : "+" ).append( name );
+			}
+			return trigger;
+		}
+
+		bool modifierKey( KeySym key )
+		{
+			return IsModifierKey( key );
+		}
+
+		// The key a bound shortcut ends in, from the words the desktop gives it ("Press <Super>Alt_L") or the trigger asked
+		// for ("LOGO+Alt_L"): the one the compositor keeps from X11 clients.
+		KeySym lastKeyOf( std::string_view words )
+		{
+			const auto at = words.find_last_of( ">+ " );
+			words.remove_prefix( at == std::string_view::npos ? 0 : at + 1 );
+			return words.empty() ? NoSymbol : XStringToKeysym( std::string( words ).c_str() );
+		}
+
+		// Buttons 4 to 7 are the wheel.
+		constexpr std::bitset<32> wheel_buttons{ 0xF0 };
 
 		int buttonOf( config::Key key )
 		{
@@ -203,6 +309,50 @@ namespace lexiglance::platform
 		};
 		using SurfacePtr = std::unique_ptr<cairo_surface_t, CairoSurfaceDeleter>;
 
+		// OCR's screen under GNOME on Wayland: XWayland knows the windows but gives no pixels, the screen cast does.
+		class CastScreen final : public ScreenReader
+		{
+		public:
+			CastScreen( std::unique_ptr<ScreenReader> x11, const Portal& portal ) :
+				x11_( std::move( x11 ) ),
+				portal_( &portal )
+			{
+			}
+
+			Rect bounds() override
+			{
+				return x11_->bounds();
+			}
+
+			std::optional<Rect> windowRect( std::uint64_t id ) override
+			{
+				return x11_->windowRect( id );
+			}
+
+			std::vector<std::uint8_t> read( const Rect& region ) override
+			{
+				const std::shared_ptr<PipeWireStream> stream = portal_->stream();
+				if ( !stream || !stream->waitFrame( std::chrono::seconds( 1 ) ) )
+				{
+					return {};
+				}
+				// One monitor fills the root window; frames are in its device pixels.
+				const Rect   root  = x11_->bounds();
+				const Rect   frame = stream->size();
+				const double sx    = static_cast<double>( frame.width ) / std::max( 1, root.width );
+				const double sy    = static_cast<double>( frame.height ) / std::max( 1, root.height );
+				const Rect   in{ .x      = static_cast<int>( std::lround( region.x * sx ) ),
+				                 .y      = static_cast<int>( std::lround( region.y * sy ) ),
+				                 .width  = static_cast<int>( std::lround( region.width * sx ) ),
+				                 .height = static_cast<int>( std::lround( region.height * sy ) ) };
+				return stream->read( in, region.width, region.height );
+			}
+
+		private:
+			std::unique_ptr<ScreenReader> x11_;
+			const Portal*                 portal_;
+		};
+
 		class X11Backend final : public Backend
 		{
 		public:
@@ -210,6 +360,8 @@ namespace lexiglance::platform
 
 			~X11Backend() override
 			{
+				// Its threads hand events to this one: they stop first.
+				portal_.reset();
 				popup_surface_.reset();
 				highlight_surface_.reset();
 				if ( display_ != nullptr )
@@ -288,6 +440,7 @@ namespace lexiglance::platform
 			{
 				events_ = std::move( events );
 
+				startPortal();
 				selectRawEvents();
 
 				XFixesSelectSelectionInput( display_, root_, XA_PRIMARY, XFixesSetSelectionOwnerNotifyMask );
@@ -327,6 +480,26 @@ namespace lexiglance::platform
 						const int  badge = static_cast<int>( std::max<long long>( 0, wait ) );
 						timeout          = timeout < 0 ? badge : std::min( timeout, badge );
 					}
+					if ( !deferred_.empty() )
+					{
+						const auto wait     = std::chrono::ceil<std::chrono::milliseconds>( deferred_until_ - Clock::now() ).count();
+						const int  deferred = static_cast<int>( std::max<long long>( 0, wait ) );
+						timeout             = timeout < 0 ? deferred : std::min( timeout, deferred );
+					}
+					if ( cast_until_ != Clock::time_point{} )
+					{
+						const auto wait   = std::chrono::ceil<std::chrono::milliseconds>( cast_until_ - Clock::now() ).count();
+						const int  linger = static_cast<int>( std::max<long long>( 0, wait ) );
+						timeout           = timeout < 0 ? linger : std::min( timeout, linger );
+					}
+					// Held over an ignored window, or lingering after a lookup: the pointer may have moved where XWayland sees
+					// no motion, onto or off an ignored window.
+					const bool recheck = portal_ && !ignored_.empty() && ( trigger_active_ ? !cast_wanted_ : cast_wanted_ && cast_until_ != Clock::time_point{} );
+					if ( recheck )
+					{
+						const auto poll = static_cast<int>( ignored_poll.count() );
+						timeout         = timeout < 0 ? poll : std::min( timeout, poll );
+					}
 
 					std::array<pollfd, 2> fds{ { { .fd = ConnectionNumber( display_ ), .events = POLLIN, .revents = 0 }, { .fd = wake_fd_, .events = POLLIN, .revents = 0 } } };
 					( void )::poll( fds.data(), fds.size(), timeout );
@@ -343,6 +516,27 @@ namespace lexiglance::platform
 					{
 						badge_until_ = {};
 						paintPopup();
+					}
+					if ( cast_until_ != Clock::time_point{} && Clock::now() >= cast_until_ )
+					{
+						cast_until_ = {};
+						updateCast();
+					}
+					else if ( recheck )
+					{
+						updateCast();
+					}
+					if ( !deferred_.empty() && Clock::now() >= deferred_until_ )
+					{
+						// GNOME's dialog is still up: the wait for the pointer starts once it is answered.
+						if ( portal_ && portal_->state().cast_consent == Portal::Consent::Asking )
+						{
+							deferred_until_ = Clock::now() + cast_wait;
+						}
+						else
+						{
+							flushDeferred();
+						}
 					}
 				}
 			}
@@ -369,6 +563,7 @@ namespace lexiglance::platform
 					chord_ = std::move( *chord );
 				}
 				sentence_key_   = config.translation.enabled ? config::extraKey( config.translation.sentence_key, chord_ ) : config::KeyGroup{};
+				length_keys_    = config::lengthKeys( config.scan.longer_key, config.scan.shorter_key, chord_, sentence_key_ );
 				delay_          = std::chrono::milliseconds( config.scan.delay_ms );
 				move_threshold_ = config.scan.move_threshold;
 				selection_mode_ = config.scan.selection;
@@ -377,6 +572,9 @@ namespace lexiglance::platform
 				select_button_  = config.popup.select_button == config::MouseButton::Middle ? Button2 : Button3;
 				highlight_auto_ = config.popup.highlight_auto;
 				wheel_length_   = config.scan.wheel_length;
+				wheel_lock_     = config.scan.wheel_lock;
+				cast_linger_    = std::chrono::milliseconds( config.scan.cast_linger_ms );
+				ignored_        = config.scan.ignored_windows;
 				if ( compositor_mode_ != config.popup.compositor )
 				{
 					compositor_mode_ = config.popup.compositor;
@@ -388,6 +586,7 @@ namespace lexiglance::platform
 					hideHighlight();
 				}
 				placement_ = config.popup.placement;
+				bindPortalShortcuts();
 				syncKeyboard();
 				// The new chord against the keys held now: a release or press it changes is reported as one.
 				if ( !recording_ )
@@ -552,10 +751,19 @@ namespace lexiglance::platform
 
 			WindowInfo windowAt( Point point ) override
 			{
+				// Where the screen cast puts the pointer over a native window, the X server knows of none.
+				if ( const Where at = where(); at.native && std::abs( at.point.x - point.x ) <= 2 && std::abs( at.point.y - point.y ) <= 2 )
+				{
+					return {};
+				}
 				int    x     = 0;
 				int    y     = 0;
 				Window child = 0;
 				XTranslateCoordinates( display_, root_, root_, point.x, point.y, &x, &y, &child );
+				if ( child != 0 && child == catcher_window_ )
+				{
+					return {};
+				}
 				WindowInfo window = windowInfo( child );
 				window.own        = child != 0 && ( child == popup_window_ || child == highlight_window_ );
 				window.active     = window.id != 0 && activeWindow() == window.id;
@@ -564,15 +772,7 @@ namespace lexiglance::platform
 
 			Point pointer() override
 			{
-				Window       root_return  = 0;
-				Window       child_return = 0;
-				int          root_x       = 0;
-				int          root_y       = 0;
-				int          win_x        = 0;
-				int          win_y        = 0;
-				unsigned int state        = 0;
-				XQueryPointer( display_, root_, &root_return, &child_return, &root_x, &root_y, &win_x, &win_y, &state );
-				return { .x = root_x, .y = root_y };
+				return where().point;
 			}
 
 			void recordChord( std::function<void( std::vector<std::string> )> done ) override
@@ -714,11 +914,44 @@ namespace lexiglance::platform
 				}
 				out.push_back( std::move( input ) );
 
+				// Under a Wayland compositor only X11 windows are within reach, through XWayland, unless the portal helps.
+				const Session session = currentSession();
+				if ( portal_ )
+				{
+					diagnosePortal( out, session );
+				}
+				else if ( !session.wayland.empty() )
+				{
+					std::string detail = std::format( "{} runs on Wayland, and Lexiglance reaches it through XWayland{}. ", session.wayland, session.forced_x11 ? " (LEXIGLANCE_BACKEND=x11)" : "" );
+					if ( !session.native_problem.empty() )
+					{
+						detail += std::format( "The native Wayland backend couldn't start: {}. ", session.native_problem );
+					}
+					detail += "Over native Wayland windows the trigger isn't seen and the pointer position is out of date, so nothing is looked up there. Lookups work over X11 "
+							  "applications only: games under Wine or Proton, and programs started with GDK_BACKEND=x11 or QT_QPA_PLATFORM=xcb.";
+					out.push_back( { .id = "session", .title = "Wayland session", .status = health::Severity::Warning, .detail = std::move( detail ) } );
+				}
+				// XWayland refuses the screen's pixels (BadMatch) whatever the compositor; the portal's cast has them.
+				if ( XImage* image = XGetImage( display_, root_, 0, 0, 1, 1, AllPlanes, ZPixmap ) )
+				{
+					XDestroyImage( image );
+				}
+				else if ( !portal_ )
+				{
+					out.push_back(
+							{ .id     = "screen",
+							  .title  = "Screen pixels",
+							  .status = health::Severity::Warning,
+							  .detail = "The X server won't give out the screen's pixels, so OCR can't read games, images or video. XWayland does this under every Wayland desktop." }
+					);
+				}
+
 				out.push_back(
 						{ .id     = "desktop",
 						  .title  = "Desktop",
 						  .detail = std::format(
-								  "X11, {}x{} pixels, scale {}x, {}.",
+								  "{}, {}x{} pixels, scale {}x, {}.",
+								  session.wayland.empty() ? std::string( "X11" ) : "XWayland under " + session.wayland,
 								  DisplayWidth( display_, screen_ ),
 								  DisplayHeight( display_, screen_ ),
 								  scaleFactor(),
@@ -731,12 +964,21 @@ namespace lexiglance::platform
 			{
 				std::unique_ptr<TextCapture> accessibility;
 #ifdef LEXIGLANCE_HAVE_ATSPI
-				accessibility = createAtspiCapture( config.scan.accessibility );
+				accessibility = createAtspiCapture( config.scan.accessibility, portal_ != nullptr );
 #endif
 				std::unique_ptr<TextCapture> ocr;
 				std::string                  ocr_state = "OCR off";
 				if ( config.scan.ocr != config::OcrMode::Off )
 				{
+					// XWayland gives no pixels: the screen cast has them.
+					auto screen = [portal = portal_.get()]() -> Result<std::unique_ptr<ScreenReader>> {
+						auto x11 = createX11Screen();
+						if ( !x11 || portal == nullptr )
+						{
+							return x11;
+						}
+						return std::make_unique<CastScreen>( std::move( *x11 ), *portal );
+					};
 					auto created = createOcrCapture(
 							{ .engine    = config.scan.ocr_engine,
 							  .vertical  = config.scan.ocr_vertical,
@@ -746,7 +988,7 @@ namespace lexiglance::platform
 							  .overlays  = [this] {
 								  const std::scoped_lock lock( overlays_mutex_ );
 								  return overlays_; },
-							  .screen    = [] { return createX11Screen(); } }
+							  .screen    = std::move( screen ) }
 					);
 					if ( created )
 					{
@@ -761,6 +1003,600 @@ namespace lexiglance::platform
 			}
 
 		private:
+			// Under a Wayland desktop with no native backend (GNOME) XWayland sees keys and the pointer only over X11
+			// windows: the desktop portal brings the trigger, and a screen cast the pointer and the pixels.
+			void startPortal()
+			{
+#ifdef LEXIGLANCE_HAVE_PORTAL
+				// Only GNOME's and KDE's portals were tried; other desktops keep the X11 behaviour.
+				const Session session = currentSession();
+				if ( ( session.wayland != "GNOME" && session.wayland != "KDE" ) || session.forced_x11 )
+				{
+					return;
+				}
+				kde_ = session.wayland == "KDE";
+				Portal::Callbacks callbacks;
+				callbacks.shortcut = [this]( const std::string& id, bool activated, std::uint64_t time ) {
+					post( [this, id, activated, time] { portalShortcut( id, activated, static_cast<std::uint32_t>( time ) ); } );
+				};
+				callbacks.changed = [this] {
+					// The cast's pointer moves often: one task on its way is enough.
+					if ( !portal_changed_.exchange( true ) )
+					{
+						post( [this] {
+							portal_changed_ = false;
+							portalChanged();
+						} );
+					}
+				};
+				portal_ = createPortal( "io.github.mattfor.lexiglance", paths::stateDir() / "screencast-token", std::move( callbacks ) );
+#endif
+			}
+
+			// The trigger and the sentence key as shortcuts of the desktop. It keeps the keys it bound to an id, and the user
+			// may change them in its settings: other keys asked for take another id (and the desktop asks the user again).
+			void bindPortalShortcuts()
+			{
+				// KWin passes the keys to X11 programs itself (Legacy X11 App Support), with their releases; its shortcuts
+				// report a chord of modifier keys only once it is let go.
+				if ( !portal_ || kde_ )
+				{
+					return;
+				}
+				const std::string trigger = portalTrigger( chord_, {} );
+				// The sentence key with the trigger's modifiers but not the key it ends in: pressing it never switches the
+				// trigger, and with the whole trigger held (X11 windows) the desktop leaves the sentence key to XI2.
+				config::KeyChord modifiers;
+				std::ranges::copy_if( chord_, std::back_inserter( modifiers ), []( const config::KeyGroup& group ) { return !group.empty() && !portalName( group.front(), true ).empty(); } );
+				if ( modifiers.size() == chord_.size() && !modifiers.empty() )
+				{
+					modifiers.pop_back();
+				}
+				const std::string sentence = trigger.empty() || sentence_key_.empty() || modifiers.empty() ? std::string() : portalTrigger( modifiers, sentence_key_ );
+				const auto        id       = []( std::string_view kind, std::string keys ) {
+					std::ranges::replace( keys, '+', '-' );
+					return keys.empty() ? keys : std::string( kind ) + "-" + keys;
+				};
+				const std::string trigger_id  = id( "trigger", trigger );
+				const std::string sentence_id = id( "sentence", sentence );
+				if ( trigger_id == trigger_id_ && sentence_id == sentence_id_ )
+				{
+					return;
+				}
+				trigger_id_      = trigger_id;
+				sentence_id_     = sentence_id;
+				trigger_wanted_  = trigger;
+				sentence_wanted_ = sentence;
+				portal_trigger_.reset();
+				portal_sentence_.reset();
+				portal_trigger_held_  = false;
+				portal_sentence_held_ = false;
+				trigger_by_sentence_  = false;
+				std::vector<Portal::Shortcut> shortcuts;
+				if ( !trigger.empty() )
+				{
+					shortcuts.push_back( { .id = trigger_id_, .description = "Look up the word under the pointer", .trigger = trigger } );
+				}
+				if ( !sentence.empty() )
+				{
+					shortcuts.push_back( { .id = sentence_id_, .description = "Translate the sentence under the pointer", .trigger = sentence } );
+				}
+				portal_->bindShortcuts( std::move( shortcuts ) );
+			}
+
+			// The key a shortcut ends in as the desktop bound it, else as it was asked for.
+			[[nodiscard]] KeySym boundKey( const std::string& id, const std::string& asked ) const
+			{
+				for ( const Portal::Bound& bound : portal_->state().bound )
+				{
+					if ( const KeySym key = bound.id == id ? lastKeyOf( bound.keys ) : NoSymbol; key != NoSymbol )
+					{
+						return key;
+					}
+				}
+				return lastKeyOf( asked );
+			}
+
+			// An X11 window has the keyboard, so the releases of the shortcut's keys arrive through XI2.
+			[[nodiscard]] bool x11Keyboard() const
+			{
+				const bool chord_key = std::ranges::any_of( chord_, [this]( const config::KeyGroup& group ) {
+					return std::ranges::any_of( group, [this]( config::Key key ) { return !config::isMouseButton( key ) && isDown( key ); } );
+				} );
+				return chord_key || x11Active();
+			}
+
+			// While a native window has the keyboard, Mutter's own window has the X11 focus, and it carries no WM_STATE.
+			[[nodiscard]] bool x11Active() const
+			{
+				int          format = 0;
+				const Window active = activeWindow();
+				return active != 0 && !readProperty( display_, active, atoms_->wm_state, AnyPropertyType, format ).empty();
+			}
+
+			// XI2 sees no release while a native window has the keyboard: what waits for one ends now.
+			void keyboardLeftX11()
+			{
+				if ( portal_trigger_held_ || portal_sentence_held_ )
+				{
+					log::debug( "portal: a native window took the keyboard" );
+				}
+				keys_down_.reset();
+				trigger_by_sentence_ = false;
+				applyPortal( portal_sentence_held_, portal_sentence_.keyboardLeft() );
+				applyPortal( portal_trigger_held_, portal_trigger_.keyboardLeft() );
+				updateTrigger();
+			}
+
+			void activeWindowChanged()
+			{
+				// Another window took the keyboard while a popup was up: it was left behind, so it goes.
+				if ( active_ != 0 && activeWindow() != active_ )
+				{
+					sourceClosed();
+				}
+				if ( portal_ && !kde_ && !x11Active() )
+				{
+					keyboardLeftX11();
+				}
+			}
+
+			void portalShortcut( const std::string& id, bool activated, std::uint32_t time )
+			{
+				const bool trigger = !id.empty() && id == trigger_id_;
+				if ( ( !trigger && ( id.empty() || id != sentence_id_ ) ) || recording_ )
+				{
+					return;
+				}
+				last_input_.store( Clock::now().time_since_epoch().count(), std::memory_order_relaxed );
+				const bool x11 = activated && x11Keyboard();
+				log::debug( "portal: {} {} at {}{}", id, activated ? "pressed" : "released", time, activated ? ( x11 ? " (X11 window)" : " (native window)" ) : "" );
+				const auto press = [&]( PortalKey& key, bool& held, const std::string& bound_id, const std::string& asked ) {
+					const KeySym last = boundKey( bound_id, asked );
+					applyPortal( held, activated ? key.press( time, x11, last != NoSymbol && !modifierKey( last ) ) : key.deactivate() );
+				};
+				if ( trigger )
+				{
+					press( portal_trigger_, portal_trigger_held_, trigger_id_, trigger_wanted_ );
+					return;
+				}
+				if ( activated && !chordHeld() )
+				{
+					// The sentence shortcut turns the trigger on too; held over an X11 window, both are let go together.
+					press( portal_trigger_, portal_trigger_held_, trigger_id_, trigger_wanted_ );
+					trigger_by_sentence_ = x11;
+				}
+				press( portal_sentence_, portal_sentence_held_, sentence_id_, sentence_wanted_ );
+				// Let go already (its XI2 release overtook the desktop's message), or now.
+				if ( ( !activated || !portal_sentence_.held() ) && std::exchange( trigger_by_sentence_, false ) )
+				{
+					applyPortal( portal_trigger_held_, portal_trigger_.deactivate() );
+				}
+			}
+
+			// A key released without its press having been seen: the key the desktop keeps for a shortcut.
+			void portalKeyReleased( std::size_t code, std::uint32_t time )
+			{
+				if ( !portal_ )
+				{
+					return;
+				}
+				const KeySym key     = XkbKeycodeToKeysym( display_, static_cast<KeyCode>( code ), 0, 0 );
+				const bool   trigger = !trigger_id_.empty() && key == boundKey( trigger_id_, trigger_wanted_ );
+				if ( !trigger && ( sentence_id_.empty() || key != boundKey( sentence_id_, sentence_wanted_ ) ) )
+				{
+					return;
+				}
+				log::debug( "portal: {} let go at {}", trigger ? trigger_id_ : sentence_id_, time );
+				if ( trigger )
+				{
+					applyPortal( portal_trigger_held_, portal_trigger_.keyReleased( time ) );
+				}
+				else
+				{
+					applyPortal( portal_sentence_held_, portal_sentence_.keyReleased( time ) );
+					if ( std::exchange( trigger_by_sentence_, false ) )
+					{
+						applyPortal( portal_trigger_held_, portal_trigger_.keyReleased( time ) );
+					}
+				}
+			}
+
+			// Goes through each state a portal shortcut passed: a whole press is a press and a release.
+			void applyPortal( bool& held, const std::vector<bool>& steps )
+			{
+				for ( const bool step : steps )
+				{
+					held = step;
+					updateTrigger();
+				}
+			}
+
+			// The pointer as the screen cast shows it, in root window pixels: XWayland's is stale over native windows.
+			[[nodiscard]] std::optional<Point> castPointer() const
+			{
+				const std::shared_ptr<PipeWireStream> stream = portal_ ? portal_->stream() : nullptr;
+				const std::optional<Point>            cursor = stream ? stream->cursor() : std::nullopt;
+				const Rect                            frame  = stream ? stream->size() : Rect{};
+				if ( !cursor || frame.width <= 0 || frame.height <= 0 )
+				{
+					return std::nullopt;
+				}
+				// One monitor fills the root window, whose pixels XWayland may scale.
+				const double x = static_cast<double>( cursor->x ) * DisplayWidth( display_, screen_ ) / frame.width;
+				const double y = static_cast<double>( cursor->y ) * DisplayHeight( display_, screen_ ) / frame.height;
+				return Point{ .x = static_cast<int>( std::lround( x ) ), .y = static_cast<int>( std::lround( y ) ) };
+			}
+
+			struct Where
+			{
+				Point  point;
+				Window child  = 0;
+				bool   native = false;
+				// Where the X server last saw the pointer, which over native windows is stale.
+				Point server;
+			};
+
+			// What waits for the screen cast's pointer, at most cast_wait: a press to look at, or a release.
+			struct Deferred
+			{
+				bool scan             = false;
+				bool sentence_held    = false;
+				bool sentence_pressed = false;
+				int  length           = 0; // a length step (wheel notch or key) that came while the press waited
+			};
+
+			// An unmanaged X11 window (override-redirect, as Wine games often are) has no WM_STATE but has a class; a native
+			// surface has neither.
+			[[nodiscard]] bool hasClass( Window window ) const
+			{
+				XClassHint hint{};
+				if ( XGetClassHint( display_, window, &hint ) == 0 )
+				{
+					return false;
+				}
+				XFree( hint.res_name );
+				XFree( hint.res_class );
+				return true;
+			}
+
+			// The pointer, and the X11 window under it unless it is over a native one: the screen cast and the X server
+			// agree only over X11 windows.
+			[[nodiscard]] Where where() const
+			{
+				Window       root_return = 0;
+				Window       child       = 0;
+				int          x           = 0;
+				int          y           = 0;
+				int          win_x       = 0;
+				int          win_y       = 0;
+				unsigned int state       = 0;
+				XQueryPointer( display_, root_, &root_return, &child, &x, &y, &win_x, &win_y, &state );
+				const Point server{ .x = x, .y = y };
+				const auto  cast = castPointer();
+				// The wheel catcher goes up over native windows, and XWayland sees the pointer over it only once it moves.
+				// Under KWin, XWayland names no X11 program's window there: none, or one of KWin's own, without WM_STATE.
+				int        format      = 0;
+				const bool kwin_native = kde_ && ( child == 0 || ( child != popup_window_ && child != highlight_window_ && readProperty( display_, child, atoms_->wm_state, AnyPropertyType, format ).empty() && !hasClass( child ) ) );
+				if ( ( child != 0 && child == catcher_window_ ) || kwin_native || ( cast && ( std::abs( cast->x - x ) > 2 || std::abs( cast->y - y ) > 2 ) ) ||
+				     ( native_at_ && native_at_->x == x && native_at_->y == y ) )
+				{
+					return { .point = cast.value_or( server ), .child = 0, .native = true, .server = server };
+				}
+				return { .point = server, .child = child, .native = false, .server = server };
+			}
+
+			// The screen cast was asked for and its pointer is still to come: scans and releases wait for it, in order.
+			[[nodiscard]] bool castPending() const
+			{
+				if ( !cast_wanted_ || ( !deferred_.empty() && Clock::now() >= deferred_until_ ) )
+				{
+					return false;
+				}
+				const Portal::Cast cast = portal_->state().cast;
+				if ( !kde_ )
+				{
+					return ( cast == Portal::Cast::Opening || cast == Portal::Cast::Live ) && !castPointer();
+				}
+				// KWin sends no position while the pointer is hidden: its first frame without one ends the wait. X11 presses
+				// wait too, as XWayland keeps naming the X11 window the pointer left, and its pixels are only in the cast.
+				const std::shared_ptr<PipeWireStream> stream = portal_->stream();
+				const bool                            framed = cast == Portal::Cast::Live && stream && stream->waitFrame( std::chrono::milliseconds( 0 ) );
+				return ( cast == Portal::Cast::Opening || ( cast == Portal::Cast::Live && !framed ) ) && !castPointer();
+			}
+
+			void defer( Deferred step )
+			{
+				if ( deferred_.empty() )
+				{
+					deferred_since_ = Clock::now();
+					deferred_until_ = deferred_since_ + cast_wait;
+				}
+				deferred_.push_back( step );
+			}
+
+			// A length step goes behind a press that waits for the screen cast, so the daemon has the press first.
+			void adjustLength( int step )
+			{
+				if ( deferred_.empty() )
+				{
+					events_.adjust_length( step );
+				}
+				else
+				{
+					defer( { .length = step } );
+				}
+			}
+
+			void flushDeferred()
+			{
+				const auto waited = std::chrono::duration_cast<std::chrono::milliseconds>( Clock::now() - deferred_since_ );
+				log::debug( "portal: {} steps waited {} ms for the screen cast's pointer{}", deferred_.size(), waited.count(), castPointer() ? "" : " (none came)" );
+				for ( const Deferred& step : std::exchange( deferred_, {} ) )
+				{
+					if ( step.length != 0 )
+					{
+						events_.adjust_length( step.length );
+					}
+					else if ( step.scan )
+					{
+						scanNow( step.sentence_held, step.sentence_pressed );
+					}
+					else if ( events_.trigger_released )
+					{
+						events_.trigger_released();
+					}
+				}
+				updateCast();
+			}
+
+			[[nodiscard]] bool ignored( const std::string& wm_class ) const
+			{
+				return std::ranges::any_of( ignored_, [&]( const std::string& pattern ) { return globMatch( pattern, wm_class ); } );
+			}
+
+			// Over an X11 window "Ignored windows" names, Lexiglance does nothing, and the screen cast stays closed. Before
+			// the cast is open, an X11 window is told from a native one by XQueryPointer alone.
+			[[nodiscard]] bool overIgnored()
+			{
+				if ( ignored_.empty() )
+				{
+					return false;
+				}
+				const Where at = where();
+				return !at.native && at.child != 0 && ignored( windowInfo( at.child ).wm_class );
+			}
+
+			// The cast is open while the trigger is on, and until what waits for it is done; never over an ignored window.
+			void updateCast()
+			{
+				const bool wanted = portal_ && ( !deferred_.empty() || ( ( trigger_active_ || Clock::now() < cast_until_ ) && !overIgnored() ) );
+				if ( wanted != cast_wanted_ )
+				{
+					cast_wanted_ = wanted;
+					// Opened during a hold (the pointer left an ignored window): where the cast shows the pointer is looked at.
+					if ( wanted )
+					{
+						cast_point_ = { .x = INT_MIN, .y = INT_MIN };
+					}
+					portal_->wantCast( wanted );
+				}
+			}
+
+			void portalChanged()
+			{
+				if ( !portal_ )
+				{
+					return;
+				}
+				if ( !deferred_.empty() && !castPending() )
+				{
+					flushDeferred();
+				}
+				// Over native windows only the cast tells that the pointer moved.
+				if ( trigger_active_ && deferred_.empty() )
+				{
+					updateCatcher();
+					if ( const auto cast = castPointer(); cast && ( cast->x != cast_point_.x || cast->y != cast_point_.y ) )
+					{
+						cast_point_ = *cast;
+						scheduleScan();
+					}
+				}
+			}
+
+			// KDE: the trigger comes through XI2 as far as KWin passes keys on to X11 programs.
+			[[nodiscard]] health::Check kwinKeys() const
+			{
+				using config::Key;
+				health::Check       check{ .id = "portal-keys", .title = "Trigger on Wayland" };
+				const KwinEavesdrop kwin     = readKwinrc();
+				const auto          withheld = withheldKeys( kwin, chord_, sentence_key_ );
+				if ( withheld.empty() )
+				{
+					check.detail = "KWin passes the trigger and the sentence key on to Lexiglance over every window, and every key still reaches the program you use.";
+					if ( wheel_length_ && kwinTakesWheel( chord_ ) )
+					{
+						check.status = health::Severity::Info;
+						check.detail += " While Meta and Alt are held, KWin turns the wheel into a switch of virtual desktop, so the wheel doesn't change the length: "
+										"for the wheel, choose another trigger, such as Ctrl + Alt.";
+						check.fix = "open-scanning";
+					}
+					return check;
+				}
+				std::string keys;
+				bool        buttons = false;
+				bool        side    = false;
+				for ( const config::KeyGroup& group : withheld )
+				{
+					std::string names;
+					for ( const Key key : group )
+					{
+						names.append( names.empty() ? "" : " or " ).append( config::displayKeyName( key ) );
+						buttons = buttons || key == Key::MouseLeft || key == Key::MouseMiddle || key == Key::MouseRight;
+						side    = side || key == Key::MouseBack || key == Key::MouseForward;
+					}
+					keys.append( keys.empty() ? "" : ", " ).append( names );
+				}
+				check.status = health::Severity::Warning;
+				check.detail = std::format(
+						"KWin keeps {} from Lexiglance while a native Wayland window has the keyboard, so there the trigger isn't seen. {}",
+						keys,
+						kwin.mode == "None" ? "In System Settings, Legacy X11 App Support, choose \"Only the Meta, Control, Alt, and Shift keys\"."
+						: buttons           ? "KWin never passes the left, middle and right buttons on: choose other keys on the Scanning page."
+						: side              ? "In System Settings, Legacy X11 App Support, allow listening for mouse buttons."
+						                    : "In System Settings, Legacy X11 App Support, choose \"As above, plus any key pressed while the Control, Alt, or Meta key is also pressed\"."
+				);
+				check.fix = buttons ? "open-scanning" : "";
+				return check;
+			}
+
+			void diagnosePortal( std::vector<health::Check>& out, const Session& session )
+			{
+				if ( kde_ )
+				{
+					out.push_back(
+							{ .id     = "native-windows",
+							  .title  = "Native Wayland windows",
+							  .status = health::Severity::Info,
+							  .detail = std::format(
+									  "KWin tells no program where native Wayland windows are, so over them Lexiglance reads text with OCR only, and \"Ignored windows\" doesn't apply. "
+									  "There the wheel changes the length only with \"Stop the window underneath from scrolling too\" on{}. A window that hides the pointer "
+									  "while you type (Kate, KWrite) is read once the pointer moves. Text selected there reaches Lexiglance only once an X11 window has the keyboard.",
+									  wheel_lock_ ? "" : " (it's off)"
+							  ) }
+					);
+				}
+				const Portal::State state         = portal_->state();
+				std::string         keys          = trigger_wanted_;
+				std::string         sentence_keys = sentence_wanted_;
+				for ( const Portal::Bound& bound : state.bound )
+				{
+					if ( bound.id == trigger_id_ )
+					{
+						keys = bound.keys;
+					}
+					else if ( bound.id == sentence_id_ )
+					{
+						sentence_keys = bound.keys;
+					}
+				}
+				health::Check shortcuts{ .id = "portal-keys", .title = "Trigger on Wayland" };
+				const bool    super = std::ranges::any_of( chord_, []( const config::KeyGroup& group ) {
+					return std::ranges::any_of( group, []( config::Key key ) { return key == config::Key::SuperL || key == config::Key::SuperR; } );
+				} );
+				switch ( trigger_id_.empty() ? Portal::Consent::NotAsked : state.shortcuts )
+				{
+					case Portal::Consent::Given:
+						shortcuts.detail = std::format(
+								"{} passes the trigger ({}) to Lexiglance over every window. Over native Wayland windows a trigger of modifier keys only is a switch: press it "
+								"to start looking up, press it again to stop.{} {}'s keyboard settings can change the keys.{}",
+								session.wayland,
+								keys,
+								sentence_keys.empty() ? "" : std::format( " There {} translates the sentence.", sentence_keys ),
+								session.wayland,
+								super && wheel_length_ ? std::format( " While Super is held, {} turns the wheel into a workspace switch: for the wheel, choose a trigger without Super.", session.wayland ) : ""
+						);
+						break;
+					case Portal::Consent::Asking:
+						shortcuts.status = health::Severity::Info;
+						shortcuts.detail = std::format( "{} is asking whether Lexiglance may have its keyboard shortcuts. Until you answer, the trigger works over X11 windows only.", session.wayland );
+						break;
+					case Portal::Consent::Refused:
+						shortcuts.status = health::Severity::Warning;
+						shortcuts.detail = std::format(
+								"You didn't add Lexiglance's keyboard shortcuts in {}'s dialog, so the trigger works over X11 windows only (games under Wine or Proton). "
+								"Restart Lexiglance to be asked again.",
+								session.wayland
+						);
+						shortcuts.fix = "restart";
+						break;
+					case Portal::Consent::Unavailable:
+						shortcuts.status = health::Severity::Warning;
+						shortcuts.detail = std::format(
+								"{} has no global shortcuts for applications{}, so the trigger reaches Lexiglance at most while an X11 window has the keyboard, "
+								"and on some GNOME versions not at all. If the trigger does nothing, choose the Xorg session at login.",
+								session.wayland,
+								state.shortcuts_problem.empty() ? "" : std::format( " ({})", state.shortcuts_problem )
+						);
+						break;
+					case Portal::Consent::NotAsked:
+						shortcuts.status = health::Severity::Warning;
+						shortcuts.detail = "A trigger with a mouse button, or with two keys other than Shift, Ctrl, Alt and Super, can't be a desktop shortcut, so it works over "
+										   "X11 windows only. Choose other keys on the Scanning page.";
+						shortcuts.fix    = "open-scanning";
+						break;
+				}
+				out.push_back( kde_ ? kwinKeys() : std::move( shortcuts ) );
+
+				health::Check cast{ .id = "portal-screen", .title = "Screen on Wayland" };
+				switch ( state.cast_consent )
+				{
+					case Portal::Consent::NotAsked:
+					case Portal::Consent::Asking:
+						cast.status = health::Severity::Info;
+						cast.detail = std::format(
+								"Over native Wayland windows Lexiglance needs {} to share the screen, for the pointer position and for OCR. {}",
+								session.wayland,
+								state.shortcuts == Portal::Consent::Unavailable
+										? "The trigger opens the sharing, and this desktop doesn't pass the trigger to Lexiglance, so native Wayland windows can't be read."
+										: std::format( "{} asks once, at the first press of the trigger. Until then only X11 windows can be read.", session.wayland )
+						);
+						break;
+					case Portal::Consent::Given:
+						cast.detail = std::format(
+								"{} shares the screen with Lexiglance while the trigger is on{}, and shows its sharing indicator meanwhile. The frames stay in memory: "
+								"Lexiglance reads the pointer position and, for OCR, the pixels around it.",
+								session.wayland,
+								kde_ && cast_linger_.count() > 0 ? std::format( " and for {:g} s after the last lookup", static_cast<double>( cast_linger_.count() ) / 1000.0 ) : ""
+						);
+						cast.detail += std::format(
+								" Over an X11 window that \"Ignored windows\" names, the screen isn't shared.{}",
+								kde_ ? ""
+								     : std::format(
+											   " Native Wayland windows have no class Lexiglance can see, so \"Ignored windows\" doesn't apply to them. When the pointer "
+											   "leaves an ignored window for a native one, {} still places it over the ignored window, so native windows are read "
+											   "again once the pointer has crossed another X11 window.",
+											   session.wayland
+									   )
+						);
+						if ( state.cast == Portal::Cast::Failed )
+						{
+							cast.status = health::Severity::Warning;
+							cast.detail = std::format( "The last screen share failed ({}); the next press of the trigger tries again.", state.cast_problem );
+						}
+						break;
+					case Portal::Consent::Refused:
+						cast.status = health::Severity::Warning;
+						cast.detail = std::format(
+								"You didn't share the screen in {}'s dialog, so over native Wayland windows Lexiglance doesn't know where the pointer is and OCR reads "
+								"nothing. X11 windows still work. Restart Lexiglance to be asked again.",
+								session.wayland
+						);
+						cast.fix = "restart";
+						break;
+					case Portal::Consent::Unavailable:
+						cast.status = health::Severity::Warning;
+						cast.detail = std::format(
+								"{} can't share the screen with Lexiglance: {}. Over native Wayland windows it doesn't know where the pointer is, and OCR reads "
+								"nothing. X11 windows still work.",
+								session.wayland,
+								state.cast_problem
+						);
+						break;
+				}
+				if ( state.unknown_app )
+				{
+					cast.status = std::max( cast.status, health::Severity::Info );
+					cast.detail += std::format(
+							" {} finds no menu entry for Lexiglance, so its sharing dialog names an unidentifiable application: turn on \"Show Lexiglance in the "
+							"applications menu\".",
+							session.wayland
+					);
+				}
+				out.push_back( std::move( cast ) );
+			}
+
 			// Raw input of every keyboard and pointer, whichever window has the focus: observed, never grabbed.
 			void selectRawEvents()
 			{
@@ -1142,8 +1978,10 @@ namespace lexiglance::platform
 			// the pointer: a grab of the two wheel buttons only, from the moment the trigger goes down until it is let go.
 			// Waiting for the popup let the first turns scroll the page while a slow capture (OCR) was still reading;
 			// they are kept for the popup instead (Daemon::onAdjustLength).
+			// A program that holds the pointer itself (a game) is served before this grab: grabDeviceWheel takes over there.
 			void updateWheelGrab()
 			{
+				updateCatcher();
 				const bool wanted = wheel_length_ && trigger_active_;
 				if ( wanted == wheel_grabbed_ )
 				{
@@ -1161,7 +1999,94 @@ namespace lexiglance::platform
 						XUngrabButton( display_, button, AnyModifier, root_ );
 					}
 				}
+				if ( !wanted && wheel_at_device_ )
+				{
+					grabDeviceWheel( false );
+				}
+				wheel_escaped_ = false;
+				// Not even the first turn scrolls the window underneath, which costs it its next turn.
+				if ( wanted )
+				{
+					forgetScroll();
+				}
 				XFlush( display_ );
+			}
+
+			// No button grab holds back smooth scrolling: a leave and an enter make the window underneath drop the turn it read.
+			// Best effort, so only when asked for (wheel_lock), and only measured on a real X server.
+			void forgetScroll()
+			{
+				if ( !wheel_lock_ || !x11_session_ )
+				{
+					return;
+				}
+				if ( scroll_reset_ == 0 )
+				{
+					XSetWindowAttributes attributes{};
+					attributes.override_redirect = True;
+					// Larger than any screen.
+					scroll_reset_ = XCreateWindow( display_, root_, 0, 0, 32767, 32767, 0, 0, InputOnly, nullptr, CWOverrideRedirect, &attributes );
+				}
+				XMapRaised( display_, scroll_reset_ );
+				XUnmapWindow( display_, scroll_reset_ );
+				XFlush( display_ );
+			}
+
+			// GNOME on Wayland: a native window gets the wheel unless an X11 window lies over it, so with wheel_lock a
+			// transparent one covers the screen, below the popup, while the trigger is held over it. It takes clicks too.
+			void updateCatcher()
+			{
+				const bool wanted = portal_ && wheel_lock_ && wheel_length_ && trigger_active_ && popup_mapped_ && ( catcher_mapped_ || where().native );
+				if ( wanted == catcher_mapped_ )
+				{
+					return;
+				}
+				catcher_mapped_ = wanted;
+				if ( !wanted )
+				{
+					// XWayland keeps the pointer where it last saw it over the catcher: still a native window until it moves.
+					if ( const Where at = where(); at.native )
+					{
+						native_at_ = at.server;
+					}
+					XUnmapWindow( display_, catcher_window_ );
+					XFlush( display_ );
+					return;
+				}
+				if ( catcher_window_ == 0 )
+				{
+					catcher_window_ = createOverlay( NoEventMask, false );
+				}
+				XMoveResizeWindow( display_, catcher_window_, 0, 0, static_cast<unsigned>( DisplayWidth( display_, screen_ ) ), static_cast<unsigned>( DisplayHeight( display_, screen_ ) ) );
+				XMapRaised( display_, catcher_window_ );
+				for ( const Window above : { highlight_window_, popup_window_ } )
+				{
+					if ( above != 0 )
+					{
+						XRaiseWindow( display_, above );
+					}
+				}
+				XFlush( display_ );
+			}
+
+			// Comes before a program that holds the pointer. Not taken from the start: smooth scrolling keeps every turn under it.
+			void grabDeviceWheel( bool wanted )
+			{
+				std::array<unsigned char, XIMaskLen( XI_LASTEVENT )> none{};
+				XIEventMask                                          mask{ .deviceid = XIAllDevices, .mask_len = static_cast<int>( none.size() ), .mask = none.data() };
+				XIGrabModifiers                                      modifiers{ .modifiers = static_cast<int>( XIAnyModifier ), .status = 0 };
+				for ( const int button : { 4, 5 } )
+				{
+					if ( wanted )
+					{
+						XIGrabButton( display_, XIAllDevices, button, root_, None, XIGrabModeAsync, XIGrabModeAsync, False, &mask, 1, &modifiers );
+					}
+					else
+					{
+						XIUngrabButton( display_, XIAllDevices, button, root_, 1, &modifiers );
+					}
+				}
+				wheel_at_device_ = wanted;
 			}
 
 			// The window the desktop says has the keyboard, or 0 when the window manager does not tell.
@@ -1489,8 +2414,9 @@ namespace lexiglance::platform
 				const auto u32 = [&]( std::size_t at ) -> std::uint32_t { return big_endian ? ( u16( at ) << 16U ) | u16( at + 2 ) : ( u16( at + 2 ) << 16U ) | u16( at ); };
 				const auto pad = []( std::size_t n ) { return ( n + 3 ) & ~std::size_t{ 3 }; };
 
-				const std::uint32_t count = u32( 8 );
-				std::size_t         pos   = 12;
+				const std::uint32_t count    = u32( 8 );
+				std::size_t         pos      = 12;
+				bool                unscaled = false;
 				for ( std::uint32_t i = 0; i < count && pos + 8 <= data.size(); ++i )
 				{
 					const unsigned char type        = data[pos];
@@ -1505,9 +2431,11 @@ namespace lexiglance::platform
 					if ( type == 0 && pos + 4 <= data.size() )
 					{
 						const auto value = static_cast<std::int32_t>( u32( pos ) );
-						if ( name == "Xft/DPI" && value > 0 )
+						// GNOME's Xft/DPI already counts the window scale in, which Gdk/UnscaledDPI leaves out.
+						if ( ( name == "Gdk/UnscaledDPI" || ( name == "Xft/DPI" && !unscaled ) ) && value > 0 )
 						{
-							dpi = value / 1024.0;
+							dpi      = value / 1024.0;
+							unscaled = unscaled || name == "Gdk/UnscaledDPI";
 						}
 						else if ( name == "Gdk/WindowScalingFactor" && value > 0 )
 						{
@@ -1598,17 +2526,31 @@ namespace lexiglance::platform
 				return false;
 			}
 
+			// +1 or -1 for a key code that is a length key, else 0.
+			[[nodiscard]] int lengthStep( std::size_t code ) const
+			{
+				for ( int key = 0; key <= static_cast<int>( config::Key::F12 ); ++key )
+				{
+					const int step = ( key_masks_[code] & ( 1U << static_cast<unsigned>( key ) ) ) != 0 ? length_keys_.step( static_cast<config::Key>( key ) ) : 0;
+					if ( step != 0 )
+					{
+						return step;
+					}
+				}
+				return 0;
+			}
+
 			[[nodiscard]] bool chordHeld() const
 			{
-				return !chord_.empty() && std::ranges::all_of( chord_, [this]( const config::KeyGroup& group ) {
-					return std::ranges::any_of( group, [this]( config::Key key ) { return isDown( key ); } );
-				} );
+				return portal_trigger_held_ || ( !chord_.empty() && std::ranges::all_of( chord_, [this]( const config::KeyGroup& group ) {
+						   return std::ranges::any_of( group, [this]( config::Key key ) { return isDown( key ); } );
+					   } ) );
 			}
 
 			// The sentence key is held too.
 			[[nodiscard]] bool sentenceHeld() const
 			{
-				return std::ranges::any_of( sentence_key_, [this]( config::Key key ) { return isDown( key ); } );
+				return portal_sentence_held_ || std::ranges::any_of( sentence_key_, [this]( config::Key key ) { return isDown( key ); } );
 			}
 
 			void updateTrigger()
@@ -1631,6 +2573,7 @@ namespace lexiglance::platform
 					trigger_active_   = true;
 					sentence_held_    = sentence;
 					sentence_pressed_ = sentence;
+					updateCast();
 					updateWheelGrab();
 					syncKeyboard();
 					if ( events_.trigger_changed )
@@ -1646,10 +2589,15 @@ namespace lexiglance::platform
 					sentence_pressed_ = false;
 					scan_pending_     = false;
 					updateWheelGrab();
-					if ( events_.trigger_released )
+					if ( !deferred_.empty() )
+					{
+						defer( { .scan = false } );
+					}
+					else if ( events_.trigger_released )
 					{
 						events_.trigger_released();
 					}
+					updateCast();
 					if ( events_.trigger_changed )
 					{
 						events_.trigger_changed( false );
@@ -1670,18 +2618,26 @@ namespace lexiglance::platform
 			{
 				scan_pending_ = false;
 				last_scan_    = Clock::now();
+				// Onto an ignored window or off it: the cast closes or opens.
+				if ( portal_ && trigger_active_ )
+				{
+					updateCast();
+				}
+				if ( !deferred_.empty() || castPending() )
+				{
+					// A press waits for the cast's pointer; a move is looked at again when the pointer arrives.
+					if ( force )
+					{
+						defer( { .scan = true, .sentence_held = sentence_held_, .sentence_pressed = std::exchange( sentence_pressed_, false ) } );
+					}
+					return;
+				}
 
-				Window       root_return = 0;
-				Window       child       = 0;
-				int          x           = 0;
-				int          y           = 0;
-				int          win_x       = 0;
-				int          win_y       = 0;
-				unsigned int state       = 0;
-				XQueryPointer( display_, root_, &root_return, &child, &x, &y, &win_x, &win_y, &state );
-
-				const int dx = x - last_point_.x;
-				const int dy = y - last_point_.y;
+				const Where at = where();
+				const int   x  = at.point.x;
+				const int   y  = at.point.y;
+				const int   dx = x - last_point_.x;
+				const int   dy = y - last_point_.y;
 				if ( !force && ( dx * dx ) + ( dy * dy ) < move_threshold_ * move_threshold_ )
 				{
 					return;
@@ -1702,13 +2658,43 @@ namespace lexiglance::platform
 					return;
 				}
 				last_point_ = { .x = x, .y = y };
+				emitScan( at, sentence_held_, std::exchange( sentence_pressed_, false ), force );
+			}
 
-				WindowInfo window = windowInfo( child );
-				window.own        = child != 0 && ( child == popup_window_ || child == highlight_window_ );
-				window.active     = window.id != 0 && activeWindow() == window.id;
+			// A press that waited for the cast's pointer, looked at where the pointer is now.
+			void scanNow( bool sentence_held, bool sentence_pressed )
+			{
+				const Where at = where();
+				last_point_    = at.point;
+				probe_point_   = at.point;
+				probe_time_    = Clock::now();
+				emitScan( at, sentence_held, sentence_pressed, true );
+			}
+
+			// `press`: a press of the trigger or the sentence key asked for it, not a move.
+			void emitScan( const Where& at, bool sentence_held, bool sentence_pressed, bool press )
+			{
+				// XWayland's pointer is out of date over native windows: nothing is read until the cast shows where it is.
+				if ( kde_ && at.native && !castPointer() )
+				{
+					log::debug( "scan skipped: the screen cast doesn't show the pointer over this native window yet" );
+					return;
+				}
+				WindowInfo window = at.native ? WindowInfo{} : windowInfo( at.child );
+				if ( kde_ && cast_linger_.count() > 0 && !ignored( window.wm_class ) )
+				{
+					cast_until_ = Clock::now() + cast_linger_;
+				}
+				window.own    = at.child != 0 && ( at.child == popup_window_ || at.child == highlight_window_ );
+				window.active = window.id != 0 && activeWindow() == window.id;
+				log::trace( "scan at {},{}{}{}{}", at.point.x, at.point.y, at.native ? " (native window)" : "", sentence_pressed ? " (sentence key)" : "", press ? " (press)" : "" );
 				if ( events_.scan )
 				{
-					events_.scan( last_point_, window, sentence_held_, std::exchange( sentence_pressed_, false ) );
+					if ( press && events_.pressed )
+					{
+						events_.pressed();
+					}
+					events_.scan( at.point, window, sentence_held, sentence_pressed );
 				}
 			}
 
@@ -1859,6 +2845,40 @@ namespace lexiglance::platform
 				}
 			}
 
+			// False when the key went to a chord being recorded.
+			bool handleRawKey( bool pressed, const XIRawEvent& raw )
+			{
+				if ( raw.detail < 0 || raw.detail >= 256 )
+				{
+					return true;
+				}
+				const auto code     = static_cast<std::size_t>( raw.detail );
+				const bool was_down = keys_down_.test( code );
+				keys_down_.set( code, pressed );
+				if ( recording_ )
+				{
+					if ( pressed )
+					{
+						record( keyNameFor( code ) );
+					}
+					else
+					{
+						finishRecordingIfReleased();
+					}
+					return false;
+				}
+				if ( !pressed && !was_down )
+				{
+					portalKeyReleased( code, static_cast<std::uint32_t>( raw.time ) );
+				}
+				// Only watched: the window underneath gets the key too. GNOME's native windows never show it here; KDE's do.
+				if ( const int step = pressed && !was_down && trigger_active_ && ( !portal_ || kde_ ) && events_.adjust_length ? lengthStep( code ) : 0; step != 0 )
+				{
+					adjustLength( step );
+				}
+				return true;
+			}
+
 			void handleRaw( XGenericEventCookie& cookie )
 			{
 				last_input_.store( Clock::now().time_since_epoch().count(), std::memory_order_relaxed );
@@ -1867,23 +2887,10 @@ namespace lexiglance::platform
 				{
 					case XI_RawKeyPress:
 					case XI_RawKeyRelease:
-						if ( raw->detail >= 0 && raw->detail < 256 )
+						if ( handleRawKey( cookie.evtype == XI_RawKeyPress, *raw ) )
 						{
-							keys_down_.set( static_cast<std::size_t>( raw->detail ), cookie.evtype == XI_RawKeyPress );
-							if ( recording_ )
-							{
-								if ( cookie.evtype == XI_RawKeyPress )
-								{
-									record( keyNameFor( static_cast<std::size_t>( raw->detail ) ) );
-								}
-								else
-								{
-									finishRecordingIfReleased();
-								}
-								break;
-							}
+							updateTrigger();
 						}
-						updateTrigger();
 						break;
 					case XI_RawButtonPress:
 					case XI_RawButtonRelease:
@@ -1908,7 +2915,27 @@ namespace lexiglance::platform
 						// With the trigger held, the wheel lengthens (up) or shortens (down) the looked-up text.
 						if ( pressed && trigger_active_ && wheel_length_ && ( raw->detail == 4 || raw->detail == 5 ) && events_.adjust_length )
 						{
-							events_.adjust_length( raw->detail == 4 ? 1 : -1 );
+							wheel_taken_ = false;
+							log::trace( "wheel {} with the trigger held", raw->detail == 4 ? "up" : "down" );
+							// A turn went past the grab before: the window underneath has to drop this one itself.
+							if ( wheel_escaped_ )
+							{
+								forgetScroll();
+							}
+							adjustLength( raw->detail == 4 ? 1 : -1 );
+						}
+						// Our grab's turns have no release here. This one got past with no other button down: a program holds the pointer.
+						else if ( !pressed && wheel_grabbed_ && !wheel_taken_ && ( raw->detail == 4 || raw->detail == 5 ) )
+						{
+							if ( !wheel_escaped_ )
+							{
+								wheel_escaped_ = true;
+								forgetScroll();
+							}
+							if ( !wheel_at_device_ && ( buttons_down_ & ~wheel_buttons ).none() )
+							{
+								grabDeviceWheel( true );
+							}
 						}
 						else if ( pressed && ( raw->detail == 4 || raw->detail == 5 ) && popup_mapped_ && events_.click_outside )
 						{
@@ -1932,6 +2959,7 @@ namespace lexiglance::platform
 						break;
 					}
 					case XI_RawMotion:
+						native_at_.reset();
 						if ( trigger_active_ )
 						{
 							scheduleScan();
@@ -2010,6 +3038,11 @@ namespace lexiglance::platform
 						}
 						break;
 					case ButtonPress:
+						// Only the wheel grab reports to the root window.
+						if ( event.xbutton.window == root_ )
+						{
+							wheel_taken_ = true;
+						}
 						if ( event.xbutton.window == popup_window_ && popup_.image )
 						{
 							const int step = popup_.style.px( 56 );
@@ -2073,10 +3106,9 @@ namespace lexiglance::platform
 						{
 							loadDesktopSettings();
 						}
-						// Another window took the keyboard while a popup was up: it was left behind, so it goes.
-						else if ( active_ != 0 && event.xproperty.window == root_ && event.xproperty.atom == atoms_->net_active_window && activeWindow() != active_ )
+						else if ( event.xproperty.window == root_ && event.xproperty.atom == atoms_->net_active_window )
 						{
-							sourceClosed();
+							activeWindowChanged();
 						}
 						break;
 					case MappingNotify:
@@ -2104,6 +3136,34 @@ namespace lexiglance::platform
 						break;
 				}
 			}
+
+			// Wayland without a native backend: the trigger and the screen through the desktop portal.
+			std::unique_ptr<Portal> portal_;
+			bool                    kde_ = false; // Keys through KWin's Legacy X11 App Support, only the screen through the portal.
+			std::atomic<bool>       portal_changed_{ false };
+			PortalKey               portal_trigger_{ true };
+			PortalKey               portal_sentence_{ false };
+			bool                    portal_trigger_held_  = false;
+			bool                    portal_sentence_held_ = false;
+			bool                    trigger_by_sentence_  = false;
+			// The shortcuts bound, and the keys asked for them.
+			std::string           trigger_id_;
+			std::string           sentence_id_;
+			std::string           trigger_wanted_;
+			std::string           sentence_wanted_;
+			std::vector<Deferred> deferred_;
+			Clock::time_point     deferred_since_;
+			Clock::time_point     deferred_until_;
+			bool                  cast_wanted_ = false;
+			Clock::time_point     cast_until_;
+			Point                 cast_point_;
+			Window                catcher_window_ = 0;
+			bool                  catcher_mapped_ = false;
+			bool                  wheel_lock_     = false;
+			std::optional<Point>  native_at_;
+			// From the configuration: how long the cast stays open after a lookup (KDE), and "Ignored windows".
+			std::chrono::milliseconds cast_linger_{ 2000 };
+			std::vector<std::string>  ignored_;
 
 			Display*               display_ = nullptr;
 			int                    screen_  = 0;
@@ -2148,8 +3208,9 @@ namespace lexiglance::platform
 
 			config::KeyChord chord_;
 			// Held with the trigger, the sentence under the pointer is translated.
-			config::KeyGroup sentence_key_;
-			bool             sentence_held_ = false;
+			config::KeyGroup   sentence_key_;
+			config::LengthKeys length_keys_;
+			bool               sentence_held_ = false;
 			// The sentence key went down and the scan it asked for has not gone out yet.
 			bool                           sentence_pressed_ = false;
 			std::array<std::uint32_t, 256> key_masks_{};
@@ -2184,6 +3245,11 @@ namespace lexiglance::platform
 			bool                                                                highlight_auto_  = false;
 			bool                                                                wheel_length_    = true;
 			bool                                                                wheel_grabbed_   = false;
+			bool                                                                wheel_taken_     = false;
+			bool                                                                wheel_at_device_ = false;
+			bool                                                                wheel_escaped_   = false;
+			Window                                                              scroll_reset_    = 0;
+			bool                                                                x11_session_     = currentSession().wayland.empty();
 			bool                                                                marker_          = false;
 			render::Color                                                       marker_color_;
 			unsigned                                                            select_button_ = Button3;

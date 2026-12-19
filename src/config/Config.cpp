@@ -310,6 +310,18 @@ namespace lexiglance::config
 		readBool( scan, "known_languages_only", config.scan.known_languages_only );
 		readBool( scan, "wheel_length", config.scan.wheel_length );
 		readBool( scan, "wheel_lock", config.scan.wheel_lock );
+		readInt( scan, "cast_linger_ms", config.scan.cast_linger_ms, 0, 10000 );
+		readString( scan, "longer_key", config.scan.longer_key );
+		readString( scan, "shorter_key", config.scan.shorter_key );
+		// As with the sentence key: a key this platform does not know means the default, not silently none.
+		if ( !config.scan.longer_key.empty() && !parseKey( config.scan.longer_key ) )
+		{
+			config.scan.longer_key = ScanSettings{}.longer_key;
+		}
+		if ( !config.scan.shorter_key.empty() && !parseKey( config.scan.shorter_key ) )
+		{
+			config.scan.shorter_key = ScanSettings{}.shorter_key;
+		}
 		const auto selection  = scan["selection"].asString();
 		config.scan.selection = parseSelection( selection );
 
@@ -523,7 +535,10 @@ namespace lexiglance::config
 		out.field( "known_languages_only", scan.known_languages_only );
 		out.field( "wheel_length", scan.wheel_length );
 		out.field( "wheel_lock", scan.wheel_lock );
+		out.field( "longer_key", scan.longer_key );
+		out.field( "shorter_key", scan.shorter_key );
 		writeStrings( out, "ocr_windows", scan.ocr_windows );
+		out.field( "cast_linger_ms", scan.cast_linger_ms );
 		out.endObject();
 
 		out.key( "popup" ).beginObject();

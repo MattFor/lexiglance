@@ -17,7 +17,7 @@ concurrency:
 env:
   APT_PACKAGES: >-
     ninja-build zlib1g-dev libcairo2-dev libpango1.0-dev libx11-dev libxi-dev libxfixes-dev libxrandr-dev
-    libxext-dev libatspi2.0-dev libcurl4-openssl-dev libgl-dev libxkbcommon-dev qt6-base-dev
+    libxext-dev libatspi2.0-dev libcurl4-openssl-dev libgl-dev libxkbcommon-dev libwayland-dev libpipewire-0.3-dev qt6-base-dev
 
 jobs:
   format:
@@ -134,7 +134,7 @@ jobs:
         run: >-
           dnf install -y gcc-c++ cmake ninja-build pkgconf-pkg-config rpm-build zlib-devel cairo-devel pango-devel
           libX11-devel libXi-devel libXfixes-devel libXrandr-devel libXext-devel at-spi2-core-devel libcurl-devel
-          mesa-libGL-devel libxkbcommon-devel qt6-qtbase-devel dejavu-sans-fonts
+          mesa-libGL-devel libxkbcommon-devel wayland-devel pipewire-devel qt6-qtbase-devel dejavu-sans-fonts
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr

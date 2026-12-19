@@ -22,7 +22,8 @@ namespace
 
 } // namespace
 
-// Before a NUL byte: a tokenizer.json (a downloaded model file); after it, or the whole input: text to translate.
+// Before a NUL byte: a tokenizer.json (a downloaded model file); after it, or the whole input: text to translate. The
+// whole input is also tried as the model's source.spm.
 extern "C" int LLVMFuzzerTestOneInput( const std::uint8_t* data, std::size_t size )
 {
 	namespace translate                          = lexiglance::translate;
@@ -50,5 +51,10 @@ extern "C" int LLVMFuzzerTestOneInput( const std::uint8_t* data, std::size_t siz
 		generated.push_back( id );
 	}
 	( void )tokenizer.decode( generated );
+	// The whole input as a source.spm (downloaded too), and as text cut by its pieces and its rules.
+	if ( const auto with = translate::Tokenizer::parse( std::string( vocabulary ), input ) )
+	{
+		( void )with->encode( input );
+	}
 	return 0;
 }

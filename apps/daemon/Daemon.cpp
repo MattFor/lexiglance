@@ -134,40 +134,6 @@ namespace lexiglance::daemon
 			return std::hash<std::string>{}( std::format( "{}|{}|{}|{},{},{},{}|{}", captured.text, matched, length, anchor.x, anchor.y, anchor.width, anchor.height, translated ) );
 		}
 
-		// Text to translate as one line: whitespace runs as single spaces, and not more than a screenful.
-		std::string oneLine( std::string_view text )
-		{
-			constexpr std::size_t most = 1000;
-			std::string           line;
-			for ( const char c : text )
-			{
-				const bool space = c == ' ' || c == '\t' || c == '\n' || c == '\r';
-				if ( space )
-				{
-					if ( !line.empty() && line.back() != ' ' )
-					{
-						line.push_back( ' ' );
-					}
-					continue;
-				}
-				line.push_back( c );
-			}
-			while ( !line.empty() && line.back() == ' ' )
-			{
-				line.pop_back();
-			}
-			if ( line.size() > most )
-			{
-				std::size_t cut = most;
-				while ( cut > 0 && ( static_cast<unsigned char>( line[cut] ) & 0xC0U ) == 0x80U )
-				{
-					--cut;
-				}
-				line.resize( cut );
-			}
-			return line;
-		}
-
 		// The language of the word under the pointer: of the text from there, or, on the hyphen or apostrophe inside a word
 		// (кто-нибудь, пам'ять), of the letter before it.
 		const lang::Language& wordLanguage( const platform::CapturedText& captured, const lang::Language* preferred, std::span<const lang::Language* const> enabled )
@@ -265,15 +231,6 @@ namespace lexiglance::daemon
 				letters.pop_back();
 			}
 			return letters.size();
-		}
-
-		// The sentence around the captured text, as byte offsets into `sentence`. What a capture calls its sentence may be
-		// whole lines that hold others too (OCR reads by the line).
-		std::pair<std::size_t, std::size_t> sentenceSpan( std::string_view sentence, std::size_t offset )
-		{
-			const auto [text, at] = sentenceAround( sentence, offset );
-			const auto begin      = std::min( offset, sentence.size() ) - at;
-			return { begin, begin + text.size() };
 		}
 
 		// The rectangle holding them all; none for none.
@@ -468,6 +425,7 @@ namespace lexiglance::daemon
 
 		platform::Events events;
 		events.scan          = [this]( platform::Point point, const platform::WindowInfo& window, bool sentence, bool pressed ) { onScan( point, window, sentence, pressed ); };
+		events.pressed       = [this] { press_next_ = true; };
 		events.click_outside = [this]( platform::Point ) { onClickOutside(); };
 		events.selection     = [this]( std::string text, platform::Point point ) { onSelection( std::move( text ), point ); };
 		// Turns of the wheel kept for a popup that never came go with the trigger, and so does the popup, with any lookup
@@ -846,7 +804,8 @@ namespace lexiglance::daemon
 
 	void Daemon::onScan( platform::Point point, const platform::WindowInfo& window, bool sentence, bool sentence_pressed )
 	{
-		const auto cfg = config();
+		const bool press = std::exchange( press_next_, false );
+		const auto cfg   = config();
 		if ( window.own || cfg->paused )
 		{
 			return;
@@ -903,7 +862,7 @@ namespace lexiglance::daemon
 		forced_length_ = 0;
 		// What the next press of the key goes by: whether this spot is being translated.
 		sentence_key_ = { .on = translate, .x = point.x, .y = point.y };
-		post( { .point = point, .window = window, .sentence = translate }, sentence_pressed );
+		post( { .point = point, .window = window, .sentence = translate, .press = press }, sentence_pressed );
 	}
 
 	void Daemon::post( CaptureRequest request, bool acted )
@@ -914,8 +873,9 @@ namespace lexiglance::daemon
 			acted_.store( request.generation );
 		}
 		// A popup is on its way, unless nothing is found: turns of the wheel are kept for it.
-		awaiting_ = true;
-		capture_requests_.post( std::move( request ) );
+		awaiting_       = true;
+		const bool keep = request.press;
+		capture_requests_.post( std::move( request ), keep );
 	}
 
 	void Daemon::onSelection( std::string text, platform::Point point )
@@ -983,6 +943,7 @@ namespace lexiglance::daemon
 
 	void Daemon::onAdjustLength( int delta )
 	{
+		log::debug( "length step {:+}", delta );
 		// The popup is still on its way (a slow capture, OCR, is reading): the turn is kept for it. With none coming
 		// (nothing was found here) a turn is for nothing, and not for whatever is pointed at next.
 		if ( !backend_->popupVisible() )
@@ -1220,7 +1181,7 @@ namespace lexiglance::daemon
 			captured = state.capture->capture( point, window, { .characters = static_cast<std::size_t>( cfg.scan.max_length ), .sentence = sentence } );
 		}
 		reading.took = std::chrono::duration_cast<std::chrono::microseconds>( std::chrono::steady_clock::now() - started );
-		log::debug( "capture: {} characters in {} ms{}", characters( captured ), reading.took.count() / 1000, sentence ? " (the whole sentence)" : "" );
+		log::debug( "capture: {} characters in {} ms at {},{}{}", characters( captured ), reading.took.count() / 1000, point.x, point.y, sentence ? " (the whole sentence)" : "" );
 		if ( captured && captured->origin != nullptr )
 		{
 			reading.source = captured->origin->name();
@@ -1268,6 +1229,28 @@ namespace lexiglance::daemon
 		}
 	}
 
+	void Daemon::diagnoseCapture( CaptureState& state, CaptureRequest& request, const config::Config& cfg )
+	{
+		refreshCapture( state, cfg );
+		std::vector<health::Check> checks;
+		if ( state.capture )
+		{
+			const BusyMark busy( capture_busy_since_ );
+			state.capture->diagnose( checks );
+		}
+		request.diagnose->set_value( std::move( checks ) );
+	}
+
+	bool Daemon::overtaken( const CaptureRequest& request ) const
+	{
+		if ( !request.press || ( request.generation == generation_.load() && request.generation > cancelled_.load() && request.generation >= acted_.load() ) )
+		{
+			return false;
+		}
+		log::trace( "lookup: the press at {},{} was let go or followed by another, so it is not shown", request.point.x, request.point.y );
+		return true;
+	}
+
 	void Daemon::captureLoop( const std::stop_token& stop )
 	{
 		thread::setName( "lg-capture" );
@@ -1298,18 +1281,12 @@ namespace lexiglance::daemon
 			}
 			if ( request->diagnose )
 			{
-				refreshCapture( state, *config() );
-				std::vector<health::Check> checks;
-				if ( state.capture )
-				{
-					const BusyMark busy( capture_busy_since_ );
-					state.capture->diagnose( checks );
-				}
-				request->diagnose->set_value( std::move( checks ) );
+				diagnoseCapture( state, *request, *config() );
 				continue;
 			}
-			if ( request->generation != generation_.load() && !request->probe )
+			if ( request->generation != generation_.load() && !request->probe && !request->press )
 			{
+				log::trace( "capture: skipped the one asked for at {},{}: a newer press, or the trigger let go, came first", request->point.x, request->point.y );
 				continue;
 			}
 			const auto cfg = config();
@@ -1325,8 +1302,8 @@ namespace lexiglance::daemon
 
 			state.keep( *request, captured, whole );
 			// Asked for before the sentence key or the wheel asked for something else, which is what is wanted now: its
-			// popup would only flash by, and its sentence be translated for nobody.
-			if ( request->generation < acted_.load() )
+			// popup would only flash by, and its sentence be translated for nobody. A key press is still looked up.
+			if ( request->generation < acted_.load() && !request->press )
 			{
 				continue;
 			}
@@ -1355,6 +1332,11 @@ namespace lexiglance::daemon
 			if ( !request->text && request->length == 0 )
 			{
 				reportCapture( *request, captured->text, unread, source, std::chrono::duration_cast<std::chrono::milliseconds>( took ), result.terms.size() + result.kanji.size(), reported );
+			}
+			// A press that has had its lookup but is no longer wanted is not shown, translated or played.
+			if ( overtaken( *request ) )
+			{
+				continue;
 			}
 
 			// A sentence asked for with the sentence key, or a selection no entry covers, is translated as well.

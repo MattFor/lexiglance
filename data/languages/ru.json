@@ -2,11 +2,23 @@
   "code": "ru",
   "name": "Russian",
   "distinctive_letters": "ыэъёЫЭЪЁ",
+  "distinctive_words": "что чтобы если как или очень будет тоже только меня тебя сейчас когда почему нет она они мне есть был была было хорошо игра играть спасибо пожалуйста сегодня зачем здесь его их мой твой чего ничего еще можно надо нужно привет пока где кто куда сюда туда вчера минут минуту быстрее быстро осторожно сзади сохранение загрузка настройки продолжить",
   "translation": {
-    "model": "Xenova/opus-mt-ru-en",
-    "revision": "afe8c6c738ec81b6d033fd8f44f9678a639a7c67",
-    "size": 117766786,
-    "full_size": 442803920
+    "model": "byun1u/opus-mt-tc-big-zle-en-onnx-int8",
+    "revision": "5744d02c8233438fd2b7e6e857d704c475075db9",
+    "size": 370952329,
+    "vocabulary": {
+      "model": "Helsinki-NLP/opus-mt-tc-big-zle-en",
+      "revision": "09a40f722d6d8b76aaad6fe51a06c914622a13d1"
+    },
+    "replaces": [
+      {
+        "model": "Xenova/opus-mt-ru-en",
+        "revision": "afe8c6c738ec81b6d033fd8f44f9678a639a7c67",
+        "size": 118846955,
+        "full_size": 443884089
+      }
+    ]
   },
   "dictionaries": [
     {

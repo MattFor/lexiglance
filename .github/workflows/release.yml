@@ -11,7 +11,7 @@ permissions:
 env:
   APT_PACKAGES: >-
     ninja-build zlib1g-dev libcairo2-dev libpango1.0-dev libx11-dev libxi-dev libxfixes-dev libxrandr-dev
-    libxext-dev libatspi2.0-dev libcurl4-openssl-dev libgl-dev libxkbcommon-dev
+    libxext-dev libatspi2.0-dev libcurl4-openssl-dev libgl-dev libxkbcommon-dev libwayland-dev libpipewire-0.3-dev
 
 jobs:
   ci:
@@ -107,6 +107,12 @@ jobs:
           # Qt 5's (later plugin releases leave it out): it would point Qt 6 at a GTK theme plugin it does not have. Emptied,
           # not deleted: AppRun sources it by name.
           : > AppDir/apprun-hooks/linuxdeploy-plugin-qt-hook.sh
+          # PipeWire is loaded from the host with dlopen: a bundled copy could speak another version than the host's daemon.
+          test -z "$(find AppDir -name 'libpipewire-0.3.so*')"
+          # linuxdeploy's exclude list leaves libwayland-client out, but lexiglanced links it: without it an X11-only host could
+          # not start the daemon. Only the daemon loads it: no Qt Wayland plugin is bundled, and the programs' RUNPATH does not
+          # reach the host's Mesa.
+          cp -L /usr/lib/x86_64-linux-gnu/libwayland-client.so.0 AppDir/usr/lib/
           rm AppDir/checkrt/exec.so
           # The hook's "$CHECKRT_LIBS:$LD_LIBRARY_PATH" ends in ':' when LD_LIBRARY_PATH is unset: the working directory.
           hook=AppDir/apprun-hooks/linuxdeploy-plugin-checkrt.sh
@@ -141,7 +147,7 @@ jobs:
         run: >-
           dnf install -y gcc-c++ cmake ninja-build pkgconf-pkg-config rpm-build zlib-devel cairo-devel pango-devel
           libX11-devel libXi-devel libXfixes-devel libXrandr-devel libXext-devel at-spi2-core-devel libcurl-devel
-          mesa-libGL-devel libxkbcommon-devel qt6-qtbase-devel dejavu-sans-fonts
+          mesa-libGL-devel libxkbcommon-devel wayland-devel pipewire-devel qt6-qtbase-devel dejavu-sans-fonts
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr

@@ -40,6 +40,9 @@ option(LEXIGLANCE_BUILD_TOOLS
        "Build the developer tools (the OCR benchmark's driver, see tools/)" OFF)
 option(LEXIGLANCE_WITH_ATSPI
        "Read text under the cursor through AT-SPI (Linux)" ON)
+option(LEXIGLANCE_WITH_WAYLAND
+       "Build the native Wayland backend when wayland-client is found (Linux)"
+       ON)
 option(LEXIGLANCE_ENABLE_LTO
        "Enable link-time optimisation for optimised builds" ON)
 option(LEXIGLANCE_NATIVE
@@ -245,6 +248,8 @@ else()
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
     set(CPACK_DEBIAN_PACKAGE_SUGGESTS
         "tesseract-ocr-jpn, ffmpeg | mpv | mpg123")
+    # Loaded with dlopen for the screen on GNOME Wayland, so shlibdeps does not see it.
+    set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libpipewire-0.3-0t64 | libpipewire-0.3-0")
     # The requirements come from the libraries the programs link (rpm's
     # automatic dependencies); the folders the system already has stay its own.
     set(CPACK_RPM_PACKAGE_LICENSE MIT)

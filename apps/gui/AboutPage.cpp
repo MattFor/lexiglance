@@ -49,7 +49,7 @@ namespace lexiglance::gui
 			const char* url;
 		};
 
-		constexpr std::array<Component, 11> components{ {
+		constexpr std::array<Component, 13> components{ {
 				{ .name = "Qt", .use = "the settings window", .licence = "LGPL 3.0", .url = "https://www.qt.io" },
 				{ .name = "Breeze icons", .use = "the icons in this window", .licence = "LGPL 3.0", .url = "https://invent.kde.org/frameworks/breeze-icons" },
 				{ .name = "Cairo", .use = "drawing the popup", .licence = "LGPL 2.1 or MPL 1.1", .url = "https://cairographics.org" },
@@ -58,6 +58,8 @@ namespace lexiglance::gui
 				{ .name = "zlib", .use = "reading dictionary archives", .licence = "zlib licence", .url = "https://zlib.net" },
 				{ .name = "ONNX Runtime", .use = "running PaddleOCR, downloaded when you choose it", .licence = "MIT", .url = "https://onnxruntime.ai" },
 				{ .name = "PaddleOCR PP-OCRv6 and PP-OCRv5", .use = "text recognition models (PP-OCRv5 for Russian, Ukrainian, Korean and Greek), downloaded when you choose them", .licence = "Apache 2.0", .url = "https://github.com/PaddlePaddle/PaddleOCR" },
+				{ .name = "OPUS-MT", .use = "translation models by Helsinki-NLP at the University of Helsinki (Russian, Ukrainian, Korean and Greek), downloaded when you choose them", .licence = "CC BY 4.0", .url = "https://github.com/Helsinki-NLP/Opus-MT" },
+				{ .name = "FuguMT", .use = "the Japanese translation model, by staka, downloaded when you choose it", .licence = "CC BY-SA 4.0", .url = "https://huggingface.co/staka/fugumt-ja-en" },
 				{ .name = "Tesseract", .use = "text recognition, when installed", .licence = "Apache 2.0", .url = "https://github.com/tesseract-ocr/tesseract" },
 				{ .name = "OpenCC", .use = "the table from simplified Chinese to Japanese kanji", .licence = "Apache 2.0", .url = "https://github.com/BYVoid/OpenCC" },
 				{ .name = "Wikimedia Commons", .use = "pronunciations, fetched when played", .licence = "each recording's own (mostly CC BY-SA)", .url = "https://commons.wikimedia.org" },

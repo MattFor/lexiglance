@@ -16,11 +16,16 @@ through the daemon's own pipeline, the log as it is written and an IPC console. 
 Dependencies:
 
 | System                   | Packages                                                                                                                                                                                           |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|--------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Void                     | `base-devel cmake ninja zlib-devel cairo-devel pango-devel libX11-devel libXi-devel libXfixes-devel libXrandr-devel libXext-devel at-spi2-core-devel libcurl-devel qt6-base-devel`                 |
 | Arch                     | `base-devel cmake ninja zlib cairo pango libx11 libxi libxfixes libxrandr libxext at-spi2-core curl qt6-base`                                                                                      |
 | Debian 13 / Ubuntu 24.04 | `build-essential g++-14 cmake ninja-build zlib1g-dev libcairo2-dev libpango1.0-dev libx11-dev libxi-dev libxfixes-dev libxrandr-dev libxext-dev libatspi2.0-dev libcurl4-openssl-dev qt6-base-dev` |
 | Fedora 41+               | `gcc-c++ cmake ninja-build zlib-devel cairo-devel pango-devel libX11-devel libXi-devel libXfixes-devel libXrandr-devel libXext-devel at-spi2-core-devel libcurl-devel qt6-qtbase-devel`            |
+
+Two optional parts add Wayland support on Linux. `libwayland-dev` (Debian, Ubuntu), `wayland-devel` (Fedora, Void) or
+`wayland` (Arch) adds the Hyprland backend; without it, or with `-DLEXIGLANCE_WITH_WAYLAND=OFF`, it is left out.
+`libpipewire-0.3-dev` (Debian, Ubuntu), `pipewire-devel` (Fedora, Void) or `pipewire` (Arch) adds the screen on GNOME;
+without it CMake says so and builds the rest. CI builds both. [docs/porting.md](docs/porting.md#wayland) has the details.
 
 GCC 14 or Clang 18 (or newer) is needed for C++26, CMake 3.30 or newer, and Qt 6.4 or newer for the settings
 application. Ubuntu 24.04's own CMake is too old: `pipx install cmake` gives a current one.
@@ -144,6 +149,27 @@ It needs PaddleOCR downloaded (**Scanning -> Download PaddleOCR**), Python with 
 the fonts and the recognisers of the other languages are downloaded on the first run. `tools/ocr-bench/run.sh` says
 more, `--beside` among it: pointing next to the text, where nothing may be read.
 
+## Measuring translation
+
+A change to what the sentence key translates (`src/translate`, which sentence is taken in `apps/daemon` and
+`src/platform/ocr`, the choice of its language in `src/language`) is measured the same way. The benchmark has lines of
+game chat with its slang, of visual novels and of game interfaces in Russian, Ukrainian, Japanese, Korean and Greek,
+each with its English. It translates every line as written and as the sentence key takes it off a picture of a game,
+and scores both against the English (chrF++):
+
+```sh
+bash tools/translate-bench/run.sh build/release before
+bash tools/translate-bench/run.sh build/release after before      # with the change: beside the results before it
+```
+
+The score of the lines as written is the model's; what the lines read off the pictures lose against it is lost before
+the model. It needs what the OCR benchmark needs and the Noto Sans fonts; translation models that are not downloaded
+are fetched on the first run. `tools/translate-bench/run.sh` says more.
+
+The lines were written for the benchmark, references included. For a score on text nobody here wrote, `FLORES=150`
+also translates the first 150 lines of each language in FLORES-200 devtest (news and encyclopedia text). It is
+downloaded into the build directory when the benchmark runs; its licence (CC-BY-SA-4.0) keeps it out of the repository.
+
 ## Trying the keys and the wheel
 
 The trigger, the sentence key and the wheel are tried on a real daemon in a display of its own (Xvfb), so nothing on
@@ -154,7 +180,7 @@ every press counted.
 bash tools/input-test.sh build/release/apps/daemon/lexiglanced
 ```
 
-It needs Xvfb, xdotool and ImageMagick, and PaddleOCR, the Japanese translation model and a Japanese dictionary
+It needs Xvfb, xdotool, ImageMagick and Python 3, and PaddleOCR, the Japanese translation model and a Japanese dictionary
 installed.
 
 ## Adding a language

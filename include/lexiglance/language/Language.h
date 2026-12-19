@@ -61,24 +61,38 @@ namespace lexiglance::lang
 		}
 	};
 
-	// An offline model that translates the language into English (OPUS-MT, from Hugging Face). Languages sharing one
-	// share its download.
+	// An offline model that translates the language into English (a Marian model, from Hugging Face). Languages sharing
+	// one share its download.
 	struct TranslationModel
 	{
-		// "Xenova/opus-mt-ru-en".
+		// "Kadonox/fugumt-ja-en-onnx".
 		std::string repository;
 		// The commit the files are taken from, so every download gets the same ones.
 		std::string revision;
-		// All its files together, in bytes (for the download button): compact, and with its full weights.
+		// All its files together, in bytes (for the download button): compact, and with its full weights; no full size
+		// when it comes compact only.
 		std::uint64_t bytes      = 0;
 		std::uint64_t full_bytes = 0;
+		// Where source.spm comes from when the repository has none (another repository, at its own commit).
+		std::string vocabulary_repository;
+		std::string vocabulary_revision;
+		// Who made it, with its licence, and its home page, as the settings application credits it.
+		std::string credit;
+		std::string homepage;
+		// The models the language had before, newest first: one that is downloaded translates until this one is.
+		std::vector<TranslationModel> replaces;
 
 		[[nodiscard]] bool empty() const noexcept
 		{
 			return repository.empty();
 		}
 
-		// Its directory below paths::translationDir(): the repository's own name ("opus-mt-ru-en").
+		[[nodiscard]] bool compactOnly() const noexcept
+		{
+			return full_bytes == 0;
+		}
+
+		// Its directory below paths::translationDir(): the repository's own name ("fugumt-ja-en-onnx").
 		[[nodiscard]] std::string directory() const
 		{
 			const auto slash = repository.rfind( '/' );
@@ -203,10 +217,23 @@ namespace lexiglance::lang
 			distinctive_ = std::move( letters );
 		}
 
+		// Common words of the language that others of its script lack (Ukrainian що, це), from its file, with a space
+		// before and after each: a short text often has none of the distinctive letters.
+		[[nodiscard]] std::u32string_view distinctiveWords() const noexcept
+		{
+			return distinctive_words_;
+		}
+
+		void setDistinctiveWords( std::u32string words )
+		{
+			distinctive_words_ = std::move( words );
+		}
+
 	private:
 		std::vector<Recommendation> recommended_;
 		TranslationModel            translation_;
 		std::u32string              distinctive_;
+		std::u32string              distinctive_words_;
 	};
 
 	// Every supported language, read once: Japanese and Russian (which come as code), then the files built in from
@@ -235,7 +262,7 @@ namespace lexiglance::lang
 
 	// The language to translate `text` from, among `among` (empty: every language) that have a translation model: the
 	// one most of its letters are written in, told apart from others of the same script by the letters only it has
-	// (Ukrainian і, Russian ы) and otherwise by `preferred`. None when most of its letters are in none of their scripts
+	// (Ukrainian і, Russian ы) and otherwise by `preferred`. None when fewer than half its letters are in their scripts
 	// (English text is not translated as Japanese).
 	[[nodiscard]] const Language* translationLanguage( std::string_view text, const Language* preferred = nullptr, std::span<const Language* const> among = {} );
 
@@ -243,6 +270,17 @@ namespace lexiglance::lang
 	// its words: the first letter of книгу when pointing at its у. `offset` itself when the language writes no spaces or
 	// that character is not part of a word. Goes back at most `limit` characters.
 	[[nodiscard]] std::size_t wordStart( std::string_view text, std::size_t offset, const Language& language, std::size_t limit = 32 );
+
+	// How many bytes at the start of a line of chat name who wrote it ("[ALL] nick: ", "nick @ place: ", "nick: "), the
+	// spaces after the colon included: what was said follows. 0 when the line begins with no such label: a clause before
+	// a colon (Он понял: это конец) is part of its sentence, and a clock (12:30) or a smiley (:D) is no label either.
+	// With `noise_only`, 0 also for one word in the line's own letters (Статус: отравлен, 注意：危険): it reads as part
+	// of the sentence, while a channel's mark, Latin letters or digits make nonsense of a translation model.
+	[[nodiscard]] std::size_t speakerLabel( std::string_view line, bool noise_only = false );
+
+	// Whether `text` is a chat channel's mark alone ([ALL], [T], *DEAD*), with the dot of a player's colour read after it
+	// ([CT] ●): what a game draws before the name, boxed apart from it by OCR.
+	[[nodiscard]] bool channelMark( std::string_view text );
 
 } // namespace lexiglance::lang
 

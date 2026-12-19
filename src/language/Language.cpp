@@ -11,6 +11,7 @@
 #include <lexiglance/core/Utf8.h>
 #include <lexiglance/dictionary/SearchKey.h>
 #include <lexiglance/language/BuiltinLanguages.h>
+#include <lexiglance/language/Case.h>
 #include <lexiglance/language/Deinflector.h>
 
 #include <algorithm>
@@ -53,6 +54,7 @@ namespace lexiglance::lang
 				( *it )->recommend( recommendationsOf( root ) );
 				( *it )->setTranslationModel( translationModelOf( root ) );
 				( *it )->setDistinctiveLetters( distinctiveLettersOf( root ) );
+				( *it )->setDistinctiveWords( distinctiveWordsOf( root ) );
 				return;
 			}
 			auto defined = defineLanguage( root );
@@ -210,24 +212,37 @@ namespace lexiglance::lang
 		std::size_t              letters = 0;
 		std::vector<std::size_t> written( candidates.size(), 0 );
 		std::vector<std::size_t> distinctive( candidates.size(), 0 );
+		// A word only one of them has counts like a letter only it has.
+		std::u32string word( 1, U' ' );
+		const auto     ended = [&] {
+			word.push_back( U' ' );
+			for ( std::size_t i = 0; word.size() > 2 && i < candidates.size(); ++i )
+			{
+				distinctive[i] += candidates[i]->distinctiveWords().contains( word ) ? 1 : 0;
+			}
+			word.assign( 1, U' ' );
+		};
 		for ( const char32_t c : utf8::codepoints( text ) )
 		{
 			if ( !letter( c ) )
 			{
+				ended();
 				continue;
 			}
 			++letters;
+			word.push_back( lowercase( c ) );
 			for ( std::size_t i = 0; i < candidates.size(); ++i )
 			{
 				written[i] += candidates[i]->isScriptCharacter( c ) ? 1 : 0;
 				distinctive[i] += candidates[i]->distinctiveLetters().contains( c ) ? 1 : 0;
 			}
 		}
+		ended();
 		const Language* best = nullptr;
 		for ( std::size_t i = 0; i < candidates.size(); ++i )
 		{
-			// Most of the letters, then the most letters of its own, then the one preferred.
-			if ( written[i] * 2 <= letters )
+			// Half the letters at least (gg wp всем), then the most letters of its own, then the one preferred.
+			if ( written[i] == 0 || written[i] * 2 < letters )
 			{
 				continue;
 			}
@@ -272,6 +287,71 @@ namespace lexiglance::lang
 			start = next;
 		}
 		return std::min( start, offset );
+	}
+
+	std::size_t speakerLabel( std::string_view line, bool noise_only )
+	{
+		// Longer than a channel, the longest name a game allows and a place together; a name alone is shorter.
+		constexpr std::size_t longest = 72;
+		constexpr std::size_t name    = 20;
+		if ( line.empty() )
+		{
+			return 0;
+		}
+		// Several words are a label only behind a channel's mark ([ALL], (Team), *DEAD*): a name alone is one word.
+		constexpr std::u32string_view opening = U"[(<【（［";
+		constexpr std::u32string_view closing = U"])>】）］";
+		const auto                    bracket = opening.find( utf8::first( line ) );
+		// So is a team's line that names a place on the map (Nick @ Long A: ), where its mark was boxed on its own.
+		const auto colon  = std::min( line.find( ':' ), line.find( "：" ) );
+		const bool placed = colon != std::string_view::npos && line.substr( 0, colon ).contains( '@' );
+		const bool marked = bracket != std::u32string_view::npos || line.front() == '*' || placed;
+		// A colon within the mark is a clock's ([12:30] nick: ...).
+		bool        within = bracket != std::u32string_view::npos;
+		bool        noise  = marked;
+		std::size_t at     = 0;
+		for ( std::size_t count = 0; at < line.size() && count < ( marked ? longest : name ); ++count )
+		{
+			const std::size_t here = at;
+			const char32_t    c    = utf8::decode( line, at );
+			if ( within )
+			{
+				within = c != closing[bracket];
+				continue;
+			}
+			if ( c != U':' && c != U'：' )
+			{
+				if ( !marked && ( c == U' ' || c == 0x3000 ) )
+				{
+					return 0;
+				}
+				noise = noise || c < 0x80;
+				continue;
+			}
+			std::size_t after = at;
+			while ( after < line.size() && line[after] == ' ' )
+			{
+				++after;
+			}
+			if ( here == 0 || after >= line.size() || ( noise_only && !noise ) )
+			{
+				return 0;
+			}
+			// Text read as Japanese or Korean has lost the space after the colon; elsewhere a colon without one is a
+			// clock, a smiley.
+			const char32_t next   = utf8::first( line.substr( at ) );
+			const bool     grid   = ( next >= 0x3040 && next <= 0x30FF ) || ( next >= 0x3400 && next <= 0x4DBF ) || ( next >= 0x4E00 && next <= 0x9FFF );
+			const bool     hangul = ( next >= 0xAC00 && next <= 0xD7A3 ) || ( next >= 0x3130 && next <= 0x318F );
+			return after > at || grid || hangul ? after : 0;
+		}
+		return 0;
+	}
+
+	bool channelMark( std::string_view text )
+	{
+		// A short mark, then at most a space and one character more.
+		const auto close = text.find_first_of( "])*", 1 );
+		return text.size() <= 12 && text.find_first_of( "[(*" ) == 0 && close != std::string_view::npos && text.size() - close <= 5;
 	}
 
 	bool Language::isLookupCharacter( char32_t c ) const noexcept

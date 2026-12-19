@@ -120,11 +120,21 @@ namespace lexiglance::config
 		bool known_languages_only = true;
 		// While the trigger is held over a popup the wheel changes the looked-up length (instead of scrolling).
 		bool wheel_length = true;
-		// Windows only: while the wheel changes the length, keep it from the window under the pointer as well. X11 does
-		// this with a grab of the two wheel buttons; Windows has only the low-level mouse hook that anticheat.md warns
-		// about, so it is asked for rather than assumed.
-		bool                     wheel_lock = false;
+		// While the wheel changes the length, keep it from the window under the pointer as well. Asked for, not assumed:
+		// Windows has only the low-level mouse hook that anticheat.md warns about, macOS needs the Accessibility
+		// permission, native windows on GNOME Wayland need a window of ours over them, and X11 (which grabs the two wheel
+		// buttons regardless) makes the pointer leave and enter the window underneath, a best effort against programs that
+		// read smooth scrolling.
+		bool wheel_lock = false;
+		// While the trigger is held these keys make the looked-up text one character longer or shorter, as the wheel does
+		// (empty: none). Only watched, so the window underneath gets them too: keys that type nothing and that games
+		// leave unbound.
+		std::string              longer_key  = "Shift_R";
+		std::string              shorter_key = "Control_R";
 		std::vector<std::string> ocr_windows{ "steam_app_*", "*.exe*" };
+		// KDE Plasma on Wayland: how long the screen cast stays open after a lookup, so that quick presses find it open.
+		// 0 closes it with the trigger, and every press then waits for the cast to start.
+		int cast_linger_ms = 2000;
 	};
 
 	// One colour of the popup's palette by its name ("muted", "tag_name", ...), set by a theme.

@@ -247,6 +247,29 @@ namespace
 		test::expect( lg::config::Config::parse( "{}" ).has_value() );
 	} );
 
+	const test::Registrar length_keys( "the length keys leave out the trigger, the sentence key, the mouse and each other", [] {
+		using lg::config::Key;
+		const lg::config::KeyChord     trigger{ { Key::SuperL, Key::SuperR }, { Key::AltL } };
+		const lg::config::KeyGroup     sentence{ Key::ShiftL };
+		const lg::config::ScanSettings defaults;
+		const auto                     keys = lg::config::lengthKeys( defaults.longer_key, defaults.shorter_key, trigger, sentence );
+		test::expect( keys.longer == lg::config::KeyGroup{ Key::ShiftR } && keys.shorter == lg::config::KeyGroup{ Key::ControlR } );
+		test::expectEqual( keys.step( Key::ShiftR ), 1 );
+		test::expectEqual( keys.step( Key::ControlR ), -1 );
+		test::expectEqual( keys.step( Key::ShiftL ), 0 );
+		test::expectEqual( keys.step( Key::AltL ), 0 );
+		// "Shift" is Shift_L too, the sentence key; Alt is in the trigger; a mouse button is a click.
+		test::expect( lg::config::lengthKeys( "Shift", "Alt", trigger, sentence ).longer.empty() );
+		test::expect( lg::config::lengthKeys( "Shift", "Alt", trigger, sentence ).shorter.empty() );
+		test::expect( lg::config::lengthKeys( "MouseBack", "", trigger, sentence ).longer.empty() );
+		// The same key twice is the longer key only; none or an unknown name is no key.
+		const auto twice = lg::config::lengthKeys( "Menu", "Menu", trigger, sentence );
+		test::expect( twice.longer == lg::config::KeyGroup{ Key::Menu } && twice.shorter.empty() );
+		test::expect( lg::config::lengthKeys( "", "Bogus", trigger, sentence ).longer.empty() && lg::config::lengthKeys( "", "Bogus", trigger, sentence ).shorter.empty() );
+		// With no sentence key (translation off) its key is free.
+		test::expect( lg::config::lengthKeys( "Shift_L", "", trigger, {} ).longer == lg::config::KeyGroup{ Key::ShiftL } );
+	} );
+
 	const test::Registrar key_names( "key names", [] {
 		const auto super = lg::config::parseKey( "super" );
 		test::expect( super && super->size() == 2 );
@@ -473,14 +496,36 @@ namespace
 		test::expect( split && split->statistics && !split->statistics_translations );
 	} );
 
+	const test::Registrar mailbox_keeps_presses( "the mailbox keeps every key press in order and only the latest move", [] {
+		lg::Mailbox<int>      box;
+		const std::stop_token stop;
+		box.post( 1 );
+		box.post( 2 );       // a move replaces a move
+		box.post( 3, true ); // a press replaces the move before it...
+		box.post( 4 );       // ...and is not replaced by the next move
+		box.post( 5, true ); // a press after that move replaces the move
+		box.post( 6, true );
+		box.post( 7 );
+		box.post( 8 );
+		std::vector<int> taken;
+		while ( const auto value = box.wait( stop, std::chrono::milliseconds( 0 ) ) )
+		{
+			taken.push_back( *value );
+		}
+		test::expect( taken == std::vector<int>{ 3, 5, 6, 8 } );
+	} );
+
 	const test::Registrar config_newest_settings( "configuration round trip of compositor, wheel and dictionary settings", [] {
 		lg::config::Config config;
 		config.popup.compositor          = lg::config::Compositor::Off;
 		config.popup.max_dictionaries    = 3;
 		config.scan.wheel_length         = false;
 		config.scan.wheel_lock           = true;
+		config.scan.longer_key           = "F9";
+		config.scan.shorter_key          = "";
 		config.scan.known_languages_only = false;
 		config.scan.ocr_engine           = lg::config::OcrEngine::Tesseract;
+		config.scan.cast_linger_ms       = 0;
 
 		const auto parsed = lg::config::Config::parse( config.toJson() );
 		if ( !test::expect( parsed.has_value() ) )
@@ -491,11 +536,20 @@ namespace
 		test::expectEqual( parsed->popup.max_dictionaries, 3 );
 		test::expect( !parsed->scan.wheel_length );
 		test::expect( parsed->scan.wheel_lock );
+		test::expectEqual( parsed->scan.longer_key, std::string( "F9" ) );
+		test::expect( parsed->scan.shorter_key.empty() );
 		test::expect( !parsed->scan.known_languages_only );
 		test::expect( parsed->scan.ocr_engine == lg::config::OcrEngine::Tesseract );
+		test::expectEqual( parsed->scan.cast_linger_ms, 0 );
+		test::expectEqual( lg::config::Config{}.scan.cast_linger_ms, 2000 );
 		// Out-of-range and unknown values fall back to safe ones.
 		const auto odd = lg::config::Config::parse( R"({"popup":{"compositor":"sometimes","max_dictionaries":-4}})" );
 		test::expect( odd && odd->popup.compositor == lg::config::Compositor::Auto && odd->popup.max_dictionaries == 0 );
+		// A key this platform does not know is the default, not none; a file from before has the defaults.
+		const auto unknown = lg::config::Config::parse( R"({"scan":{"longer_key":"Hyper_Q","shorter_key":"Menu"}})" );
+		test::expect( unknown && unknown->scan.longer_key == "Shift_R" && unknown->scan.shorter_key == "Menu" );
+		const auto before = lg::config::Config::parse( R"({"scan":{"wheel_length":true}})" );
+		test::expect( before && before->scan.longer_key == "Shift_R" && before->scan.shorter_key == "Control_R" );
 	} );
 
 	const test::Registrar ipc_overflow( "ipc line buffer refuses endless lines", [] {

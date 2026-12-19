@@ -528,6 +528,7 @@ namespace lexiglance::platform
 					chord_ = std::move( *chord );
 				}
 				sentence_key_   = config.translation.enabled ? config::extraKey( config.translation.sentence_key, chord_ ) : config::KeyGroup{};
+				length_keys_    = config::lengthKeys( config.scan.longer_key, config.scan.shorter_key, chord_, sentence_key_ );
 				delay_          = std::chrono::milliseconds( config.scan.delay_ms );
 				move_threshold_ = config.scan.move_threshold;
 				popup_offset_x_ = config.popup.offset_x;
@@ -1103,6 +1104,7 @@ namespace lexiglance::platform
 
 			void handleKey( config::Key key, bool pressed )
 			{
+				const bool was_down = down_.test( static_cast<std::size_t>( key ) );
 				down_.set( static_cast<std::size_t>( key ), pressed );
 				if ( recording_ )
 				{
@@ -1115,6 +1117,11 @@ namespace lexiglance::platform
 						finishRecordingIfReleased();
 					}
 					return;
+				}
+				// Only watched (the event tap listens): the window underneath gets the key too.
+				if ( const int step = pressed && !was_down && trigger_active_ && events_.adjust_length ? length_keys_.step( key ) : 0; step != 0 )
+				{
+					events_.adjust_length( step );
 				}
 				updateTrigger();
 			}
@@ -2138,6 +2145,7 @@ namespace lexiglance::platform
 
 			config::KeyChord      chord_;
 			config::KeyGroup      sentence_key_;
+			config::LengthKeys    length_keys_;
 			bool                  sentence_held_    = false;
 			bool                  sentence_pressed_ = false;
 			std::bitset<32>       down_;

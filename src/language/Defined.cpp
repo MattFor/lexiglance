@@ -215,6 +215,7 @@ namespace lexiglance::lang
 			language->recommend( recommendationsOf( root ) );
 			language->setTranslationModel( translationModelOf( root ) );
 			language->setDistinctiveLetters( distinctiveLettersOf( root ) );
+			language->setDistinctiveWords( distinctiveWordsOf( root ) );
 			return language;
 		}
 
@@ -230,18 +231,72 @@ namespace lexiglance::lang
 		return utf8::toUtf32( root["distinctive_letters"].asString() );
 	}
 
+	std::u32string distinctiveWordsOf( const json::Value& root )
+	{
+		std::u32string words( 1, U' ' );
+		for ( const char32_t c : utf8::codepoints( root["distinctive_words"].asString() ) )
+		{
+			if ( c != U' ' || words.back() != U' ' )
+			{
+				words.push_back( c );
+			}
+		}
+		if ( words.back() != U' ' )
+		{
+			words.push_back( U' ' );
+		}
+		return words.size() > 1 ? words : std::u32string();
+	}
+
+	namespace
+	{
+
+		// A repository is "owner/name" and a revision a commit: nothing that could leave the models' directory, which a
+		// model's directory is deleted from.
+		bool safe( std::string_view repository, std::string_view revision )
+		{
+			const auto slash     = repository.rfind( '/' );
+			const auto directory = repository.substr( slash == std::string_view::npos ? 0 : slash + 1 );
+			return !repository.contains( ".." ) && !directory.empty() && directory != "." && !directory.contains( '\\' ) && !directory.contains( ':' ) && !revision.contains( '/' );
+		}
+
+		TranslationModel modelOf( const json::Value& model )
+		{
+			TranslationModel out;
+			out.repository = std::string( model["model"].asString() );
+			out.revision   = std::string( model["revision"].asString( "main" ) );
+			out.bytes      = static_cast<std::uint64_t>( std::max<std::int64_t>( 0, model["size"].asInt( 0 ) ) );
+			out.full_bytes = static_cast<std::uint64_t>( std::max<std::int64_t>( 0, model["full_size"].asInt( 0 ) ) );
+			if ( !safe( out.repository, out.revision ) )
+			{
+				return {};
+			}
+			const json::Value& vocabulary = model["vocabulary"];
+			out.vocabulary_repository     = std::string( vocabulary["model"].asString() );
+			out.vocabulary_revision       = std::string( vocabulary["revision"].asString( "main" ) );
+			if ( !safe( out.vocabulary_repository, out.vocabulary_revision ) )
+			{
+				out.vocabulary_repository.clear();
+				out.vocabulary_revision.clear();
+			}
+			out.credit   = std::string( model["credit"].asString( "OPUS-MT, by Helsinki-NLP at the University of Helsinki (CC BY 4.0)" ) );
+			out.homepage = std::string( model["homepage"].asString( "https://github.com/Helsinki-NLP/Opus-MT" ) );
+			for ( const json::Value& older : model["replaces"].items() )
+			{
+				// One in the same directory would be the model itself.
+				if ( auto replaced = modelOf( older ); !replaced.empty() && replaced.directory() != out.directory() )
+				{
+					out.replaces.push_back( std::move( replaced ) );
+				}
+			}
+			return out;
+		}
+
+	} // namespace
+
 	TranslationModel translationModelOf( const json::Value& root )
 	{
-		const json::Value& model = root["translation"];
-		TranslationModel   out{ .repository = std::string( model["model"].asString() ), .revision = std::string( model["revision"].asString( "main" ) ), .bytes = 0, .full_bytes = 0 };
-		out.bytes      = static_cast<std::uint64_t>( std::max<std::int64_t>( 0, model["size"].asInt( 0 ) ) );
-		out.full_bytes = static_cast<std::uint64_t>( std::max<std::int64_t>( 0, model["full_size"].asInt( 0 ) ) );
-		// A repository is "owner/name": nothing that could leave the models' directory.
-		if ( out.repository.find( ".." ) != std::string::npos || out.directory().empty() || out.revision.find( '/' ) != std::string::npos )
-		{
-			return {};
-		}
-		return out;
+		return modelOf( root["translation"] );
 	}
 
 	std::vector<Recommendation> recommendationsOf( const json::Value& root )

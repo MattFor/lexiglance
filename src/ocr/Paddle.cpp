@@ -10,6 +10,7 @@
 #include <cmath>
 #include <iterator>
 #include <numeric>
+#include <ranges>
 #include <span>
 #include <utility>
 
@@ -131,6 +132,15 @@ namespace lexiglance::ocr
 			return std::max( 32, static_cast<int>( std::lround( value / 32.0 ) ) * 32 );
 		}
 
+		bool isBlank( const Character& c )
+		{
+			const char32_t letter = utf8::first( c.text );
+			return letter == U' ' || letter == 0x3000;
+		}
+
+		// Cyrillic and Greek letters drawn as Latin ones are: a word only of them does not tell its script.
+		constexpr std::u32string_view look_alikes = U"АВЕЅІЈКМНОРСТХУаеѕіјорсхуΑΒΕΖΗΙΚΜΝΟΡΤΥΧονυ";
+
 	} // namespace
 
 	std::pair<float, float> readingWorth( const TextLine& line, std::span<const lang::Language* const> languages )
@@ -160,6 +170,90 @@ namespace lexiglance::ocr
 			return letter != U' ' && letter != 0x3000;
 		} );
 		return letters >= 4 && readingWorth( line, languages ).first >= 0.9F * static_cast<float>( letters );
+	}
+
+	std::size_t messageStart( const TextLine& line )
+	{
+		std::string text;
+		for ( const Character& c : line.characters )
+		{
+			text += c.text;
+		}
+		const std::size_t label = lang::speakerLabel( text, true );
+		std::size_t       first = 0;
+		for ( std::size_t bytes = 0; bytes < label; ++first )
+		{
+			bytes += line.characters[first].text.size();
+		}
+		return first < line.characters.size() ? first : 0;
+	}
+
+	void takeWords( TextLine& line, std::size_t first, const TextLine& again, std::span<const lang::Language* const> languages )
+	{
+		using Word       = std::span<const Character>;
+		const auto words = []( Word characters ) {
+			std::vector<Word> out;
+			std::size_t       begin = 0;
+			for ( std::size_t i = 0; i <= characters.size(); ++i )
+			{
+				if ( i == characters.size() || isBlank( characters[i] ) )
+				{
+					if ( i > begin )
+					{
+						out.push_back( characters.subspan( begin, i - begin ) );
+					}
+					begin = i + 1;
+				}
+			}
+			return out;
+		};
+		// How surely a word was read in the letters of `languages`, and whether one of them is unlike any Latin letter.
+		const auto own = [&]( Word word ) {
+			float sure  = 0.0F;
+			bool  tells = false;
+			for ( const Character& c : word )
+			{
+				const char32_t letter = utf8::first( c.text );
+				if ( std::ranges::any_of( languages, [&]( const lang::Language* language ) { return language->isScriptCharacter( letter ); } ) )
+				{
+					sure += c.confidence;
+					tells = tells || !look_alikes.contains( letter );
+				}
+			}
+			return std::pair( sure, tells );
+		};
+		if ( again.vertical != line.vertical || first >= line.characters.size() )
+		{
+			return;
+		}
+		// What was read again starts a little early, where the label's colon may be.
+		Word rest( again.characters );
+		while ( !rest.empty() && ( isBlank( rest.front() ) || rest.front().text == ":" || rest.front().text == "：" ) )
+		{
+			rest = rest.subspan( 1 );
+		}
+		const auto had  = words( Word( line.characters ).subspan( first ) );
+		const auto read = words( rest );
+		if ( had.size() != read.size() )
+		{
+			return;
+		}
+		std::vector<Character> out( line.characters.begin(), line.characters.begin() + static_cast<std::ptrdiff_t>( first ) );
+		std::size_t            word = 0;
+		for ( std::size_t i = first; i < line.characters.size(); )
+		{
+			if ( word < had.size() && &line.characters[i] == had[word].data() )
+			{
+				const auto [sure, tells] = own( read[word] );
+				const Word taken         = tells && sure > own( had[word] ).first && read[word].size() == had[word].size() ? read[word] : had[word];
+				out.insert( out.end(), taken.begin(), taken.end() );
+				i += had[word].size();
+				++word;
+				continue;
+			}
+			out.push_back( line.characters[i++] );
+		}
+		line.characters = std::move( out );
 	}
 
 	std::vector<Box> textBoxes( std::span<const float> map, int width, int height, float threshold, float box_threshold, double unclip )
@@ -475,6 +569,7 @@ namespace lexiglance::ocr
 		}
 		if ( chosen == nullptr || meanConfidence( best ) >= 0.9F )
 		{
+			readMessage( image, best );
 			return best;
 		}
 		// Stylised lettering (thick outlines, shadows, pixel fonts) reads better with another margin around it; the
@@ -498,7 +593,30 @@ namespace lexiglance::ocr
 				best = std::move( line );
 			}
 		}
+		readMessage( image, best );
 		return best;
+	}
+
+	void PaddleOcr::readMessage( const Image& image, TextLine& line ) const
+	{
+		// A label in Latin letters before a chat message leads every recogniser to read the message in Latin too (Bcem for
+		// всем, 6 for б). Where it holds Latin letters or digits, the message is read again without the label.
+		const std::size_t first = messageStart( line );
+		const auto        latin = []( const Character& c ) {
+			const char32_t letter = utf8::first( c.text );
+			return ( letter >= U'A' && letter <= U'Z' ) || ( letter >= U'a' && letter <= U'z' ) || ( letter >= U'0' && letter <= U'9' );
+		};
+		if ( first == 0 || line.vertical || std::ranges::none_of( line.characters | std::views::drop( first ), latin ) )
+		{
+			return;
+		}
+		Box message   = line.box;
+		message.x     = std::clamp( static_cast<int>( line.characters[first].from ) - std::max( 2, line.box.inner_height / 4 ), line.box.x, line.box.x + line.box.width - 2 );
+		message.width = line.box.x + line.box.width - message.x;
+		for ( const Recognizer& recognizer : recognizers_ )
+		{
+			takeWords( line, first, read( recognizer, image, message, false ), recognizer.reads );
+		}
 	}
 
 	TextLine PaddleOcr::read( const Recognizer& recognizer, const Image& image, const Box& box, bool prefer_vertical )

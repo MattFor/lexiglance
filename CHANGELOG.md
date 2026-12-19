@@ -1,5 +1,78 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Hyprland: Lexiglance now runs natively on it, so it sees native Wayland windows and not only XWayland ones. GTK and
+  Firefox windows are read through accessibility, everything else with OCR, and a selection looks up where you
+  selected it. The popup and the highlight are sharp at any scale, show over fullscreen windows and on every monitor,
+  and OCR reads at the full resolution of a scaled monitor. It works with `hyprland.lua` (checked on Hyprland 0.57.2)
+  and with `hyprland.conf` (checked on Hyprland 0.54.3). Lexiglance adds key binds to Hyprland while it runs. With
+  `hyprland.conf` they stay until Hyprland reloads its configuration and do nothing while Lexiglance is not running.
+  While the trigger is held, the wheel does not scroll the window underneath, and every notch counts, also before the
+  popup shows. Checked with browsers, not yet with a game. [docs/porting.md](docs/porting.md#wayland) has the details.
+- KDE Plasma on Wayland: Lexiglance now works over native Wayland windows too, and OCR reads games and other X11
+  windows. KDE asks once to share the screen and shows its sharing indicator while the trigger is held and for 2 s after
+  the last lookup, so quick presses find it open (`scan.cast_linger_ms` in `config.json` sets this time; 0 closes it
+  with the trigger). The keys come through KWin's **Legacy X11 App Support**. KWin keeps Meta + Alt + wheel for
+  switching desktops, so use Ctrl + Alt for the wheel. Over native windows the wheel works only with **Scanning ->
+  Stop the window underneath from scrolling too**. A press let go of before the first frame shows no popup. Checked on
+  Plasma 6.8.4.
+- GNOME on Wayland: the trigger, the sentence key and OCR now work over native Wayland windows too. GNOME asks once for
+  the keys and once for the screen, and shows its sharing indicator while the trigger is on. Nothing is saved or sent.
+  Over native windows a trigger of modifier keys only is a switch: press it to start looking up, press it again to
+  stop, and Super + Shift translates the sentence. GNOME keeps Super + wheel for switching workspaces, so to use the
+  wheel hold a trigger without Super, or use the switch. **Scanning -> Stop the window underneath from scrolling too**
+  is available there. A selection lookup over a native window puts the popup at the wrong place. Checked on GNOME 51.
+  GNOME 46 has no global shortcuts, so the trigger does nothing on its Wayland session: choose the Xorg session at
+  login. Native windows need PipeWire; the `.deb` recommends it.
+- **Scanning -> Ignored windows** keeps the screen sharing closed on GNOME and KDE Plasma while an X11 window it names
+  is under the pointer. Native Wayland windows have no class Lexiglance can see, so patterns do not apply to them. On
+  GNOME, the pointer stays "over" such a window after it leaves it for a native one, so native windows are read again
+  only after the pointer crosses another X11 window.
+- Right Shift and Right Ctrl, pressed while the trigger is held, make the looked-up text one character longer or
+  shorter, as the wheel does. Every press counts. Lexiglance only watches the keys, so games and chat still get them.
+  Choose other keys or none in **Scanning -> Length keys**. Not on GNOME on Wayland.
+- Linux (X11): **Scanning -> Try to stop games from scrolling too** makes games that read the wheel before Lexiglance
+  can keep it, such as Counter-Strike 2, drop the turn. It is off by default and a best effort: the game sees the
+  pointer leave and come back, and misses one scroll of its own after each lookup.
+- The health check names the Wayland desktop. It says what is missing on GNOME (the shortcuts, the screen sharing or
+  PipeWire) and on KDE Plasma (the KWin setting that keeps keys back, the Meta + Alt wheel binding, the screen sharing
+  or a missing menu entry). On Sway and other Wayland desktops it says that over native windows the trigger is not seen
+  and the pointer position is out of date, so only X11 applications are looked up.
+- The AppImage starts on a system without `libwayland-client`.
+
+### Changed
+
+- The sentence key translates a chat message without its channel tag and the player's name, and the highlight covers
+  the message only. Neighbouring chat messages are no longer translated as one sentence.
+- Russian and Ukrainian chat read better over a game: a message after a name in Latin letters is read in Cyrillic, so
+  `всем`, `б` and `хз` are no longer read as Latin look-alikes. Names, `gg`, `wp` and `awp` stay as they are.
+- Short Ukrainian sentences without `і`, `ї`, `є` or `ґ` are translated as Ukrainian, not as Russian. A line half in
+  Cyrillic (`gg wp всем`) is translated.
+- Japanese sentences that end in `？`, `！` or `…` and Latin words inside Russian or Ukrainian text translate better. A
+  long subtitle that goes on past the first area read, at a comma, is translated whole.
+- Russian and Ukrainian are translated with one newer model, `opus-mt-tc-big-zle-en` by Helsinki-NLP at the University
+  of Helsinki (CC BY 4.0): more accurate, most of all on Ukrainian chat and on game text, and about the same on Russian
+  chat. It comes in compact precision only, 371 MB for both languages.
+- Japanese is translated with FuguMT by staka (CC BY-SA 4.0), in compact (149 MB) or full precision (315 MB): better on
+  speech and subtitles, worse on short chat lines.
+- Models from earlier versions keep translating until the new one is downloaded on the Translation page, where the row
+  says "Ready (older model)". After that the old model is deleted. They fetch a missing part (about 1 MB) when the
+  settings application starts. A model that two languages share is removed only with both selected. About lists the
+  models and their licences.
+- Language files can name `distinctive_words`, which tell similar languages apart, and the models a new one replaces
+  ([docs/languages.md](docs/languages.md)).
+
+### Fixed
+
+- Linux (X11): a game that holds the pointer no longer gets the wheel turns, after the first one or two, while the
+  wheel changes the looked-up length. Games built on SDL 3 (such as Counter-Strike 2) and Qt 6 programs still get
+  the wheel on X11, unless you turn on **Scanning -> Try to stop games from scrolling too**.
+- Linux: every press of the trigger or the sentence key is looked up, however fast the presses come. Before, quick
+  presses while the pointer moved could be lost on X11.
+
 ## [1.5.0] - 14:50 CET 17-11-2026
 
 ### Added

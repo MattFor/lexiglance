@@ -5,6 +5,7 @@
 #include <lexiglance/language/Language.h>
 
 #include <algorithm>
+#include <format>
 
 // Languages defined by files: what a file can say, and what is refused.
 namespace
@@ -81,6 +82,15 @@ namespace
 			test::expect( language != nullptr && !language->recommendedDictionaries().empty() && !language->sampleWords().empty() );
 		}
 		test::expectEqual( lg::lang::languages().front()->code(), std::string_view( "ja" ) );
+		// Russian and Ukrainian share one model, compact only, with source.spm from elsewhere; each new model names the one
+		// an earlier version downloaded, which translates until it is.
+		const auto& russian = lg::lang::findLanguage( "ru" )->translationModel();
+		test::expect( russian.directory() == lg::lang::findLanguage( "uk" )->translationModel().directory() && russian.compactOnly() && !russian.vocabulary_repository.empty() );
+		for ( const std::string_view code : { "ja", "ru", "uk" } )
+		{
+			const auto& model = lg::lang::findLanguage( code )->translationModel();
+			test::expect( model.replaces.size() == 1 && model.replaces.front().directory() == std::format( "opus-mt-{}-en", code ) && model.revision.size() == 40 );
+		}
 		test::expect( lg::lang::languagesDirectory().filename() == "languages" );
 	} );
 

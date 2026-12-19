@@ -2,10 +2,20 @@
   "code": "ja",
   "name": "Japanese",
   "translation": {
-    "model": "Xenova/opus-mt-ja-en",
-    "revision": "1a906cfaaf7c8f4193f67f5885c082aa6dbd9d16",
-    "size": 114700427,
-    "full_size": 434201817
+    "model": "Kadonox/fugumt-ja-en-onnx",
+    "revision": "9b09cd7e6263223ac4a5988da1d881ef02b55be8",
+    "size": 148624939,
+    "full_size": 314578541,
+    "credit": "FuguMT, by staka (CC BY-SA 4.0)",
+    "homepage": "https://huggingface.co/staka/fugumt-ja-en",
+    "replaces": [
+      {
+        "model": "Xenova/opus-mt-ja-en",
+        "revision": "1a906cfaaf7c8f4193f67f5885c082aa6dbd9d16",
+        "size": 115482280,
+        "full_size": 434983670
+      }
+    ]
   },
   "dictionaries": [
     {

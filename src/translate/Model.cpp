@@ -1,6 +1,7 @@
 #include <lexiglance/translate/Model.h>
 
 #include <lexiglance/core/Json.h>
+#include <lexiglance/core/Log.h>
 #include <lexiglance/ocr/Onnx.h>
 
 #include <algorithm>
@@ -79,6 +80,44 @@ namespace lexiglance::translate
 		return std::nullopt;
 	}
 
+	const lang::TranslationModel& inUse( const lang::Language& language, const std::filesystem::path& root )
+	{
+		const auto& model = language.translationModel();
+		if ( model.empty() || downloaded( root / model.directory(), Precision::Compact ) )
+		{
+			return model;
+		}
+		const auto older = std::ranges::find_if( model.replaces, [&]( const lang::TranslationModel& old ) { return downloaded( root / old.directory(), Precision::Compact ).has_value(); } );
+		return older != model.replaces.end() ? *older : model;
+	}
+
+	std::vector<std::filesystem::path> replaced( std::span<const lang::Language* const> languages, const std::filesystem::path& root )
+	{
+		std::vector<std::filesystem::path> out;
+		for ( const lang::Language* language : languages )
+		{
+			const auto& model = language->translationModel();
+			if ( model.empty() || !downloaded( root / model.directory(), Precision::Compact ) )
+			{
+				continue;
+			}
+			for ( const lang::TranslationModel& old : model.replaces )
+			{
+				const auto      directory = root / old.directory();
+				std::error_code ec;
+				// Kept while any language translates with it, or would once its own model is gone (its current model).
+				const bool used = std::ranges::any_of( languages, [&]( const lang::Language* other ) {
+					return other->translationModel().directory() == old.directory() || inUse( *other, root ).directory() == old.directory();
+				} );
+				if ( !used && std::filesystem::exists( directory, ec ) && !std::ranges::contains( out, directory ) )
+				{
+					out.push_back( directory );
+				}
+			}
+		}
+		return out;
+	}
+
 	Model::~Model() = default;
 
 	Result<std::unique_ptr<Model>> Model::load( const std::filesystem::path& directory, Precision precision, const std::filesystem::path& runtime_dir, int threads )
@@ -129,7 +168,24 @@ namespace lexiglance::translate
 		{
 			return std::unexpected( tokenizer_text.error() );
 		}
-		auto tokenizer = Tokenizer::parse( std::move( *tokenizer_text ) );
+		std::string     source;
+		std::error_code ec;
+		if ( std::filesystem::exists( directory / source_vocabulary, ec ) )
+		{
+			auto bytes = readFile( directory / source_vocabulary );
+			if ( !bytes )
+			{
+				return std::unexpected( bytes.error() );
+			}
+			source = std::move( *bytes );
+		}
+		auto tokenizer = Tokenizer::parse( *tokenizer_text, source );
+		if ( !tokenizer && !source.empty() )
+		{
+			// The model translates without that file, which a download may have damaged.
+			log::warn( "translation: {} in {}: translating without it", tokenizer.error().message, directory.string() );
+			tokenizer = Tokenizer::parse( std::move( *tokenizer_text ) );
+		}
 		if ( !tokenizer )
 		{
 			return fail( "tokenizer.json: {}", tokenizer.error().message );

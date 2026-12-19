@@ -1,5 +1,7 @@
 #include "Translation.h"
 
+#include "Anki.h"
+
 #include <lexiglance/core/Log.h>
 #include <lexiglance/core/Paths.h>
 #include <lexiglance/core/Thread.h>
@@ -38,9 +40,10 @@ namespace lexiglance::daemon
 			return std::format( "{}\n{}", language.code(), text );
 		}
 
+		// The model's, or while it is not downloaded that of the model it replaces.
 		std::filesystem::path modelDirectory( const lang::Language& language )
 		{
-			return paths::translationDir() / language.translationModel().directory();
+			return paths::translationDir() / translate::inUse( language, paths::translationDir() ).directory();
 		}
 
 		// Threads for one translation: enough to be quick, few enough to leave a game its cores.
@@ -50,6 +53,47 @@ namespace lexiglance::daemon
 		}
 
 	} // namespace
+
+	std::string oneLine( std::string_view text )
+	{
+		constexpr std::size_t most = 1000;
+		std::string           line;
+		for ( const char c : text )
+		{
+			const bool space = c == ' ' || c == '\t' || c == '\n' || c == '\r';
+			if ( space )
+			{
+				if ( !line.empty() && line.back() != ' ' )
+				{
+					line.push_back( ' ' );
+				}
+				continue;
+			}
+			line.push_back( c );
+		}
+		while ( !line.empty() && line.back() == ' ' )
+		{
+			line.pop_back();
+		}
+		if ( line.size() > most )
+		{
+			std::size_t cut = most;
+			while ( cut > 0 && ( static_cast<unsigned char>( line[cut] ) & 0xC0U ) == 0x80U )
+			{
+				--cut;
+			}
+			line.resize( cut );
+		}
+		return line;
+	}
+
+	std::pair<std::size_t, std::size_t> sentenceSpan( std::string_view sentence, std::size_t offset )
+	{
+		const auto [text, at] = sentenceAround( sentence, offset );
+		const auto begin      = std::min( offset, sentence.size() ) - at;
+		const auto label      = lang::speakerLabel( text, true );
+		return { label <= at ? begin + label : begin, begin + text.size() };
+	}
 
 	TranslationService::TranslationService( Done done ) :
 		done_( std::move( done ) ),
@@ -198,6 +242,7 @@ namespace lexiglance::daemon
 	{
 		{
 			const std::scoped_lock lock( mutex_ );
+			cache_.clear();
 			reload_ = true;
 		}
 		wake_.notify_all();
@@ -205,10 +250,11 @@ namespace lexiglance::daemon
 
 	Result<translate::Model*> TranslationService::model( const lang::Language& language )
 	{
-		const std::string directory = language.translationModel().directory();
+		const auto        path      = modelDirectory( language );
+		const std::string directory = path.filename().string();
 		const auto        wanted    = precisionFor( language );
 		// The weights asked for, or the others while only they are downloaded.
-		const auto precision = translate::downloaded( modelDirectory( language ), wanted ).value_or( wanted );
+		const auto precision = translate::downloaded( path, wanted ).value_or( wanted );
 		const auto it        = models_.find( directory );
 		if ( it != models_.end() && it->second.precision == precision )
 		{
@@ -226,7 +272,7 @@ namespace lexiglance::daemon
 			models_.erase( it );
 		}
 		const auto started = std::chrono::steady_clock::now();
-		auto       loaded  = translate::Model::load( modelDirectory( language ), precision, paths::ocrDir() / "runtime", threads() );
+		auto       loaded  = translate::Model::load( path, precision, paths::ocrDir() / "runtime", threads() );
 		if ( !loaded )
 		{
 			return fail( "the {} translation model does not load: {}", language.name(), loaded.error().message );

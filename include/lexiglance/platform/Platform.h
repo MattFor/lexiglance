@@ -67,6 +67,11 @@ namespace lexiglance::platform
 		bool          own        = false;
 		// Has the keyboard (X11; not cached with the rest).
 		bool active = false;
+		// A native Wayland window: accessibility gives places in it from its top-left corner, `origin` on screen, and
+		// some toolkits in device pixels (`scale` of its monitor).
+		bool   native = false;
+		Point  origin;
+		double scale = 1.0;
 	};
 
 	class TextCapture;
@@ -189,6 +194,9 @@ namespace lexiglance::platform
 		std::function<void()> source_closed;
 		// The session is ending (UI thread): the process may end once it returns.
 		std::function<void()> session_ending;
+		// Called just before the scan of a press of the trigger or the sentence key: that scan is owed a lookup of its
+		// own, even when the trigger is let go or pressed again before it is read.
+		std::function<void()> pressed;
 	};
 
 	struct PopupContent

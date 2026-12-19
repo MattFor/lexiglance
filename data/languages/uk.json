@@ -12,11 +12,23 @@
     "tesseract": "ukr"
   },
   "distinctive_letters": "іїєґІЇЄҐ",
+  "distinctive_words": "що щоб якщо це цей ця цього як але або вже дуже буде чому коли де хто ми ти ви вони вона воно мене треба нема зараз добре гра гри грати граю теж також бо можна можу можеш зроби роби робиш робити йди йдуть вибач вибачте гарно чи ще був була було були куди сюди туди вчора хвилин хвилину дякую впевнений вийти ласка швидше швидко обережно ззаду збереження завантаження налаштування продовжити",
   "translation": {
-    "model": "Xenova/opus-mt-uk-en",
-    "revision": "b2ad6afa424aaeff8913ff350860b7a7b7c0a607",
-    "size": 116526356,
-    "full_size": 438703458
+    "model": "byun1u/opus-mt-tc-big-zle-en-onnx-int8",
+    "revision": "5744d02c8233438fd2b7e6e857d704c475075db9",
+    "size": 370952329,
+    "vocabulary": {
+      "model": "Helsinki-NLP/opus-mt-tc-big-zle-en",
+      "revision": "09a40f722d6d8b76aaad6fe51a06c914622a13d1"
+    },
+    "replaces": [
+      {
+        "model": "Xenova/opus-mt-uk-en",
+        "revision": "b2ad6afa424aaeff8913ff350860b7a7b7c0a607",
+        "size": 117533961,
+        "full_size": 439711063
+      }
+    ]
   },
   "dictionaries": [
     {

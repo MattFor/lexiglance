@@ -47,6 +47,26 @@ namespace
 		test::expect( none.has_value() && daemon::TranslationService::unavailable( **none ).contains( "has no translation model" ) );
 	} );
 
+	const test::Registrar translated_span( "what of the text read is translated", [] {
+		const auto part = []( std::string_view sentence, std::size_t offset ) {
+			const auto [begin, end] = daemon::sentenceSpan( sentence, offset );
+			return std::string( sentence.substr( begin, end - begin ) );
+		};
+		// The sentence under the pointer, not its neighbours.
+		const std::string_view two = "Он ушёл. Она осталась дома.";
+		test::expectEqual( part( two, two.find( "дома" ) ), std::string( "Она осталась дома." ) );
+		// A line of chat: what was said, without who said it.
+		const std::string_view chat = "[ALL] Вася_Пупкин: не пикай, жди меня";
+		test::expectEqual( part( chat, chat.find( "жди" ) ), std::string( "не пикай, жди меня" ) );
+		// Pointing at the name keeps the line whole: the span holds what the pointer is on.
+		test::expectEqual( part( chat, chat.find( "Вася" ) ), std::string( chat ) );
+		test::expect( daemon::sentenceSpan( chat, chat.find( "жди" ) ).first <= chat.find( "жди" ) );
+		// A field's name is a word of its sentence.
+		const std::string_view field = "Статус: отравлен.";
+		test::expectEqual( part( field, field.find( "отравлен" ) ), std::string( field ) );
+		test::expectEqual( daemon::oneLine( "明日の放課後、\n屋上に来て  くれないか。" ), std::string( "明日の放課後、 屋上に来て くれないか。" ) );
+	} );
+
 	const test::Registrar sentence_key( "the sentence key toggles on every press", [] {
 		daemon::SentenceKey key;
 		// Pressed three times at one spot (the hand moves a little), faster than anything reaches the screen.

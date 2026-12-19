@@ -33,6 +33,7 @@ namespace lexiglance::gui
 		void updateLanguages();
 		// Offers the window of the latest lookup to ignore, unless it already is.
 		void updateAddWindow();
+		void fillLengthKeys();
 
 		std::array<QComboBox*, 3> keys_{};
 		QPushButton*              record_;
@@ -50,6 +51,8 @@ namespace lexiglance::gui
 		QComboBox*                                      preferred_;
 		QCheckBox*                                      wheel_;
 		QCheckBox*                                      wheel_lock_;
+		QComboBox*                                      longer_;
+		QComboBox*                                      shorter_;
 		QComboBox*                                      selection_;
 		QPlainTextEdit*                                 ignored_;
 		QPushButton*                                    add_window_;

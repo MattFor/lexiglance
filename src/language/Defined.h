@@ -27,6 +27,9 @@ namespace lexiglance::lang
 	// The letters a language file says only its language has ("distinctive_letters").
 	[[nodiscard]] std::u32string distinctiveLettersOf( const json::Value& root );
 
+	// The words a language file says only its language has ("distinctive_words"), a space before and after each.
+	[[nodiscard]] std::u32string distinctiveWordsOf( const json::Value& root );
+
 } // namespace lexiglance::lang
 
 #endif // LEXIGLANCE_LANGUAGE_DEFINED_H

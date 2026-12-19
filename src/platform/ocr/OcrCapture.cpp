@@ -428,9 +428,9 @@ namespace lexiglance::platform
 		// Recognisers that read several scripts mix up letters that look the same in them: Latin o for Cyrillic о, the
 		// micro sign for μ, a lone в as B. A word written in Cyrillic or Greek, or made only of such look-alikes in a line
 		// that is, gets its Latin look-alikes back in that script; a word with Latin letters that look like nothing there
-		// is Latin (iPhone).
+		// is Latin (iPhone). The line's script is told from item `message` on, past a chat label's Latin name.
 		template <typename Item>
-		void mendHomoglyphs( std::vector<Item>& items )
+		void mendHomoglyphs( std::vector<Item>& items, std::size_t message = 0 )
 		{
 			struct Count
 			{
@@ -449,7 +449,7 @@ namespace lexiglance::platform
 				}
 				return counted;
 			};
-			const Count line = count( 0, items.size() );
+			const Count line = count( std::min( message, items.size() ), items.size() );
 
 			const auto word = [&]( std::size_t begin, std::size_t end ) {
 				const Count here = count( begin, end );
@@ -468,6 +468,11 @@ namespace lexiglance::platform
 					}
 				}
 				const auto target = [&]( char32_t c ) -> char32_t {
+					// Unlike as they are, м and к come out as m and k too: within a word that has Cyrillic letters.
+					if ( here.cyrillic > here.greek && ( c == U'm' || c == U'k' ) )
+					{
+						return c == U'm' ? U'м' : U'к';
+					}
 					const auto* it = std::ranges::find( homoglyphs, c, &Homoglyph::latin );
 					if ( it == homoglyphs.end() )
 					{
@@ -1869,6 +1874,13 @@ namespace lexiglance::platform
 					}
 				}
 			}
+			// Where the margin's own pixels pass for ink (a game's scene behind the text), so does some of the scene over and
+			// under the letters: their height cannot be told.
+			if ( std::ranges::count_if( edge, [&]( int g ) { return std::abs( g - background ) > 48; } ) * 50 > std::ssize( edge ) )
+			{
+				columns.top.clear();
+				columns.bottom.clear();
+			}
 			if ( gaps( columns.ink ) * 3 >= letters )
 			{
 				return columns;
@@ -2637,7 +2649,9 @@ namespace lexiglance::platform
 				const auto reaches = [&]( const ocr::TextLine& of, bool end ) {
 					const int from = of.vertical ? of.box.y : of.box.x;
 					const int to   = from + ( of.vertical ? of.box.height : of.box.width );
-					return end ? to >= ( of.vertical ? region.height : region.width ) : from <= 0;
+					// A sentence cut at a space or a comma leaves no ink at the edge: its box stops a character short of it.
+					const int near = scope.sentence ? ( of.vertical ? of.box.inner_width : of.box.inner_height ) : 0;
+					return end ? to >= ( of.vertical ? region.height : region.width ) - near : from <= near;
 				};
 				// What comes before the pointer matters for a sentence, and for a word written with spaces that starts
 				// there; what comes after it, while fewer characters were read than are looked up.
@@ -2954,7 +2968,7 @@ namespace lexiglance::platform
 				const auto doubled = std::ranges::unique( chars, [&]( const ocr::Character& a, const ocr::Character& b ) { return isSpace( a.text ) && isSpace( b.text ); } );
 				chars.erase( doubled.begin(), doubled.end() );
 				recoverSpaces( chars, ink, height );
-				mendHomoglyphs( chars );
+				mendHomoglyphs( chars, ocr::messageStart( line ) );
 
 				const auto words = wordRanges( chars );
 				if ( words.empty() )
@@ -2987,6 +3001,12 @@ namespace lexiglance::platform
 					text.append( c.text );
 				}
 				return text;
+			}
+
+			// A chat channel's mark boxed on its own: the message after it is in any script.
+			[[nodiscard]] static bool channelMark( const ocr::TextLine& line )
+			{
+				return lang::channelMark( lineText( line ) );
 			}
 
 			// Whether two lines are in the same script, or one of them has no letters to tell (a line of digits).
@@ -3036,7 +3056,8 @@ namespace lexiglance::platform
 				for ( int more = 0; more < 4 && read_in < 400 && !endsSentence( lineText( following.empty() ? line : *following.back() ) ); ++more )
 				{
 					const auto next = continuation( cached, current, line.vertical );
-					if ( !next || *next == chosen || std::ranges::contains( following, &read( *next ) ) || !sameScript( line, read( *next ) ) )
+					// A line that begins with a name or a channel's mark is the next message of a chat, not this one going on.
+					if ( !next || *next == chosen || std::ranges::contains( following, &read( *next ) ) || !sameScript( line, read( *next ) ) || lang::speakerLabel( lineText( read( *next ) ) ) > 0 || channelMark( read( *next ) ) )
 					{
 						break;
 					}
@@ -3055,10 +3076,11 @@ namespace lexiglance::platform
 				std::vector<const ocr::TextLine*> preceding;
 				const ocr::TextLine&              line    = read( chosen );
 				std::size_t                       current = chosen;
-				for ( int more = 0; more < 4; ++more )
+				// A message of a chat begins at the line with its writer's name, or at its channel's mark.
+				for ( int more = 0; more < 4 && lang::speakerLabel( lineText( read( current ) ) ) == 0 && !channelMark( read( current ) ); ++more )
 				{
 					const auto previous = precedingLine( cached, current, line.vertical );
-					if ( !previous || *previous == chosen || std::ranges::contains( preceding, &read( *previous ) ) || !sameScript( line, read( *previous ) ) || endsSentence( lineText( read( *previous ) ) ) )
+					if ( !previous || *previous == chosen || std::ranges::contains( preceding, &read( *previous ) ) || ( !sameScript( line, read( *previous ) ) && !channelMark( read( *previous ) ) ) || endsSentence( lineText( read( *previous ) ) ) )
 					{
 						break;
 					}

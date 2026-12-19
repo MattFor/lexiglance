@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![AppImageHub](https://img.shields.io/badge/AppImageHub-Lexiglance-blue?logo=appimage)](https://appimage.github.io/Lexiglance/)
 
-System-wide pop-up dictionary for Linux (X11), Windows and macOS.
+System-wide pop-up dictionary for Linux (X11, Hyprland and GNOME on Wayland), Windows and macOS.
 
 <p>
   <img src="docs/images/showcase-fill.png" width="32%" alt="図書館 highlighted with a fill; the popup shows its reading としょかん (dark theme)">
@@ -31,9 +31,9 @@ Ukrainian, Korean and Greek, and uses the same dictionary format as [Yomitan](ht
 - Dictionaries are compiled into memory-mapped indexes.
 - Deinflection: 食べさせられなかった finds 食べる, книгами finds книга.
 - Whole sentences translated into English, on your computer: hold the sentence key with the trigger, or select the
-  text. The translation models ([OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT), about 115 MB a language, or
-  440 MB in full precision, which translates about twice as fast - each language uses whichever you pick) run offline,
-  so nothing you read is sent anywhere.
+  text. The translation models ([OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT) by Helsinki-NLP at the University
+  of Helsinki, and [FuguMT](https://huggingface.co/staka/fugumt-ja-en) by staka for Japanese; 120 to 370 MB a
+  language, more in full precision where a model has it) run offline, so nothing you read is sent anywhere.
 - Recommended dictionaries for each language can be installed from the settings application.
 - Pronunciation audio, and Anki cards through AnkiConnect.
 - Configurable popup designs, colour schemes and highlight styles ([docs/themes.md](docs/themes.md)).
@@ -53,7 +53,9 @@ Ukrainian, Korean and Greek, and uses the same dictionary format as [Yomitan](ht
   newer setup.
 - **Linux:** download
   [Lexiglance-x86_64.AppImage](https://github.com/MattFor/lexiglance/releases/latest/download/Lexiglance-x86_64.AppImage),
-  make it executable (`chmod +x Lexiglance-x86_64.AppImage`) and run it.
+  make it executable (`chmod +x Lexiglance-x86_64.AppImage`) and run it. On Wayland, Hyprland and GNOME work natively
+  (GNOME needs PipeWire for native windows); other desktops run through XWayland. See
+  [docs/porting.md](docs/porting.md#wayland).
 - **macOS 13.3 Ventura or later (Apple silicon and Intel):** download
   [Lexiglance-macos.dmg](https://github.com/MattFor/lexiglance/releases/latest/download/Lexiglance-macos.dmg), open it
   and drag Lexiglance onto Applications. It is not notarised by Apple, so the first time macOS will not open it: open it
@@ -93,7 +95,8 @@ Each language is a small JSON file, and you can add your own without rebuilding.
 ## Building
 
 You need CMake 3.30+, GCC 14 or Clang 18+, zlib, Cairo, Pango, libcurl and Qt 6.4+. On Linux also Xlib (with XInput2,
-XFixes, XRandR, Xext) and AT-SPI 2. On macOS, Xcode's command line tools.
+XFixes, XRandR, Xext) and AT-SPI 2, and optionally libwayland (Hyprland) and the PipeWire headers (GNOME on Wayland).
+On macOS, Xcode's command line tools.
 
 ```sh
 cmake --preset release
@@ -123,6 +126,6 @@ I hope Lexiglance can be a useful tool to others and help everyone on their own 
 MIT, see [LICENSE](LICENSE). By [MattFor](https://github.com/MattFor).
 
 Dictionaries, OCR and translation models and recordings are downloaded separately and keep their own
-licences. Lexiglance includes the ONNX Runtime headers (MIT), a kanji table
+licences (OPUS-MT: CC BY 4.0, FuguMT: CC BY-SA 4.0). Lexiglance includes the ONNX Runtime headers (MIT), a kanji table
 from [OpenCC](https://github.com/BYVoid/OpenCC) (Apache 2.0) and
 [Breeze](https://invent.kde.org/frameworks/breeze-icons) icons (LGPL 3.0).

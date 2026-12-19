@@ -2,6 +2,7 @@
 #define LEXIGLANCE_TRANSLATE_MODEL_H
 
 #include <lexiglance/core/Error.h>
+#include <lexiglance/language/Language.h>
 #include <lexiglance/translate/Tokenizer.h>
 
 #include <array>
@@ -40,6 +41,10 @@ namespace lexiglance::translate
 	inline constexpr std::array<std::string_view, 4> compact_files{ "config.json", "tokenizer.json", "encoder_model_quantized.onnx", "decoder_model_merged_quantized.onnx" };
 	inline constexpr std::array<std::string_view, 4> full_files{ "config.json", "tokenizer.json", "encoder_model.onnx", "decoder_model_merged.onnx" };
 
+	// The source language's SentencePiece model, from the same repository: the text is cut into pieces as the model was
+	// trained on it. A model downloaded before this was asked for translates without it, a little worse.
+	inline constexpr std::string_view source_vocabulary = "source.spm";
+
 	[[nodiscard]] constexpr const std::array<std::string_view, 4>& modelFiles( Precision precision )
 	{
 		return precision == Precision::Full ? full_files : compact_files;
@@ -60,6 +65,14 @@ namespace lexiglance::translate
 	// Which precision of the model in `directory` is downloaded: `wanted` when it is, else the other one; none when
 	// neither is complete.
 	[[nodiscard]] std::optional<Precision> downloaded( const std::filesystem::path& directory, Precision wanted );
+
+	// The model `language` translates with, of those in `root`: its own once it is downloaded, else the newest one that
+	// replaces that is, else its own. So a model from an earlier version translates until its successor is downloaded.
+	[[nodiscard]] const lang::TranslationModel& inUse( const lang::Language& language, const std::filesystem::path& root );
+
+	// The directories in `root` of models the newer ones of `languages` replace and none of them translates with any
+	// more: their successor is downloaded, and they are no language's model in use.
+	[[nodiscard]] std::vector<std::filesystem::path> replaced( std::span<const lang::Language* const> languages, const std::filesystem::path& root );
 
 	// Adds to `out` the piece that would begin a fourth copy in a row of what `written` ends with: a greedy decoding loop.
 	void repeating( std::span<const std::int64_t> written, std::vector<std::int64_t>& out );

@@ -22,7 +22,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build g++-14 zlib1g-dev libcairo2-dev libpango1.0-dev libx11-dev libxi-dev \
-            libxfixes-dev libxrandr-dev libxext-dev libatspi2.0-dev libcurl4-openssl-dev
+            libxfixes-dev libxrandr-dev libxext-dev libatspi2.0-dev libcurl4-openssl-dev libwayland-dev libpipewire-0.3-dev
       - uses: github/codeql-action/init@v4
         with:
           languages: c-cpp

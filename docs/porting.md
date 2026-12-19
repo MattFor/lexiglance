@@ -21,18 +21,26 @@ A backend implements `lexiglance::platform::Backend` (`include/lexiglance/platfo
 reads the screen through a `ScreenReader` each of them provides (`XGetImage` on X11, `BitBlt` on Windows), so a new
 backend only brings its screenshot call (`CGWindowListCreateImage` on macOS).
 
-| Piece               | X11 (done)                     | Windows (done)                                     | macOS (done)                                                                     | Wayland                                            |
-| ------------------- | ------------------------------ | -------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Trigger keys        | XInput2 raw events             | Raw Input with `RIDEV_INPUTSINK` (no hooks)        | `CGEventTap` (listen-only)                                                       | GlobalShortcuts portal                             |
-| Text under pointer  | AT-SPI                         | UI Automation `TextPattern.RangeFromPoint`         | `AXUIElementCopyElementAtPosition` + `kAXRangeForPositionParameterizedAttribute` | AT-SPI (the pointer position needs the compositor) |
-| Screen pixels (OCR) | `XGetImage` of the root window | `BitBlt` of the virtual screen                     | `CGWindowListCreateImage`                                                        | Screenshot portal                                  |
-| Popup window        | override-redirect              | layered `WS_EX_NOACTIVATE \| WS_EX_TOPMOST` window | borderless non-activating `NSPanel`                                              | layer-shell surface                                |
-| Highlight           | shaped, click-through window   | layered window with `WS_EX_TRANSPARENT`            | ignoring-mouse `NSWindow`                                                        | layer-shell surface                                |
-| Selection lookup    | PRIMARY selection              | the clipboard                                      | the pasteboard                                                                   | primary selection protocol                         |
-| Audio player        | ffplay, mpv, mpg123            | MCI (DirectShow), else ffplay or mpv               | afplay                                                                           | as X11                                             |
-| IPC                 | Unix socket                    | named pipe, this user only                         | Unix socket                                                                      | Unix socket                                        |
+| Piece               | X11 (done)                     | Windows (done)                                     | macOS (done)                                                                     | Hyprland                                                                            | GNOME (Wayland)                                                         |
+|---------------------|--------------------------------|----------------------------------------------------|----------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| Trigger keys        | XInput2 raw events             | Raw Input with `RIDEV_INPUTSINK` (no hooks)        | `CGEventTap` (listen-only)                                                       | `hyprland-global-shortcuts-v1`, one non-consuming Hyprland bind per key             | GlobalShortcuts portal; the release comes from XInput2 over X11 windows |
+| Text under pointer  | AT-SPI                         | UI Automation `TextPattern.RangeFromPoint`         | `AXUIElementCopyElementAtPosition` + `kAXRangeForPositionParameterizedAttribute` | AT-SPI, native windows in window coordinates plus the window position from Hyprland | AT-SPI for X11 windows, OCR for native ones                             |
+| Screen pixels (OCR) | `XGetImage` of the root window | `BitBlt` of the virtual screen                     | `CGWindowListCreateImage`                                                        | `wlr-screencopy`, a region of each monitor                                          | ScreenCast portal (PipeWire), open only while the trigger is on         |
+| Popup window        | override-redirect              | layered `WS_EX_NOACTIVATE \| WS_EX_TOPMOST` window | borderless non-activating `NSPanel`                                              | layer-shell surface, overlay layer                                                  | override-redirect window (XWayland)                                     |
+| Highlight           | shaped, click-through window   | layered window with `WS_EX_TRANSPARENT`            | ignoring-mouse `NSWindow`                                                        | layer-shell surface with an empty input region                                      | shaped, click-through window (XWayland)                                 |
+| Selection lookup    | PRIMARY selection              | the clipboard                                      | the pasteboard                                                                   | primary selection through `wlr-data-control`                                        | PRIMARY selection (XWayland)                                            |
+| Audio player        | ffplay, mpv, mpg123            | MCI (DirectShow), else ffplay or mpv               | afplay                                                                           | as X11                                                                              | as X11                                                                  |
+| IPC                 | Unix socket                    | named pipe, this user only                         | Unix socket                                                                      | Unix socket                                                                         | Unix socket                                                             |
 
-On Wayland sessions the X11 backend runs through XWayland for X11 applications.
+The length keys (`scan.longer_key`, `scan.shorter_key`) come the same way as the trigger keys, and a backend calls
+`adjust_length(+1)` or `adjust_length(-1)` once per press while the trigger is held. GNOME on Wayland has none: its
+portal would ask for each key again.
+
+The X11 backend's wheel reset (`scan.wheel_lock`, off by default) maps an input-only window over the screen and unmaps
+it at once. The backend does it only on an X server of its own, and the settings show the option only there.
+
+KDE Plasma on Wayland runs the X11 backend with the ScreenCast portal added: see [KDE Plasma](#kde-plasma-on-wayland).
+Every other Wayland desktop runs the X11 backend through XWayland. See [Wayland](#wayland).
 
 ## Windows
 
@@ -140,5 +148,101 @@ build against Homebrew's or MacPorts' Pango works on your own Mac but fails that
   ([anticheat.md](anticheat.md#on-macos)).
 - Pango lays the popup out with Core Text, so it finds the fonts macOS has without fontconfig.
 - Pronunciations play through `afplay`.
+
+## Wayland
+
+Hyprland has a native backend in `src/platform/linux/wayland`. GNOME and KDE Plasma run the X11 backend through XWayland
+and ask the desktop portals for what XWayland cannot give. Other Wayland desktops, Sway among them, run the X11 backend
+through XWayland too: there Lexiglance sees only XWayland windows, and the health check says so. `LEXIGLANCE_BACKEND=x11` runs the X11 backend on
+Hyprland as well, for tests.
+
+### Building
+
+The Hyprland backend needs `wayland-client` and `wayland-scanner` (`libwayland-dev` on Debian and Ubuntu,
+`wayland-devel` on Fedora, `wayland` on Arch). It builds against libwayland 1.20. Without them, or with
+`-DLEXIGLANCE_WITH_WAYLAND=OFF`, it is left out and nothing else changes. The protocol files are in
+`third_party/wayland-protocols/`.
+
+The GNOME and KDE screen needs the PipeWire headers (`libpipewire-0.3-dev`, `pipewire-devel`). Lexiglance loads PipeWire with
+`dlopen` and never links it, so a build or a system without it still runs. Without the headers CMake says so and builds
+the rest, and the health check says that this build has no PipeWire support.
+
+### Hyprland
+
+- The backend reads `hyprland.lua` (Hyprland 0.55 and later) or `hyprland.conf` (up to 0.56; 0.57 reads only the Lua
+  file). It was run on Hyprland 0.57.2 with Lua and on 0.54.3 with `hyprland.conf`. Other versions are not tested. A
+  Hyprland without either route runs the X11 backend, and the health check says why.
+- The trigger keys are global shortcuts of Hyprland (`hyprland-global-shortcuts-v1`). The daemon adds one bind per key
+  over Hyprland's request socket, marked so that the key still reaches the focused program. It adds them again after a
+  config reload and removes the ones of a daemon that crashed at its next start.
+- With Lua the binds go when the daemon stops. With `hyprland.conf` Hyprland cannot remove one bind without the others
+  on the same key, so they stay until Hyprland reloads its configuration. They do nothing without the daemon.
+- While the trigger is held, the wheel binds keep the wheel from the window underneath, and
+  `binds.scroll_event_delay` is 0 so that every notch counts. Releasing the trigger restores both. If the daemon dies
+  meanwhile, Hyprland restores them itself within about half a second. With `hyprland.conf` the wheel binds sit in a
+  submap called `lexiglance`, which a status bar can show.
+- The length keys are bound like the trigger keys, all the time, so that quick presses are not lost while a bind is
+  made.
+- The pointer position comes from Hyprland's socket, only while the trigger is held.
+- The popup and the highlight are layer-shell surfaces: sharp at any scale, over fullscreen windows and on every
+  monitor. The highlight takes no pointer input.
+- GTK and Firefox windows are read through AT-SPI, other windows with OCR through `wlr-screencopy`. When every
+  monitor has the same scale above 1, OCR reads device pixels; with mixed scales it reads logical pixels.
+- Selections come from the primary selection through `wlr-data-control`.
+- Limits: the screen capture can hold the mouse cursor, which OCR mostly reads past. The pointer shape over the popup is
+  whatever it was before. GTK 4 at fractional scales hit-tests a few pixels off, so the underline can be a little
+  short. With `ecosystem.enforce_permissions` on, Hyprland may ask once to allow the capture (not tested). Compositors
+  that have only the `ext-` capture and clipboard protocols are not served.
+
+### GNOME on Wayland
+
+- **Keys.** The trigger and the sentence key are global shortcuts (`org.freedesktop.portal.GlobalShortcuts`). GNOME
+  asks once which keys to give, and again when they change. While an X11 window has the keyboard, the release still
+  comes from XInput2, so the trigger is held as on X11. While a native window has it, a trigger of modifier keys only
+  gets no release, so it is a switch: press it to start, press it again to stop. Super + Shift translates the
+  sentence. The last key of the chord no longer reaches applications.
+- **Pointer and pixels.** The ScreenCast portal, opened while the trigger is on and closed when it turns off. GNOME
+  asks once, keeps the answer (`screencast-token` in the state folder) and shows its sharing indicator. Frames stay in
+  memory.
+- **Text.** AT-SPI for X11 windows. GNOME tells no client where a native window is, so native windows are read with
+  OCR. With OCR off they read nothing.
+- **Wheel.** GNOME uses Super + wheel to switch workspaces, so a trigger with Super gets no wheel: use a trigger without
+  Super, or the switch. **Scanning -> Stop the window underneath from scrolling too** puts a transparent window of
+  Lexiglance over the screen, below the popup, while the popup is open over a native window. It takes the wheel and
+  also a click, which then only closes the popup.
+- It was run on GNOME 51. GNOME 46 has no GlobalShortcuts portal, and its XWayland passed no keys to other clients
+  in the tests: the trigger does nothing on a Wayland session there. Choose the Xorg session at login.
+- Limits: a selection lookup over a native window puts the popup at XWayland's last pointer position, not at the
+  word. **Ignored windows** does not see native windows. Over an X11 window that it names, the screen stays unshared. XWayland
+  keeps the last X11 pointer position after the pointer goes onto a native window, so native windows are read again only
+  after the pointer crosses another X11 window. The first scan waits for GNOME's screen dialog. Changing the
+  trigger makes GNOME ask again.
+
+### KDE Plasma on Wayland
+
+The X11 backend runs through XWayland and adds the ScreenCast portal for native Wayland windows. It was run on Plasma
+6.8.4.
+
+- **Keys.** XInput2, as on X11. KWin's **Legacy X11 App Support** passes them on to X11 programs while a native window
+  has the keyboard. Its default ("As above, plus any key pressed while the Control, Alt, or Meta key is also pressed")
+  passes the trigger and the sentence key. `KwinKeys.h` reads the setting from `kwinrc`, and the health check names the
+  setting when it keeps keys back.
+- **Pointer and pixels.** The ScreenCast portal's cursor metadata and frames. KDE asks once to share the screen and
+  shows its sharing indicator while the stream is open: while the trigger is held and `scan.cast_linger_ms` (2000 ms
+  by default, 0 to 10000, in `config.json` only) after the last lookup. With 0 the stream closes with the trigger, and
+  quick presses give no popup. The first press waits for the first frame, 0.1 to 0.4 s.
+- **Native or X11.** Over a native window the child that `XQueryPointer` names has no `WM_STATE`.
+- **Text.** AT-SPI over X11 windows, OCR of the frames over native ones.
+- **Popup and highlight.** The X11 override-redirect windows.
+- **Wheel.** XInput2 over X11 windows. KWin binds Meta + Alt + wheel to desktop switching: use Ctrl + Alt for the wheel.
+  Over native windows the wheel works only with **Stop the window underneath from scrolling too**.
+- **Ignored windows** does not see native windows. Over an X11 window that it names, the stream stays closed.
+- Limits: selection lookup over a native window works only after an X11 window had the keyboard. One monitor only. A
+  press let go of before the first frame shows no popup.
+
+### Sway
+
+Sway runs the X11 backend through XWayland. Over native Wayland windows the trigger is not seen and the pointer
+position is out of date, so only X11 applications work there. The health check says so.
 
 Keep every backend passive (see [anticheat.md](anticheat.md)): observe input, never synthesise or grab it.

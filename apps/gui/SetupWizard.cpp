@@ -1025,7 +1025,9 @@ namespace lexiglance::gui
 						( *batch->ocr_sizes )[i] = { received, total };
 						refreshProgress( batch );
 					},
-					[this, batch, name = fileLabel( batch->ocr[i].second, redist_ )]( const QString& error ) { onOcrDownloadDone( batch, name, error ); }
+					[this, batch, name = fileLabel( batch->ocr[i].second, redist_ ), needed = !translation_install::optional( batch->ocr[i].second )]( const QString& error ) {
+						onOcrDownloadDone( batch, name, needed ? error : QString() );
+					}
 			);
 		}
 	}

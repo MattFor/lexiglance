@@ -56,6 +56,14 @@ namespace lexiglance::daemon
 		}
 	};
 
+	// Text to translate as one line: whitespace runs as single spaces, and not more than a screenful.
+	[[nodiscard]] std::string oneLine( std::string_view text );
+
+	// The sentence around the captured text, as byte offsets into `sentence`. What a capture calls its sentence may be
+	// whole lines that hold others too (OCR reads by the line). The name a line of chat begins with is left out when
+	// the text is past it: a model makes nonsense of "[ALL] nick:". A word of the sentence's own (Статус:) stays.
+	[[nodiscard]] std::pair<std::size_t, std::size_t> sentenceSpan( std::string_view sentence, std::size_t offset );
+
 	// Sentences translated offline on a thread of their own: one at a time, and only the newest of those waiting (the
 	// pointer has moved on from the others). Models load when first needed and are let go after a while unused, since
 	// each holds several hundred megabytes; translations made are kept.
@@ -89,7 +97,8 @@ namespace lexiglance::daemon
 		// Why text in `language` cannot be translated as things are (no model for it, or not downloaded), or empty.
 		[[nodiscard]] static std::string unavailable( const lang::Language& language );
 
-		// Models are loaded afresh when next needed (after a download, or one removed).
+		// Models are loaded afresh when next needed (after a download, or one removed), and nothing translated before is
+		// remembered.
 		void reload();
 
 		// Which weights to load for each language, and for those with no choice of their own (Translation page): a change

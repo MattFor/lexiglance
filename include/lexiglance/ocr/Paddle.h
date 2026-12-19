@@ -81,6 +81,16 @@ namespace lexiglance::ocr
 	// Hangul read as a kanji).
 	[[nodiscard]] bool readSurely( const TextLine& line, std::span<const lang::Language* const> languages );
 
+	// Where the message of a chat line begins, as an index into its characters, when a label of Latin letters, digits or
+	// a channel's mark comes first ("[ALL] nick: "); 0 when it has none.
+	[[nodiscard]] std::size_t messageStart( const TextLine& line );
+
+	// Takes in the message of `line` (from character `first` on) as read again on its own (`again`): its words in the
+	// letters of `languages` where the line had fewer of them, letter for letter (всем for Bcem, б for 6). A word only of
+	// letters drawn like Latin ones (а, о, р) stays as the line had it: eco is not есо. Nothing when the two have
+	// different words.
+	void takeWords( TextLine& line, std::size_t first, const TextLine& again, std::span<const lang::Language* const> languages );
+
 	// PaddleOCR (PP-OCR) text detection and recognition. Not thread-safe.
 	class PaddleOcr
 	{
@@ -122,6 +132,7 @@ namespace lexiglance::ocr
 
 		[[nodiscard]] static Result<Recognizer> loadRecognizer( const std::filesystem::path& file, const std::filesystem::path& runtime_dir, int threads );
 		[[nodiscard]] static TextLine           read( const Recognizer& recognizer, const Image& image, const Box& box, bool prefer_vertical );
+		void                                    readMessage( const Image& image, TextLine& line ) const;
 
 		std::unique_ptr<OnnxModel> detector_;
 		std::vector<Recognizer>    recognizers_;

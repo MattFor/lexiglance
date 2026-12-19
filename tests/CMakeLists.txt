@@ -68,6 +68,11 @@ if(LEXIGLANCE_BUILD_DAEMON)
     endif()
 endif()
 
+# The portal trigger's state machine and KWin's keys for X11 programs (Linux).
+if(UNIX AND NOT APPLE)
+    target_sources(lexiglance_tests PRIVATE TestPortalKeys.cpp TestKwinKeys.cpp)
+endif()
+
 add_test(NAME lexiglance_tests COMMAND lexiglance_tests)
 
 # The settings application's menu entries (Linux): found under any name, hand edits kept.

@@ -1,7 +1,13 @@
 #include <lexiglance/platform/Platform.h>
 
 #ifdef LEXIGLANCE_PLATFORM_X11
+	#include "linux/Session.h"
 	#include "linux/X11Backend.h"
+#endif
+#ifdef LEXIGLANCE_HAVE_WAYLAND
+	#include "linux/wayland/WaylandBackend.h"
+
+	#include <lexiglance/core/Log.h>
 #endif
 #ifdef LEXIGLANCE_PLATFORM_WINDOWS
 	#include "windows/WindowsBackend.h"
@@ -16,6 +22,24 @@ namespace lexiglance::platform
 	Result<std::unique_ptr<Backend>> createBackend()
 	{
 #ifdef LEXIGLANCE_PLATFORM_X11
+		const Session session = currentSession();
+	#ifdef LEXIGLANCE_HAVE_WAYLAND
+		if ( session.hyprland && !session.forced_x11 )
+		{
+			auto native = createWaylandBackend();
+			if ( native )
+			{
+				return native;
+			}
+			log::warn( "the native Wayland backend can't start ({}); using X11 through XWayland", native.error().message );
+			noteNativeProblem( native.error().message );
+		}
+	#else
+		if ( session.hyprland )
+		{
+			noteNativeProblem( "this build has none (it was made without wayland-client)" );
+		}
+	#endif
 		return createX11Backend();
 #elifdef LEXIGLANCE_PLATFORM_WINDOWS
 		return createWindowsBackend();

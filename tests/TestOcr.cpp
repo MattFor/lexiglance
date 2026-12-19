@@ -1,6 +1,7 @@
 #include "../src/platform/linux/X11Pixel.h"
 #include "Test.h"
 
+#include <lexiglance/core/Utf8.h>
 #include <lexiglance/language/Language.h>
 #include <lexiglance/ocr/Onnx.h>
 #include <lexiglance/ocr/Paddle.h>
@@ -10,9 +11,15 @@
 #include <fstream>
 #include <initializer_list>
 #include <ios>
+#include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
+
+#ifndef _WIN32
+	#include <dlfcn.h>
+#endif
 
 namespace
 {
@@ -117,6 +124,65 @@ namespace
 		test::expect( !lg::ocr::readSurely( line( { "異" }, 0.99F ), japanese ) );
 	} );
 
+	const test::Registrar ocr_chat_message( "ocr chat message read again", [] {
+		const auto line = []( std::string_view text ) {
+			lg::ocr::TextLine out;
+			for ( const char32_t c : lg::utf8::toUtf32( text ) )
+			{
+				out.characters.push_back( { .text = lg::utf8::fromUtf32( std::u32string( 1, c ) ), .confidence = 0.9F } );
+			}
+			return out;
+		};
+		const std::array slavic{ lg::lang::findLanguage( "ru" ), lg::lang::findLanguage( "uk" ) };
+		const std::array japanese{ lg::lang::findLanguage( "ja" ) };
+		if ( !test::expect( slavic[0] != nullptr && slavic[1] != nullptr && japanese[0] != nullptr ) )
+		{
+			return;
+		}
+		// The message begins after a label of Latin letters, digits or a mark; a name in the line's own letters is read
+		// with it.
+		test::expectEqual( lg::ocr::messageStart( line( "[ALL] h3adshot: ro 6" ) ), std::size_t{ 16 } );
+		test::expectEqual( lg::ocr::messageStart( line( "*DEAD* Оксана: x3 де вони" ) ), std::size_t{ 15 } );
+		test::expectEqual( lg::ocr::messageStart( line( "Kotik @ Long A: Bcem" ) ), std::size_t{ 16 } );
+		test::expectEqual( lg::ocr::messageStart( line( "Оксана: привіт" ) ), std::size_t{ 0 } );
+		test::expectEqual( lg::ocr::messageStart( line( "gg wp" ) ), std::size_t{ 0 } );
+
+		const auto taken = [&]( std::string_view first, std::string_view again, std::span<const lg::lang::Language* const> languages ) {
+			auto read = line( first );
+			lg::ocr::takeWords( read, lg::ocr::messageStart( read ), line( again ), languages );
+			std::string text;
+			for ( const auto& c : read.characters )
+			{
+				text += c.text;
+			}
+			return text;
+		};
+		// A word that shows its script comes in, the colon read again with it left out. Latin words stay, and so do words
+		// only of look-alikes (аwр, есо) and a word the line read in more of the script's letters.
+		test::expectEqual( taken( "[T] xX_DarkLord_Xx @ Mid: gg wp Bcem", ": gg wp всеm", slavic ), std::string( "[T] xX_DarkLord_Xx @ Mid: gg wp всеm" ) );
+		test::expectEqual( taken( "[ALL] h3adshot: ro 6", "го б", slavic ), std::string( "[ALL] h3adshot: го б" ) );
+		test::expectEqual( taken( "[T] nick: B κoro awp?", "в кого аwр?", slavic ), std::string( "[T] nick: в кого awp?" ) );
+		test::expectEqual( taken( "[T] nick: gg wp вcim", "gg wp bciv", slavic ), std::string( "[T] nick: gg wp вcim" ) );
+		test::expectEqual( taken( "[ALL] bob: OK eco", "ОК есо", slavic ), std::string( "[ALL] bob: OK eco" ) );
+		// Nothing from a reading with other words or a word with a mark less, or from one without the script's letters.
+		test::expectEqual( taken( "[ALL] h3adshot: дaёшь)))", "даёшь))", slavic ), std::string( "[ALL] h3adshot: дaёшь)))" ) );
+		test::expectEqual( taken( "[ALL] h3adshot: ro 6", "го на б", slavic ), std::string( "[ALL] h3adshot: ro 6" ) );
+		test::expectEqual( taken( "[ALL] h3adshot: ro 6", "ro 6", japanese ), std::string( "[ALL] h3adshot: ro 6" ) );
+	} );
+
+	// Whether the system has an ONNX Runtime of its own, which then answers about a model instead of saying it has none.
+	bool systemRuntimeInstalled()
+	{
+#ifdef _WIN32
+		return false;
+#else
+		return std::ranges::any_of( std::array{ "libonnxruntime.so", "libonnxruntime.so.1", "libonnxruntime.dylib", "/opt/homebrew/lib/libonnxruntime.dylib", "/opt/local/lib/libonnxruntime.dylib" }, []( const char* name ) {
+			void* const library = dlopen( name, RTLD_LAZY | RTLD_LOCAL );
+			return library != nullptr && dlclose( library ) == 0;
+		} );
+#endif
+	}
+
 	const test::Registrar ocr_not_set_up( "ocr not set up is not a fault", [] {
 		// Neither state is worth reporting over a fallback engine's own trouble, so both come from the real load: a
 		// literal here would pass while the message the daemon shows drifted away from it.
@@ -133,7 +199,7 @@ namespace
 		std::ofstream( models / "det.onnx", std::ios::binary ) << "not a model";
 		const auto runtimeless = lg::ocr::PaddleOcr::load( models, nothing, 1 );
 		test::expect( !runtimeless.has_value() );
-		if ( !runtimeless.has_value() )
+		if ( !runtimeless.has_value() && !systemRuntimeInstalled() )
 		{
 			test::expect( !lg::ocr::loadFailureActionable( runtimeless.error().message ) );
 		}

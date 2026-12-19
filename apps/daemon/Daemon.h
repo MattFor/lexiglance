@@ -89,6 +89,9 @@ namespace lexiglance::daemon
 			int length = 0;
 			// The sentence key is held with the trigger: the sentence under the pointer is translated too.
 			bool sentence = false;
+			// A key press asked for it: it is read and looked up even after a newer request or the trigger's release,
+			// but shown only while it is the latest.
+			bool press = false;
 		};
 
 		// The latest lookup from the screen, told to the settings application (throttled) and kept for the health report.
@@ -228,7 +231,10 @@ namespace lexiglance::daemon
 		};
 
 		void    refreshCapture( CaptureState& state, const config::Config& cfg );
+		void    diagnoseCapture( CaptureState& state, CaptureRequest& request, const config::Config& cfg );
 		Reading readRequest( CaptureState& state, CaptureRequest& request, const config::Config& cfg );
+		// A press looked up after it was let go of, or after a newer request: nothing of it is shown.
+		[[nodiscard]] bool overtaken( const CaptureRequest& request ) const;
 		// Reads the screen at a point, from the start of the word there; what was read but not looked up goes to `reading`.
 		std::optional<platform::CapturedText> readScreen( CaptureState& state, platform::Point point, const platform::WindowInfo& window, const config::Config& cfg, bool sentence, Reading& reading );
 		// Tallies a screen lookup for the Statistics page (in memory and, now and then, on disk).
@@ -381,6 +387,8 @@ namespace lexiglance::daemon
 		bool awaiting_ = false;
 		// The last press of the sentence key turned a translation off: nothing is translated until it is pressed again.
 		bool translation_off_ = false;
+		// The backend said the next scan is a key press's (backend thread).
+		bool press_next_ = false;
 		// Whether the lookup last asked for at the pointer translates, and where that was (backend thread).
 		SentenceKey sentence_key_;
 		std::string autoplayed_;
