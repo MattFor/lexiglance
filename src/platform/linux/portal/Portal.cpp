@@ -709,6 +709,7 @@ namespace lexiglance::platform
 		}
 		GDBusConnection* connection = g_dbus_connection_new_for_address_sync(
 				address,
+				// NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): GDBusConnectionFlags is a set of bit flags
 				static_cast<GDBusConnectionFlags>( G_DBUS_CONNECTION_FLAGS_AUTHENTICATION_CLIENT | G_DBUS_CONNECTION_FLAGS_MESSAGE_BUS_CONNECTION ),
 				nullptr,
 				nullptr,

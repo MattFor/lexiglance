@@ -15,6 +15,12 @@
 #include <dlfcn.h>
 #include <unistd.h>
 
+// SPA's pod builder macros expand to C99 compound literals and GNU statement expressions.
+#ifdef __clang__
+	#pragma clang diagnostic ignored "-Wc99-extensions"
+	#pragma clang diagnostic ignored "-Wgnu-statement-expression-from-macro-expansion"
+#endif
+
 namespace lexiglance::platform
 {
 
