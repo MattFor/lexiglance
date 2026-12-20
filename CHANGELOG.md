@@ -1,11 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [1.6.1] - 04:41 CET 20-12-2026
 
 ### Added
 
-- Lexiglance is on winget: `winget install MattFor.Lexiglance` on Windows 10 and 11. It runs the same setup, so
-  Lexiglance still updates itself, and `winget upgrade` starts it again afterwards.
+- Support for the winget package `MattFor.Lexiglance` (pending review) on Windows 10 and 11. It runs the same setup,
+  so Lexiglance still updates itself, and `winget upgrade` starts it again afterwards.
+- On Arch Linux, Uninstall removes a copy that pacman installed with pacman.
 
 ## [1.6.0] - 21:07 CET 19-12-2026
 
@@ -481,6 +482,7 @@ First public release.
 - A health check that finds problems and offers fixes.
 - `lexiglancectl` for scripts, and service files for systemd, runit, OpenRC, dinit, s6 and XDG autostart.
 
+[1.6.1]: https://github.com/MattFor/lexiglance/releases/tag/v1.6.1
 [1.6.0]: https://github.com/MattFor/lexiglance/releases/tag/v1.6.0
 [1.5.0]: https://github.com/MattFor/lexiglance/releases/tag/v1.5.0
 [1.4.1]: https://github.com/MattFor/lexiglance/releases/tag/v1.4.1
