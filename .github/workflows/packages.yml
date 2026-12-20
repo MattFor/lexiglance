@@ -54,8 +54,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         if: env.GITHUB_TOKEN != ''
-      - name: Komac
+      # komac only updates a package winget-pkgs already has: skip until the first version is merged.
+      - name: Listed on winget
+        id: listed
         if: env.GITHUB_TOKEN != ''
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" \
+            https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/m/MattFor/Lexiglance)
+          case "$code" in
+            200) echo "listed=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "::notice::MattFor.Lexiglance is not in winget-pkgs yet. Run Packages by hand with $TAG once its first version is merged." ;;
+            *) echo "::error::The GitHub API answered $code"; exit 1 ;;
+          esac
+      - name: Komac
+        if: steps.listed.outputs.listed == 'true'
         working-directory: ${{ runner.temp }}
         run: |
           curl -fsSLO --retry 5 --retry-all-errors https://github.com/russellbanks/Komac/releases/download/v2.17.2/komac-2.17.2-x86_64-unknown-linux-gnu.tar.gz
@@ -64,7 +76,7 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       # Made from the newest version in winget-pkgs (1.6.0 went in by hand).
       - name: Submit
-        if: env.GITHUB_TOKEN != ''
+        if: steps.listed.outputs.listed == 'true'
         run: >-
           komac update MattFor.Lexiglance --version "${TAG#v}" --submit
           --urls "https://github.com/MattFor/lexiglance/releases/download/$TAG/lexiglance-windows-setup.exe"
