@@ -633,4 +633,20 @@ namespace
 
 	const test::Registrar zip_entry_sizes( "zip: an empty deflated entry reads, a stored one whose sizes disagree does not", &zipEntrySizes );
 
+	const test::Registrar zip_overlap( "zip: entries that share their data are refused", [] {
+		const auto path = test::scratch( "zip-overlap" ) / "overlap.zip";
+		for ( const std::size_t copies : { 1U, 3U } )
+		{
+			const std::string fields = le( 20, 2 ) + le( 0, 8 ) + le( 0, 4 ) + le( 1000, 4 ) + le( 1000, 4 ) + le( 1, 2 ) + le( 0, 2 );
+			const std::string local  = le( 0x04034b50, 4 ) + fields + "a" + std::string( 1000, 'x' );
+			std::string       central;
+			for ( std::size_t i = 0; i < copies; ++i )
+			{
+				central += le( 0x02014b50, 4 ) + le( 20, 2 ) + fields + std::string( 10, '\0' ) + le( 0, 4 ) + static_cast<char>( 'a' + i );
+			}
+			std::ofstream( path, std::ios::binary ) << local << central << le( 0x06054b50, 4 ) << le( 0, 4 ) << le( copies, 2 ) << le( copies, 2 ) << le( central.size(), 4 ) << le( local.size(), 4 ) << le( 0, 2 );
+			test::expectEqual( lg::ZipArchive::open( path ).has_value(), copies == 1 );
+		}
+	} );
+
 } // namespace

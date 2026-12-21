@@ -22,8 +22,10 @@ namespace lexiglance::dict
 
 	struct ImportOptions
 	{
-		unsigned                                     threads    = 0;
-		bool                                         background = true;
+		unsigned threads    = 0;
+		bool     background = true;
+		// Four times the largest real dictionary; all are kept in memory while it is compiled.
+		std::uint64_t                                max_records = 30'000'000;
 		std::stop_token                              stop;
 		std::function<void( const ImportProgress& )> on_progress;
 	};

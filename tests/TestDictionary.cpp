@@ -136,6 +136,21 @@ namespace
 
 	const test::Registrar corrupt_files( "rejects corrupt files", &corruptFiles );
 
+	const test::Registrar too_many_records( "rejects a dictionary with too many entries", [] {
+		const auto directory = test::scratch( "too-many" );
+		const auto refused   = [&]( const std::filesystem::path& source, std::uint64_t limit ) {
+			const bool ok = lg::dict::compile( source, directory / "out.lgd", { .max_records = limit } ).has_value();
+			test::expect( ok || ( !std::filesystem::exists( directory / "out.lgd" ) && !std::filesystem::exists( directory / "out.lgd.tmp" ) ) );
+			return !ok;
+		};
+		test::expect( refused( test::fixtureDirectory(), 5 ) );
+
+		// Three rows, with brackets in their text, and six entries: each term has one definition.
+		std::ofstream( directory / "index.json" ) << R"({"title":"rows","format":3,"revision":"1"})";
+		std::ofstream( directory / "term_bank_1.json" ) << R"([["[[","","","",0,["\"[a"],1,""],["b]","","","",0,["b"],1,""],["c","","","",0,["c"],1,""]])";
+		test::expect( refused( directory, 2 ) && refused( directory, 5 ) && !refused( directory, 6 ) );
+	} );
+
 	const test::Registrar structured_content( "structured content rendering", [] {
 		constexpr std::string_view content =
 				R"({"tag":"ul","content":[{"tag":"li","content":"to live on"},{"tag":"li","content":{"tag":"span","data":{"content":"note"},"content":"figurative"}}]})";

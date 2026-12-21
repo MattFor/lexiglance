@@ -200,7 +200,8 @@ namespace lexiglance
 
 		archive.entries_.reserve( static_cast<std::size_t>( std::min<std::uint64_t>( count, 1U << 20U ) ) );
 
-		std::uint64_t pos = directory;
+		std::uint64_t pos    = directory;
+		std::uint64_t packed = 0;
 		for ( std::uint64_t i = 0; i < count; ++i )
 		{
 			if ( !reader.has( pos, 46 ) || reader.read<std::uint32_t>( pos ) != central_header_signature )
@@ -225,6 +226,13 @@ namespace lexiglance
 			entry.header_offset   = reader.read<std::uint32_t>( pos + 42 );
 			entry.name            = std::string( reader.slice( pos + 46, name_length ) );
 			applyZip64Extra( reader, pos + 46 + name_length, extra_length, entry );
+
+			// Entries that share their data make a small file unpack to any size.
+			if ( entry.compressed_size > reader.size() - packed )
+			{
+				return fail( "{}: its entries overlap or are cut off", path.string() );
+			}
+			packed += entry.compressed_size;
 
 			archive.entries_.push_back( std::move( entry ) );
 			pos += 46ULL + name_length + extra_length + comment_length;

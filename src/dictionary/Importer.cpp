@@ -17,6 +17,7 @@
 #include <fstream>
 #include <limits>
 #include <optional>
+#include <span>
 #include <thread>
 #include <tuple>
 #include <unordered_map>
@@ -558,6 +559,73 @@ namespace lexiglance::dict
 			}
 		}
 
+		// The rows of a bank, counted without parsing it: each list or object directly inside the outer list.
+		std::uint64_t countRows( std::string_view text )
+		{
+			std::uint64_t rows  = 0;
+			std::int64_t  depth = 0;
+			for ( std::size_t i = 0; i < text.size(); ++i )
+			{
+				switch ( text[i] )
+				{
+					case '"':
+						for ( ++i; i < text.size() && text[i] != '"'; ++i )
+						{
+							i += text[i] == '\\' ? 1U : 0U;
+						}
+						break;
+					case '[':
+					case '{':
+						rows += depth == 1 ? 1U : 0U;
+						++depth;
+						break;
+					case ']':
+					case '}':
+						--depth;
+						break;
+					default:
+						break;
+				}
+			}
+			return rows;
+		}
+
+		// Whether the banks hold more than `limit` rows. They are read for it (one at a time, nothing is kept) only when
+		// their size leaves room for that many.
+		Result<bool> exceeds( const Source& source, std::span<const BankFile> banks, std::uint64_t limit, const std::stop_token& stop )
+		{
+			// The shortest row, a kanji's, with its comma: ["x",0,0,0],
+			constexpr std::uint64_t shortest = 12;
+			std::uint64_t           bytes    = 0;
+			for ( const BankFile& bank : banks )
+			{
+				bytes += source.size( bank.name );
+			}
+			if ( bytes / shortest <= limit )
+			{
+				return false;
+			}
+			std::uint64_t rows = 0;
+			for ( const BankFile& bank : banks )
+			{
+				if ( stop.stop_requested() )
+				{
+					return fail( "import cancelled" );
+				}
+				const auto text = source.read( bank.name );
+				if ( !text )
+				{
+					return std::unexpected( text.error() );
+				}
+				rows += countRows( *text );
+				if ( rows > limit )
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
 		Result<Bank> loadBank( const Source& source, const BankFile& file, int version )
 		{
 			auto text = source.read( file.name );
@@ -810,6 +878,11 @@ namespace lexiglance::dict
 					return fail( "write error" );
 				}
 				return header;
+			}
+
+			[[nodiscard]] std::uint64_t recordCount() const noexcept
+			{
+				return terms_.size() + glosses_.size() + meta_.size() + kanji_.size() + tags_.size() + string_lists_.size();
 			}
 
 			[[nodiscard]] std::uint64_t termCount() const noexcept
@@ -1082,6 +1155,18 @@ namespace lexiglance::dict
 		}
 		std::ranges::sort( banks, []( const BankFile& a, const BankFile& b ) { return std::tie( a.kind, a.number ) < std::tie( b.kind, b.number ); } );
 
+		const auto too_many = [&] { return fail( "\"{}\" has more than {} entries, too many to import", summary.title, options.max_records ); };
+		// Before anything is kept: each million entries takes some 150 MB of memory.
+		const auto over = exceeds( source, banks, options.max_records, options.stop );
+		if ( !over )
+		{
+			return std::unexpected( over.error() );
+		}
+		if ( *over )
+		{
+			return too_many();
+		}
+
 		std::error_code ec;
 		fs::create_directories( output.parent_path(), ec );
 		// One import of a title at a time (the daemon's, lexiglancectl's); the lock ends with its process however it ends,
@@ -1162,6 +1247,11 @@ namespace lexiglance::dict
 					return std::unexpected( bank.error() );
 				}
 				compiler.add( *bank );
+				// Definitions, readings and the like count too, and only show once a row is parsed.
+				if ( compiler.recordCount() > options.max_records )
+				{
+					return too_many();
+				}
 				report( "parsing", ++done, banks.size() );
 			}
 		}
