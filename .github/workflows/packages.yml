@@ -27,14 +27,14 @@ jobs:
       KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
       TAG: ${{ inputs.tag }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.KEY != ''
       - name: Version
         if: env.KEY != ''
         run: sed -i "s/^pkgver=.*/pkgver=${TAG#v}/; s/^pkgrel=.*/pkgrel=1/" data/linux/PKGBUILD
       # Sets sha256sums from the release's source, writes .SRCINFO and pushes; the first push makes the package.
-      # Pinned to a commit (v4.2.0): it gets the AUR key.
-      - uses: KSXGitHub/github-actions-deploy-aur@084b0d9b15415bf9cdb65d44dad1efe37a354050
+      # Pinned to a commit: it gets the AUR key.
+      - uses: KSXGitHub/github-actions-deploy-aur@084b0d9b15415bf9cdb65d44dad1efe37a354050 # v4.2.0
         if: env.KEY != ''
         with:
           pkgname: lexiglance
@@ -52,8 +52,6 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
       TAG: ${{ inputs.tag }}
     steps:
-      - uses: actions/checkout@v7
-        if: env.GITHUB_TOKEN != ''
       # komac only updates a package winget-pkgs already has: skip until the first version is merged.
       - name: Listed on winget
         id: listed
