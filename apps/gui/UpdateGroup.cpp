@@ -259,6 +259,21 @@ mv "$app.update" "$app" || { mv "$app.old" "$app"; exit 1; }
 rm -rf "$app.old" || true
 )sh";
 
+		// The .deb and .rpm update, run by the shell as root: a program of the user could change the download while the
+		// password is typed, so root checks and installs a copy only it can write.
+		constexpr const char* package_script = R"sh(set -e
+file=$1 sha256=$2
+shift 2
+folder=$(mktemp -d)
+trap 'rm -rf "$folder"' EXIT
+copy=$folder/${file##*/}
+install -m 644 -- "$file" "$copy"
+echo "$sha256  $copy" | sha256sum -c --status || { echo "the download changed before it was installed" >&2; exit 1; }
+# Only now: "$file" could have been a link to a file that only root may read. apt reads the package as its own user.
+chmod 755 "$folder"
+"$@" "$copy"
+)sh";
+
 		void repolish( QWidget* widget )
 		{
 			widget->style()->unpolish( widget );
@@ -484,13 +499,13 @@ rm -rf "$app.old" || true
 							fail( QStringLiteral( "Update failed: the download was damaged (its checksum doesn't match). Try again." ) );
 							return;
 						}
-						install( kind, target );
+						install( kind, target, expected );
 					}
 			);
 		} );
 	}
 
-	void UpdateGroup::install( Kind kind, const QString& file )
+	void UpdateGroup::install( Kind kind, const QString& file, const QByteArray& sha256 )
 	{
 		// The new version starts as this one is: hidden in the tray, or showing these updates.
 		const bool  tray      = !window()->isVisible();
@@ -630,9 +645,10 @@ rm -rf "$app.old" || true
 					QApplication::quit();
 				} );
 				// The same version again, or an older one, goes in as well (Update installs the newest even when it is this).
-				const QStringList command = deb ? QStringList{ tool, QStringLiteral( "install" ), QStringLiteral( "--reinstall" ), QStringLiteral( "--allow-downgrades" ), QStringLiteral( "-y" ), file }
-				                                : QStringList{ tool, QStringLiteral( "--upgrade" ), QStringLiteral( "--replacepkgs" ), QStringLiteral( "--oldpackage" ), file };
-				installer->start( pkexec, command );
+				// The .rpm has no signature, and rpm 6 refuses it for that: the script checks its checksum instead.
+				const QStringList command = deb ? QStringList{ tool, QStringLiteral( "install" ), QStringLiteral( "--reinstall" ), QStringLiteral( "--allow-downgrades" ), QStringLiteral( "-y" ) }
+				                                : QStringList{ tool, QStringLiteral( "--upgrade" ), QStringLiteral( "--replacepkgs" ), QStringLiteral( "--oldpackage" ), QStringLiteral( "--nosignature" ) };
+				installer->start( pkexec, QStringList{ QStringLiteral( "/bin/sh" ), QStringLiteral( "-c" ), QString::fromUtf8( package_script ), QStringLiteral( "sh" ), file, QString::fromLatin1( sha256 ) } + command );
 				return;
 			}
 
