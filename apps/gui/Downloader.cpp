@@ -1,10 +1,12 @@
 #include "Downloader.h"
 
 #include "Common.h"
+#include "OcrInstall.h"
 
 #include <lexiglance/core/Log.h>
 #include <lexiglance/core/Version.h>
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileInfo>
@@ -83,16 +85,22 @@ namespace lexiglance::gui
 		connect( reply, &QNetworkReply::downloadProgress, idle, qOverload<>( &QTimer::start ) );
 		// A redirect may queue again on the new host.
 		connect( reply, &QNetworkReply::redirected, idle, &QTimer::stop );
-		connect( reply, &QNetworkReply::readyRead, this, [reply, file] { file->write( reply->readAll() ); } );
+		auto       hash = std::make_shared<QCryptographicHash>( QCryptographicHash::Sha256 );
+		const auto keep = [reply, file, hash] {
+			const QByteArray data = reply->readAll();
+			file->write( data );
+			hash->addData( data );
+		};
+		connect( reply, &QNetworkReply::readyRead, this, keep );
 		connect( reply, &QNetworkReply::downloadProgress, this, [progress = std::move( progress )]( qint64 received, qint64 total ) {
 			if ( progress )
 			{
 				progress( received, total );
 			}
 		} );
-		connect( reply, &QNetworkReply::finished, this, [reply, file, target, started, stalled, done = std::move( done )] {
+		connect( reply, &QNetworkReply::finished, this, [reply, file, hash, keep, target, started, stalled, expected = ocr_install::checksum( url.fileName() ), done = std::move( done )] {
 			reply->deleteLater();
-			file->write( reply->readAll() );
+			keep();
 			const auto size = file->size();
 			if ( reply->error() != QNetworkReply::NoError )
 			{
@@ -100,6 +108,13 @@ namespace lexiglance::gui
 				const QString error = *stalled ? QStringLiteral( "the connection stalled (no data for 30 s)" ) : reply->errorString();
 				log::warn( "download of {} failed after {} ms: {}", ss( reply->url().toString() ), started->elapsed(), ss( error ) );
 				done( error );
+				return;
+			}
+			if ( !expected.isEmpty() && hash->result().toHex() != expected )
+			{
+				file->cancelWriting();
+				log::error( "{} is not the file expected (SHA-256 {})", ss( reply->url().toString() ), hash->result().toHex().toStdString() );
+				done( QStringLiteral( "the download isn't the file Lexiglance expects (its checksum doesn't match)" ) );
 				return;
 			}
 			const bool saved = file->commit();

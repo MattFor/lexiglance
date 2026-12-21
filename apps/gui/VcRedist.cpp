@@ -12,6 +12,16 @@
 namespace lexiglance::gui::vcredist
 {
 
+	namespace
+	{
+
+		QString architecture()
+		{
+			return QSysInfo::currentCpuArchitecture() == QStringLiteral( "arm64" ) ? QStringLiteral( "arm64" ) : QStringLiteral( "x64" );
+		}
+
+	} // namespace
+
 	QString missing()
 	{
 		return qs( ocr::missingVcRuntime() );
@@ -19,8 +29,11 @@ namespace lexiglance::gui::vcredist
 
 	QUrl url()
 	{
-		const QString architecture = QSysInfo::currentCpuArchitecture() == QStringLiteral( "arm64" ) ? QStringLiteral( "arm64" ) : QStringLiteral( "x64" );
-		return { QStringLiteral( "https://aka.ms/vs/17/release/vc_redist.%1.exe" ).arg( architecture ) };
+		// 14.44.35211, where aka.ms/vs/17/release/vc_redist.<cpu>.exe leads. That link moves with every release, so its
+		// checksum would too (ocr_install::checksum).
+		const QString build = architecture() == QStringLiteral( "arm64" ) ? QStringLiteral( "d7450eb5-03e1-436d-9e7e-deb5fe4759b3/5139E1440C3A20B92153A4DB561C069A0175AAF76C276C3E5B6F56099EDCF4B0" )
+		                                                                  : QStringLiteral( "ced55bd0-7b56-4221-832d-ba87f2f40e8c/CC0FF0EB1DC3F5188AE6300FAEF32BF5BEEBA4BDD6E8E445A9184072096B713B" );
+		return { QStringLiteral( "https://download.visualstudio.microsoft.com/download/pr/%1/VC_redist.%2.exe" ).arg( build, architecture() ) };
 	}
 
 	QString installerPath()
@@ -46,7 +59,7 @@ namespace lexiglance::gui::vcredist
 				done( QStringLiteral( "the Visual C++ Redistributable was not installed, so OCR cannot read anything yet" ) );
 				return;
 			}
-			done( QStringLiteral( "the Visual C++ Redistributable installer failed (code %1); you can install it yourself from %2" ).arg( code ).arg( url().toString() ) );
+			done( QStringLiteral( "the Visual C++ Redistributable installer failed (code %1); you can install it yourself from https://aka.ms/vs/17/release/vc_redist.%2.exe" ).arg( code ).arg( architecture() ) );
 		} );
 		// A process that never starts sends no finished(), so its answer comes from here instead.
 		QObject::connect( process, &QProcess::errorOccurred, owner, [process, installer, done]( QProcess::ProcessError error ) {

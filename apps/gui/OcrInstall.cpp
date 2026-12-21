@@ -4,8 +4,10 @@
 
 #include <lexiglance/core/Paths.h>
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QHash>
 #include <QMessageBox>
 #include <QProcess>
 #include <QSysInfo>
@@ -131,12 +133,43 @@ namespace lexiglance::gui::ocr_install
 		return {};
 	}
 
+	QByteArray checksum( const QString& name )
+	{
+		// From GitHub's release page, RapidOCR's default_models.yaml and Microsoft's own link: a new version of a file needs
+		// its new checksum here.
+		static const QHash<QString, QByteArray> checksums{
+			{ QStringLiteral( "onnxruntime-win-x64-1.30.0.zip" ), "c6ba983baf5681af108599675d2a89c2d145512d02de28aed0bff177cd0ba949" },
+			{ QStringLiteral( "onnxruntime-win-arm64-1.30.0.zip" ), "e53db8a50b23ae35be901cc93428baf997dc8d420333b097b2eae53d3ea9f2d3" },
+			{ QStringLiteral( "onnxruntime-osx-arm64-1.30.0.tgz" ), "6ebb5062a934537c352937821f9fe9718e7de1a2db1122a93dd363ffd53a7012" },
+			{ QStringLiteral( "onnxruntime-osx-x86_64-1.23.2.tgz" ), "d10359e16347b57d9959f7e80a225a5b4a66ed7d7e007274a15cae86836485a6" },
+			{ QStringLiteral( "onnxruntime-linux-x64-1.30.0.tgz" ), "a5ed5a3cac51fbb2e90da632ae43d19212faaa20e76484e62bcb7c23ddb3b3fd" },
+			{ QStringLiteral( "onnxruntime-linux-aarch64-1.30.0.tgz" ), "e16a27a8ed330bbc698df7330b0cf56e722f354e3bcc92118682c74ef3c3e3da" },
+			{ QStringLiteral( "PP-OCRv6_det_small.onnx" ), "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f" },
+			{ QStringLiteral( "PP-OCRv6_rec_small.onnx" ), "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884" },
+			{ QStringLiteral( "korean_PP-OCRv5_rec_mobile.onnx" ), "cd6e2ea50f6943ca7271eb8c56a877a5a90720b7047fe9c41a2e541a25773c9b" },
+			{ QStringLiteral( "el_PP-OCRv5_rec_mobile.onnx" ), "b4368bccd557123c702b7549fee6cd1e94b581337d1c9b65310f109131542b7f" },
+			{ QStringLiteral( "eslav_PP-OCRv5_rec_mobile.onnx" ), "08705d6721849b1347d26187f15a5e362c431963a2a62bfff4feac578c489aab" },
+			{ QStringLiteral( "VC_redist.x64.exe" ), "cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b" },
+			{ QStringLiteral( "VC_redist.arm64.exe" ), "5139e1440c3a20b92153a4db561c069a0175aaf76c276c3e5b6f56099edcf4b0" },
+		};
+		return checksums.value( name );
+	}
+
 	QString unpackRuntime( const QString& directory, const QString& archive )
 	{
 		const QString packed = directory + "/" + archive + archive_suffix;
 		if ( !QFile::exists( packed ) )
 		{
 			return QStringLiteral( "cannot unpack ONNX Runtime: the download is missing" );
+		}
+		QFile              download( packed );
+		QCryptographicHash hash( QCryptographicHash::Sha256 );
+		const bool         genuine = download.open( QIODevice::ReadOnly ) && hash.addData( &download ) && hash.result().toHex() == checksum( archive + archive_suffix );
+		download.close();
+		if ( !genuine )
+		{
+			QFile::remove( packed );
+			return QStringLiteral( "cannot unpack ONNX Runtime: the download isn't the file Microsoft released (its checksum doesn't match)" );
 		}
 		// Archives are named after their version, which differs between builds (Intel Macs).
 		const QString version = archive.section( u'-', -1 );

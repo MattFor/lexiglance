@@ -22,7 +22,7 @@ namespace lexiglance::gui
 
 		explicit Downloader( QObject* parent = nullptr );
 
-		// Streams `url` into `target` (written atomically).
+		// Streams `url` into `target` (written atomically, and only when it has the checksum Lexiglance knows for it).
 		void download( const QUrl& url, const QString& target, Progress progress, Done done );
 
 		// Small in-memory request, e.g. a dictionary's update index.

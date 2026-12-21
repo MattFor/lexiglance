@@ -389,8 +389,9 @@ namespace lexiglance::gui
 
 	void OcrGroup::downloadTesseract()
 	{
-		const std::string                     model     = model_->currentIndex() == 1 ? "best" : "fast";
-		const QString                         base      = model == "best" ? QStringLiteral( "https://github.com/tesseract-ocr/tessdata_best/raw/main/" ) : QStringLiteral( "https://github.com/tesseract-ocr/tessdata_fast/raw/main/" );
+		const std::string model = model_->currentIndex() == 1 ? "best" : "fast";
+		// Fixed commits: a branch can change under a release.
+		const QString                         base      = model == "best" ? QStringLiteral( "https://github.com/tesseract-ocr/tessdata_best/raw/e12c65a915945e4c28e237a9b52bc4a8f39a0cec/" ) : QStringLiteral( "https://github.com/tesseract-ocr/tessdata_fast/raw/87416418657359cb625c412a48b6e1d6d41c29bd/" );
 		const QString                         directory = modelDirectory( model );
 		std::vector<std::pair<QUrl, QString>> files;
 		for ( const QString& name : tesseractModels( ocrLanguages() ) )

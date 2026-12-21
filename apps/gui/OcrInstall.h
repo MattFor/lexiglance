@@ -3,6 +3,7 @@
 
 #include <lexiglance/language/Language.h>
 
+#include <QByteArray>
 #include <QString>
 #include <QUrl>
 #include <QWidget>
@@ -32,7 +33,11 @@ namespace lexiglance::gui::ocr_install
 
 	[[nodiscard]] QString ocrPath( const char* name );
 
-	// Unpacks a downloaded ONNX Runtime archive into `directory`; empty on success, otherwise an error message.
+	// The SHA-256 (hex) a download must have, by the file name in its address; empty for files Lexiglance knows none of
+	// (dictionaries, a language file's own models).
+	[[nodiscard]] QByteArray checksum( const QString& name );
+
+	// Checks a downloaded ONNX Runtime archive and unpacks it into `directory`; empty on success, otherwise an error message.
 	[[nodiscard]] QString unpackRuntime( const QString& directory, const QString& archive );
 
 	// Asks whether to fetch the Visual C++ redistributable; returns where to put it, or empty.
