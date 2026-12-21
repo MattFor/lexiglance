@@ -1,0 +1,215 @@
+#include "Test.h"
+
+#include "Common.h"
+#include "DaemonClient.h"
+#include "DictionariesPage.h"
+#include "OcrInstall.h"
+#include "Settings.h"
+#include "VcRedist.h"
+
+#include <lexiglance/core/Json.h>
+#include <lexiglance/core/Paths.h>
+#include <lexiglance/ipc/Protocol.h>
+#include <lexiglance/language/Language.h>
+
+#include <QApplication>
+#include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
+#include <QLocalServer>
+#include <QMessageBox>
+#include <QProcess>
+#include <QTextDocument>
+
+#include <array>
+#include <functional>
+#include <memory>
+#include <optional>
+
+// The settings application's parts, off screen and in a home of their own, with a daemon of the test's.
+namespace
+{
+
+	namespace gui  = lexiglance::gui;
+	namespace lg   = lexiglance;
+	namespace test = lexiglance::test;
+
+	struct Application
+	{
+		std::array<char, 11>        name{ "lexiglance" };
+		std::array<char*, 2>        arguments{ name.data(), nullptr };
+		int                         count = 1;
+		std::optional<QApplication> application;
+
+		Application()
+		{
+			qputenv( "QT_QPA_PLATFORM", "offscreen" );
+			qputenv( "LEXIGLANCE_HOME", QByteArray::fromStdString( test::scratch( "gui" ).string() ) );
+			QCoreApplication::setAttribute( Qt::AA_DontUseNativeDialogs );
+			application.emplace( count, arguments.data() );
+		}
+	};
+
+	bool waitFor( const std::function<bool()>& done )
+	{
+		QElapsedTimer timer;
+		timer.start();
+		while ( !done() && timer.elapsed() < 10000 )
+		{
+			QCoreApplication::processEvents( QEventLoop::AllEvents, 20 );
+		}
+		return done();
+	}
+
+	// What a reader sees of text that Qt may take for markup.
+	QString shown( const QString& text )
+	{
+		if ( !Qt::mightBeRichText( text ) )
+		{
+			return text;
+		}
+		QTextDocument document;
+		document.setHtml( text );
+		return document.toPlainText();
+	}
+
+	void hostileDictionary()
+	{
+		const Application application;
+		const QString     markup      = QStringLiteral( R"(<b>Evil</b><img src="file://host/share/x.svg">)" );
+		const std::string dictionary  = R"({"title":"<b>Evil</b><img src=\"file://host/share/x.svg\">","description":"<b>Evil</b><img src=\"file://host/share/x.svg\">","url":"file://host/share/x.exe","kind":"Words"})";
+		const std::string finished    = R"({"ok":true,"terms":1,"seconds":1,)" + dictionary.substr( 1 );
+		const std::string no_such_one = R"(no dictionary <b>Evil</b><img src="file://host/share/x.svg">)";
+
+		QDir().mkpath( gui::qs( lg::paths::runtimeDir().string() ) );
+		QLocalServer server;
+		if ( !test::expect( server.listen( gui::qs( lg::paths::ipcEndpoint() ) ) ) )
+		{
+			return;
+		}
+		QLocalSocket* daemon = nullptr;
+		QObject::connect( &server, &QLocalServer::newConnection, &server, [&] {
+			daemon = server.nextPendingConnection();
+			QObject::connect( daemon, &QLocalSocket::readyRead, daemon, [&] {
+				while ( daemon->canReadLine() )
+				{
+					const auto  request = lg::json::Document::parse( daemon->readLine().toStdString() );
+					const auto  id      = request->root()["id"].asInt();
+					const auto  method  = request->root()["method"].asString();
+					std::string answer  = lg::ipc::response( id, "{}" );
+					if ( method == "dictionaries.list" )
+					{
+						answer = lg::ipc::response( id, R"({"dictionaries":[)" + dictionary + "]}" );
+					}
+					else if ( method == "dictionaries.sort" )
+					{
+						answer = lg::ipc::response( id, R"({"order":[)" + dictionary + "]}" );
+					}
+					else if ( method == "dictionaries.remove" )
+					{
+						answer = lg::ipc::errorResponse( id, no_such_one );
+					}
+					daemon->write( QByteArray::fromStdString( answer ) );
+				}
+			} );
+		} );
+
+		gui::DaemonClient     client;
+		gui::Settings         settings( client );
+		gui::DictionariesPage page( { .client = &client, .settings = &settings, .show_page = {}, .show_summary = {} } );
+		page.show();
+		client.connectNow();
+		const auto* table = page.findChild<QTreeWidget*>();
+		if ( !test::expect( waitFor( [&] { return table->topLevelItemCount() == 1; } ) ) )
+		{
+			return;
+		}
+		test::expect( shown( table->topLevelItem( 0 )->toolTip( 0 ) ) == markup );
+		const auto* details = page.findChild<QTextBrowser*>();
+		test::expect( details->toPlainText().contains( markup ) && !details->toHtml().contains( QStringLiteral( "href" ) ) );
+
+		// The line an import leaves.
+		const QLabel* line = nullptr;
+		daemon->write( QByteArray::fromStdString( lg::ipc::event( "import.finished", finished ) ) );
+		waitFor( [&] {
+			for ( const QLabel* label : page.findChildren<QLabel*>() )
+			{
+				line = label->text().startsWith( QStringLiteral( "Installed " ) ) ? label : line;
+			}
+			return line != nullptr;
+		} );
+		test::expect( line != nullptr && line->text().contains( markup ) && line->textFormat() == Qt::PlainText );
+
+		// The questions and errors, each answered as soon as it shows: yes to Remove, no to Sort.
+		QStringList asked;
+		QTimer      answer;
+		QObject::connect( &answer, &QTimer::timeout, &answer, [&asked] {
+			if ( auto* box = dynamic_cast<QMessageBox*>( QApplication::activeModalWidget() ); box != nullptr )
+			{
+				asked << shown( box->text() ) + shown( box->informativeText() );
+				const auto buttons = box->standardButtons();
+				box->button( buttons.testFlag( QMessageBox::No ) ? QMessageBox::Yes : buttons.testFlag( QMessageBox::Cancel ) ? QMessageBox::Cancel
+				                                                                                                              : QMessageBox::Ok )
+						->click();
+			}
+		} );
+		answer.start( 10 );
+		for ( auto* button : page.findChildren<QPushButton*>() )
+		{
+			if ( button->text() == QStringLiteral( "Remove" ) || button->text().startsWith( QStringLiteral( "Sort" ) ) )
+			{
+				button->click();
+			}
+		}
+		// Remove's question and the daemon's error, and the order Sort proposes.
+		test::expect( waitFor( [&] { return asked.size() == 3; } ) );
+		for ( const QString& text : asked )
+		{
+			test::expect( text.contains( markup ) );
+		}
+	}
+
+	const test::Registrar hostile_dictionary( "gui: a dictionary's title and description show as they are written", &hostileDictionary );
+
+	// An archive with the names of the real one, holding something else.
+	void forgedRuntime()
+	{
+		const Application application;
+		const QString     archive = gui::ocr_install::runtimeArchive();
+		const QString     packed  = gui::ocr_install::runtimePackedPath();
+		if ( archive.isEmpty() )
+		{
+			return;
+		}
+		const QString version = archive.section( u'-', -1 );
+		const QString folder  = QFileInfo( packed ).absolutePath();
+		const QString files   = folder + "/forged/" + archive;
+		QDir().mkpath( files + "/lib" );
+		for ( const QString& name : { QStringLiteral( "/LICENSE" ), QStringLiteral( "/lib/libonnxruntime.so." ) + version, QStringLiteral( "/lib/libonnxruntime.%1.dylib" ).arg( version ) } )
+		{
+			QFile file( files + name );
+			test::expect( file.open( QIODevice::WriteOnly ) && file.write( "forged" ) == 6 );
+		}
+		test::expectEqual( QProcess::execute( QStringLiteral( "tar" ), { QStringLiteral( "-czf" ), packed, QStringLiteral( "-C" ), folder + "/forged", archive } ), 0 );
+
+		test::expect( gui::ocr_install::unpackRuntime( folder, archive ).contains( QStringLiteral( "checksum" ) ) );
+		test::expect( !QFile::exists( packed ) && !QFile::exists( folder + "/" + gui::ocr_install::runtimeLibraryName() ) );
+	}
+
+	const test::Registrar forged_runtime( "gui: an ONNX Runtime with another checksum is not installed", &forgedRuntime );
+
+	// A new version of a download needs its checksum.
+	const test::Registrar known_checksums( "gui: every OCR download has a checksum", [] {
+		for ( const auto& [url, target] : gui::ocr_install::paddleFiles( lg::lang::languages() ) )
+		{
+			test::expectEqual( gui::ocr_install::checksum( url.fileName() ).size(), 64 );
+		}
+		test::expectEqual( gui::ocr_install::checksum( gui::vcredist::url().fileName() ).size(), 64 );
+		if ( const QString packed = gui::ocr_install::runtimePackedPath(); !packed.isEmpty() )
+		{
+			test::expectEqual( gui::ocr_install::checksum( QFileInfo( packed ).fileName() ).size(), 64 );
+		}
+	} );
+
+} // namespace

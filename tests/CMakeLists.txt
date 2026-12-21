@@ -75,6 +75,37 @@ endif()
 
 add_test(NAME lexiglance_tests COMMAND lexiglance_tests)
 
+# Parts of the settings application, off screen. Not on Windows: nothing in them
+# depends on the system, and the test forges a .tgz.
+if(TARGET lexiglance AND NOT WIN32)
+    find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Network)
+    set(GUI_DIR ${PROJECT_SOURCE_DIR}/apps/gui)
+    add_executable(
+        lexiglance_gui_tests
+        Test.cpp
+        TestGui.cpp
+        ${GUI_DIR}/Common.cpp
+        ${GUI_DIR}/DaemonClient.cpp
+        ${GUI_DIR}/DictionariesPage.cpp
+        ${GUI_DIR}/Downloader.cpp
+        ${GUI_DIR}/OcrInstall.cpp
+        ${GUI_DIR}/Settings.cpp
+        ${GUI_DIR}/VcRedist.cpp)
+    target_compile_definitions(
+        lexiglance_gui_tests PRIVATE LEXIGLANCE_TEST_DATA="${FIXTURE_DIR}"
+                                     LEXIGLANCE_TEST_ZIP="${FIXTURE_ZIP}")
+    target_include_directories(lexiglance_gui_tests PRIVATE ${GUI_DIR})
+    target_link_libraries(
+        lexiglance_gui_tests
+        PRIVATE lexiglance::core lexiglance::ocr lexiglance::options
+                Qt6::Widgets Qt6::Network)
+    if(APPLE)
+        target_link_libraries(lexiglance_gui_tests
+                              PRIVATE objc "-framework CoreGraphics")
+    endif()
+    add_test(NAME lexiglance_gui_tests COMMAND lexiglance_gui_tests)
+endif()
+
 # The settings application's menu entries (Linux): found under any name, hand edits kept.
 if(TARGET lexiglance
    AND UNIX
