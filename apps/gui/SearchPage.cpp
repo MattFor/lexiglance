@@ -86,6 +86,7 @@ namespace lexiglance::gui
 		query_->setFont( font );
 		row->addWidget( query_, 1 );
 		timing_->setEnabled( false );
+		timing_->setTextFormat( Qt::PlainText );
 		row->addWidget( timing_ );
 		watch_->setToolTip( QStringLiteral( "Looks up text as soon as it's copied, for example by a text hooker" ) );
 		watch_->setChecked( applicationMemory().value( QStringLiteral( "search/watch_clipboard" ) ).toBool() );

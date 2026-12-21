@@ -19,6 +19,7 @@
 #include <QMessageBox>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QUrl>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -227,6 +228,8 @@ namespace lexiglance::gui
 		layout->addWidget( table_, 3 );
 
 		details_->setOpenExternalLinks( true );
+		// It names dictionaries, and a title may hold markup.
+		activity_->setTextFormat( Qt::PlainText );
 		details_->setMaximumHeight( 150 );
 		layout->addWidget( details_, 1 );
 
@@ -399,7 +402,7 @@ namespace lexiglance::gui
 			item->setText( 2, QLocale().toString( static_cast<qlonglong>( d.terms ) + d.meta + d.kanji ) );
 			item->setText( 3, formatBytes( d.size ) );
 			item->setText( 4, d.revision );
-			item->setToolTip( 0, d.description );
+			item->setToolTip( 0, plain( d.description ) );
 			styleRow( item, d.enabled, palette().color( QPalette::Disabled, QPalette::Text ) );
 		}
 		updateSummary();
@@ -443,7 +446,10 @@ namespace lexiglance::gui
 		QString     html = QStringLiteral( "<b>%1</b>" ).arg( d.title.toHtmlEscaped() );
 		if ( !d.url.isEmpty() )
 		{
-			html += QStringLiteral( " &nbsp; <a href=\"%1\">%1</a>" ).arg( d.url.toHtmlEscaped() );
+			// A click hands the link to the system, so only a web address becomes one.
+			const auto scheme = QUrl( d.url ).scheme();
+			const bool web    = scheme == QStringLiteral( "https" ) || scheme == QStringLiteral( "http" );
+			html += ( web ? QStringLiteral( " &nbsp; <a href=\"%1\">%1</a>" ) : QStringLiteral( " &nbsp; %1" ) ).arg( d.url.toHtmlEscaped() );
 		}
 		if ( !d.description.isEmpty() )
 		{
@@ -493,7 +499,7 @@ namespace lexiglance::gui
 			client().call( "dictionaries.import", params.take(), [this]( const json::Value*, const QString& error ) {
 				if ( !error.isEmpty() )
 				{
-					QMessageBox::warning( this, QStringLiteral( "Couldn't import" ), error );
+					QMessageBox::warning( this, QStringLiteral( "Couldn't import" ), plain( error ) );
 				}
 			} );
 		}
@@ -558,7 +564,7 @@ namespace lexiglance::gui
 		client().call( "dictionaries.sort", R"({"dry_run":true})", [this]( const json::Value* result, const QString& error ) {
 			if ( result == nullptr )
 			{
-				QMessageBox::warning( this, QStringLiteral( "Sort automatically" ), error );
+				QMessageBox::warning( this, QStringLiteral( "Sort automatically" ), plain( error ) );
 				return;
 			}
 			QString list;
@@ -569,7 +575,7 @@ namespace lexiglance::gui
 			}
 			QMessageBox question( QMessageBox::Question, QStringLiteral( "Sort automatically" ), QStringLiteral( "Put the dictionaries in this order? This doesn't enable or disable any of them." ), QMessageBox::Yes | QMessageBox::Cancel, this );
 			question.setDetailedText( list );
-			question.setInformativeText( list.section( QLatin1Char( '\n' ), 0, 7 ) + ( number > 8 ? QStringLiteral( "..." ) : QString() ) );
+			question.setInformativeText( plain( list.section( QLatin1Char( '\n' ), 0, 7 ) + ( number > 8 ? QStringLiteral( "..." ) : QString() ) ) );
 			if ( question.exec() != QMessageBox::Yes )
 			{
 				return;
@@ -577,7 +583,7 @@ namespace lexiglance::gui
 			client().call( "dictionaries.sort", "{}", [this]( const json::Value* applied, const QString& apply_error ) {
 				if ( applied == nullptr )
 				{
-					QMessageBox::warning( this, QStringLiteral( "Sort automatically" ), apply_error );
+					QMessageBox::warning( this, QStringLiteral( "Sort automatically" ), plain( apply_error ) );
 					return;
 				}
 				settings().load();
@@ -594,7 +600,7 @@ namespace lexiglance::gui
 			return;
 		}
 		const QString title = installed_[static_cast<std::size_t>( row )].title;
-		if ( QMessageBox::question( this, QStringLiteral( "Remove dictionary" ), QStringLiteral( "Remove \"%1\"?" ).arg( title ) ) != QMessageBox::Yes )
+		if ( QMessageBox::question( this, QStringLiteral( "Remove dictionary" ), plain( QStringLiteral( "Remove \"%1\"?" ).arg( title ) ) ) != QMessageBox::Yes )
 		{
 			return;
 		}
@@ -603,7 +609,7 @@ namespace lexiglance::gui
 		client().call( "dictionaries.remove", params.take(), [this]( const json::Value*, const QString& error ) {
 			if ( !error.isEmpty() )
 			{
-				QMessageBox::warning( this, QStringLiteral( "Remove dictionary" ), error );
+				QMessageBox::warning( this, QStringLiteral( "Remove dictionary" ), plain( error ) );
 			}
 		} );
 	}
@@ -792,7 +798,7 @@ namespace lexiglance::gui
 				if ( QMessageBox::question(
 							 this,
 							 QStringLiteral( "Dictionary updates" ),
-							 QStringLiteral( "Updates are available for:\n\n%1\n\nDownload and install them now?" ).arg( names.join( '\n' ) )
+							 plain( QStringLiteral( "Updates are available for:\n\n%1\n\nDownload and install them now?" ).arg( names.join( '\n' ) ) )
 					 ) == QMessageBox::Yes )
 				{
 					for ( auto& u : *updates )

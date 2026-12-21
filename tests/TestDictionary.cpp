@@ -175,6 +175,11 @@ namespace
 		lg::dict::renderGlossary( ruby, GlossKind::StructuredContent, R"({"tag":"ruby","content":["食",{"tag":"rt","content":"た"}]})", { .format = lg::dict::Markup::Html } );
 		test::expect( ruby.contains( "(た)" ) && !ruby.contains( "<rt" ) );
 
+		std::string links;
+		lg::dict::renderGlossary( links, GlossKind::StructuredContent, R"([{"tag":"a","href":"https://example.org/a","content":"web"},{"tag":"a","href":"?query=食べる","content":"word"},{"tag":"a","href":"javascript:x","content":"script"},{"tag":"a","href":"file://host/share","content":"share"},{"tag":"a","href":"?file=//host/share","content":"other"},{"tag":"span","title":"<img src=\"file://host/x\">","content":"tip"},{"tag":"span","title":"noun","content":"n"}])", { .format = lg::dict::Markup::Html } );
+		test::expect( links.contains( "href=\"https://example.org/a\"" ) && links.contains( "href=\"?query=" ) && links.contains( "title=\"noun\"" ) );
+		test::expect( links.contains( "script" ) && !links.contains( "javascript:" ) && !links.contains( "file" ) );
+
 		// Jitendex: numbered senses, each a list of glosses.
 		std::string nested;
 		lg::dict::renderGlossary( nested, GlossKind::StructuredContent, R"({"tag":"ol","content":{"tag":"li","content":{"tag":"ul","content":[{"tag":"li","content":"to eat"},{"tag":"li","content":"to live on"}]}}})", { .format = lg::dict::Markup::Plain } );

@@ -13,6 +13,7 @@
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QTextDocument>
 #include <QUrl>
 #include <QVersionNumber>
 
@@ -56,6 +57,11 @@ namespace lexiglance::gui
 	{
 		static const QRegularExpression address( QStringLiteral( R"((https?://[^\s<]*[^\s<.,;:!?)]))" ) );
 		return escaped.replace( address, QStringLiteral( R"(<a href="\1">\1</a>)" ) );
+	}
+
+	QString plain( const QString& text )
+	{
+		return text.isEmpty() ? QString() : Qt::convertFromPlainText( text, Qt::WhiteSpaceNormal );
 	}
 
 	QString shortTitle( const QString& title )

@@ -379,6 +379,8 @@ namespace lexiglance::gui
 		install_title->setFont( title_font );
 		install_layout->addWidget( install_title );
 		install_status_->setWordWrap( true );
+		// It quotes import errors, which name dictionaries.
+		install_status_->setTextFormat( Qt::PlainText );
 		install_status_->setText( QStringLiteral( "Getting ready..." ) );
 		install_layout->addWidget( install_status_ );
 

@@ -596,13 +596,15 @@ namespace lexiglance::dict
 				const auto name = htmlTag( tag );
 				out_->push_back( '<' );
 				out_->append( name );
-				if ( name == "a" )
+				// The schema's rule for a link: the web, or another word.
+				if ( const auto href = element["href"].asString(); name == "a" && ( href.starts_with( "https://" ) || href.starts_with( "http://" ) || href.starts_with( "?query=" ) ) )
 				{
 					out_->append( " href=\"" );
-					escapeMarkup( *out_, element["href"].asString(), Markup::Html );
+					escapeMarkup( *out_, href, Markup::Html );
 					out_->push_back( '"' );
 				}
-				if ( const auto title = element["title"].asString(); !title.empty() )
+				// Qt reads a tooltip with a tag in it as markup, which can load files.
+				if ( const auto title = element["title"].asString(); !title.empty() && !title.contains( '<' ) )
 				{
 					out_->append( " title=\"" );
 					escapeMarkup( *out_, title, Markup::Html );

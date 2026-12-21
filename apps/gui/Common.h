@@ -41,6 +41,10 @@ namespace lexiglance::gui
 	// sentence ending in an address still reads.
 	[[nodiscard]] QString withLinks( QString escaped );
 
+	// Text for a tooltip or a message box that quotes a dictionary: Qt reads text with a tag in it as markup, which can
+	// load files.
+	[[nodiscard]] QString plain( const QString& text );
+
 	// "JMdict [2026-09-12]" -> "JMdict".
 	[[nodiscard]] QString shortTitle( const QString& title );
 
