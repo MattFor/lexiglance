@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The AppImage and the macOS app come with Qt 6.11.3, which fixes security problems in Qt itself.
+- ONNX Runtime, the PaddleOCR models and Microsoft's Visual C++ Redistributable are kept only when they are the exact
+  files Lexiglance expects.
+- An update of the `.deb` or `.rpm` checks the package once more with administrator rights, right before it is
+  installed. The password prompt now names `/bin/sh`.
+
+### Fixed
+
+- The update of the `.rpm` works on current Fedora, where rpm refused it for having no signature.
+- The title and description of a dictionary show as they are written. Markup in them could load a file from this
+  computer or the network.
+- Links in a dictionary open only web pages and searches in Lexiglance.
+- A dictionary with more than 30 million entries, or a `.zip` whose files overlap, is refused before the import uses
+  much memory.
+
 ## [1.6.1] - 04:41 CET 20-12-2026
 
 ### Added
