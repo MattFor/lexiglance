@@ -32,7 +32,7 @@ application. Ubuntu 24.04's own CMake is too old: `pipx install cmake` gives a c
 
 On macOS: Xcode's command line tools (`xcode-select --install`), `pipx install cmake ninja meson`, Pango and Cairo
 built by `bash .github/scripts/macos-deps.sh ~/lexiglance-deps` (for macOS 13.3, as the release has them) and Qt 6 from
-Qt's installer, both passed to the configure step as `-DCMAKE_PREFIX_PATH="<Qt>/6.8.3/macos;$HOME/lexiglance-deps"`.
+Qt's installer, both passed to the configure step as `-DCMAKE_PREFIX_PATH="<Qt>/6.11.3/macos;$HOME/lexiglance-deps"`.
 [docs/porting.md](docs/porting.md#macos) has the details.
 
 ```sh

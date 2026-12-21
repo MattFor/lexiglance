@@ -109,8 +109,8 @@ With Xcode's command line tools (`xcode-select --install`), CMake 3.30+, Ninja, 
 ```sh
 pipx install cmake ninja meson
 bash .github/scripts/macos-deps.sh ~/lexiglance-deps   # Pango, Cairo and theirs for macOS 13.3, a few minutes
-pipx run --spec aqtinstall aqt install-qt mac desktop 6.8.3 clang_64 -O ~/Qt
-cmake --preset release -DCMAKE_PREFIX_PATH="$HOME/Qt/6.8.3/macos;$HOME/lexiglance-deps"
+pipx run --spec aqtinstall aqt install-qt mac desktop 6.11.3 clang_64 -O ~/Qt
+cmake --preset release -DCMAKE_PREFIX_PATH="$HOME/Qt/6.11.3/macos;$HOME/lexiglance-deps"
 cmake --build --preset release
 ctest --preset release
 ```

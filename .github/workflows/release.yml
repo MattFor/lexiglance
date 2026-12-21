@@ -54,7 +54,7 @@ jobs:
     # programs Lexiglance starts from its own mount (the daemon, the updater) the environment without that libstdc++.
     runs-on: ubuntu-22.04
     env:
-      QT_VERSION: '6.8.3'
+      QT_VERSION: '6.11.3'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install dependencies
@@ -65,7 +65,7 @@ jobs:
           # shellcheck disable=SC2086 # a list of packages, split on purpose
           sudo apt-get install -y $APT_PACKAGES g++-14 zsync libfontconfig1-dev libegl1 libxkbcommon-x11-0 libxcb-cursor0 \
             libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
-          pip install aqtinstall
+          pip install aqtinstall==3.3.0
           python3 -m aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$RUNNER_TEMP/Qt"
           echo "QT_DIR=$RUNNER_TEMP/Qt/$QT_VERSION/gcc_64" >> "$GITHUB_ENV"
       - name: Configure
