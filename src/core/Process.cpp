@@ -859,6 +859,10 @@ namespace lexiglance::process
 		std::vector<char*>       argv = argumentVector( path, owned );
 		sigset_t                 none{};
 		sigemptyset( &none );
+		// A pipe the AppImage's runtime leaves open to its programs keeps the mount. A new copy has a mount of its own,
+		// and with that pipe it would keep this one, and the replaced file, until it ends.
+		const char* appimage = std::getenv( "APPIMAGE" );
+		const bool  own_copy = appimage != nullptr && path == appimage;
 		// Forked twice: the grandchild belongs to init, so it is reaped by it and not left a zombie here.
 		const pid_t child = ::fork();
 		if ( child < 0 )
@@ -875,6 +879,10 @@ namespace lexiglance::process
 				::sigprocmask( SIG_SETMASK, &none, nullptr );
 				( void )::signal( SIGPIPE, SIG_DFL );
 				discardOutput();
+				for ( int fd = 3; own_copy && fd < 1024; ++fd )
+				{
+					::close( fd );
+				}
 				::execv( argv[0], argv.data() );
 				::_exit( 127 );
 			}

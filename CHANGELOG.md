@@ -15,7 +15,9 @@
 - The update of the `.rpm` works on current Fedora, where rpm refused it for having no signature.
 - The title and description of a dictionary show as they are written. Markup in them could load a file from this
   computer or the network.
+- The names of themes and files, and error messages, show as they are written too.
 - Links in a dictionary open only web pages and searches in Lexiglance.
+- After an update of the AppImage, the replaced version no longer stays open and on the disk until you log out.
 - A dictionary with more than 30 million entries, or a `.zip` whose files overlap, is refused before the import uses
   much memory.
 

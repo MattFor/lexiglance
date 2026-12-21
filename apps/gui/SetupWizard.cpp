@@ -392,6 +392,7 @@ namespace lexiglance::gui
 		ocr_label_->setEnabled( false );
 		install_layout->addWidget( overall_label_ );
 		install_layout->addWidget( overall_bar_ );
+		dict_label_->setTextFormat( Qt::PlainText );
 		install_layout->addWidget( dict_label_ );
 		install_layout->addWidget( dict_bar_ );
 		install_layout->addWidget( ocr_label_ );
@@ -811,7 +812,7 @@ namespace lexiglance::gui
 							{ QStringLiteral( "open-privacy-screen-recording" ), QStringLiteral( "Screen & System Audio Recording" ) },
 						};
 						auto* title = new QLabel( lists.value( action, qs( check.title ) ) );
-						title->setToolTip( qs( check.detail ) );
+						title->setToolTip( plain( qs( check.detail ) ) );
 						auto* open = new QPushButton( QStringLiteral( "Open System Settings" ) );
 						connect( open, &QPushButton::clicked, this, [action] { openPrivacySettings( action ); } );
 						layout->addWidget( title, 1 );

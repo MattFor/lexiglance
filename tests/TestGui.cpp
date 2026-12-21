@@ -1,5 +1,6 @@
 #include "Test.h"
 
+#include "AppearancePage.h"
 #include "Common.h"
 #include "DaemonClient.h"
 #include "DictionariesPage.h"
@@ -18,6 +19,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QLocalServer>
+#include <QMenu>
 #include <QMessageBox>
 #include <QProcess>
 #include <QTextDocument>
@@ -171,6 +173,53 @@ namespace
 	}
 
 	const test::Registrar hostile_dictionary( "gui: a dictionary's title and description show as they are written", &hostileDictionary );
+
+	// A theme's name comes from its file, which another person may have made.
+	void hostileTheme()
+	{
+		const Application application;
+		const QString     markup = QStringLiteral( "<img src=x>" );
+		QDir().mkpath( gui::themes::directory() );
+		QFile file( gui::themes::directory() + QStringLiteral( "/" ) + markup + QStringLiteral( ".json" ) );
+		if ( !test::expect( file.open( QIODevice::WriteOnly ) ) )
+		{
+			return;
+		}
+		file.close();
+
+		gui::DaemonClient         client;
+		gui::Settings             settings( client );
+		const gui::AppearancePage page( { .client = &client, .settings = &settings, .show_page = {}, .show_summary = {} } );
+		QString                   asked;
+		QTimer                    answer;
+		QObject::connect( &answer, &QTimer::timeout, &answer, [&asked] {
+			if ( auto* box = dynamic_cast<QMessageBox*>( QApplication::activeModalWidget() ); box != nullptr )
+			{
+				asked = shown( box->text() );
+				box->button( QMessageBox::No )->click();
+			}
+		} );
+		answer.start( 10 );
+		for ( const auto* button : page.findChildren<QToolButton*>() )
+		{
+			if ( button->menu() == nullptr )
+			{
+				continue;
+			}
+			Q_EMIT button->menu()->aboutToShow();
+			for ( const auto* menu : button->menu()->findChildren<QMenu*>() )
+			{
+				for ( auto* action : menu->actions() )
+				{
+					action->trigger();
+				}
+			}
+		}
+		test::expect( asked.contains( markup ) );
+		test::expect( file.exists() );
+	}
+
+	const test::Registrar hostile_theme( "gui: the name of a theme shows as it is written", &hostileTheme );
 
 	// An archive with the names of the real one, holding something else.
 	void forgedRuntime()

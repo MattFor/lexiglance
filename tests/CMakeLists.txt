@@ -84,12 +84,14 @@ if(TARGET lexiglance AND NOT WIN32)
         lexiglance_gui_tests
         Test.cpp
         TestGui.cpp
+        ${GUI_DIR}/AppearancePage.cpp
         ${GUI_DIR}/Common.cpp
         ${GUI_DIR}/DaemonClient.cpp
         ${GUI_DIR}/DictionariesPage.cpp
         ${GUI_DIR}/Downloader.cpp
         ${GUI_DIR}/OcrInstall.cpp
         ${GUI_DIR}/Settings.cpp
+        ${GUI_DIR}/Themes.cpp
         ${GUI_DIR}/VcRedist.cpp)
     target_compile_definitions(
         lexiglance_gui_tests PRIVATE LEXIGLANCE_TEST_DATA="${FIXTURE_DIR}"

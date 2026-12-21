@@ -159,6 +159,7 @@ namespace lexiglance::gui
 		row->addStretch( 1 );
 		trigger->addLayout( row );
 		record_hint_->setEnabled( false );
+		record_hint_->setTextFormat( Qt::PlainText );
 		trigger->addWidget( record_hint_ );
 		layout->addWidget( trigger_box );
 

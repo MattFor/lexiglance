@@ -89,6 +89,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 		erase_note_->setEnabled( false );
 		erase_note_->setContentsMargins( 24, 0, 0, 0 );
 		layout->addWidget( erase_note_ );
+		status_->setTextFormat( Qt::PlainText );
 		status_->hide();
 		layout->addWidget( status_ );
 

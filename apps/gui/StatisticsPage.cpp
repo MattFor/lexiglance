@@ -136,6 +136,7 @@ namespace lexiglance::gui
 		}
 		layout->addLayout( top );
 		note_->setWordWrap( true );
+		note_->setTextFormat( Qt::PlainText );
 		note_->setEnabled( false );
 		layout->addWidget( note_ );
 

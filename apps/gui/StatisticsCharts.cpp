@@ -1,5 +1,7 @@
 #include "StatisticsCharts.h"
 
+#include "Common.h"
+
 #include <QHelpEvent>
 #include <QLocale>
 #include <QMouseEvent>
@@ -422,7 +424,7 @@ namespace lexiglance::gui
 				all += row.count;
 			}
 			const Row& row = rows_[static_cast<std::size_t>( at )];
-			QToolTip::showText( help->globalPos(), QStringLiteral( "%1: %2 (%3%)" ).arg( row.label, QLocale().toString( static_cast<qlonglong>( row.count ) ) ).arg( all > 0 ? ( static_cast<double>( row.count ) * 100.0 ) / static_cast<double>( all ) : 0.0, 0, 'f', 1 ), this );
+			QToolTip::showText( help->globalPos(), plain( QStringLiteral( "%1: %2 (%3%)" ).arg( row.label, QLocale().toString( static_cast<qlonglong>( row.count ) ) ).arg( all > 0 ? ( static_cast<double>( row.count ) * 100.0 ) / static_cast<double>( all ) : 0.0, 0, 'f', 1 ) ), this );
 			return true;
 		}
 		return QWidget::event( event );

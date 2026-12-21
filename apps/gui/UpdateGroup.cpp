@@ -296,6 +296,7 @@ chmod 755 "$folder"
 		auto*      layout = new QVBoxLayout( this );
 		auto*      row    = new QHBoxLayout();
 		status_->setWordWrap( true );
+		status_->setTextFormat( Qt::PlainText );
 		status_->setTextInteractionFlags( Qt::TextSelectableByMouse );
 		row->addWidget( status_, 1 );
 		row->addWidget( update_ );
@@ -306,6 +307,7 @@ chmod 755 "$folder"
 		automatic_->setToolTip( QStringLiteral( "Looks for a new version when Lexiglance starts and every six hours." ) );
 		layout->addWidget( automatic_ );
 		note_->setText( describe( kind ) );
+		note_->setTextFormat( Qt::PlainText );
 		note_->setWordWrap( true );
 		note_->setEnabled( false );
 		layout->addWidget( note_ );
@@ -576,10 +578,10 @@ chmod 755 "$folder"
 				// A dev build's daemon gives way to the AppImage's as well.
 				if ( qEnvironmentVariableIsEmpty( "APPIMAGE" ) && !background_ )
 				{
-					QProcess::startDetached( appimage, { QStringLiteral( "--daemon" ), QStringLiteral( "--replace" ) } );
+					startAppImage( appimage, { QStringLiteral( "--daemon" ), QStringLiteral( "--replace" ) } );
 				}
 				// After an update in the background only the daemon, in place of the one still running from the old file.
-				QProcess::startDetached( appimage, background_ ? QStringList{ QStringLiteral( "--daemon" ), QStringLiteral( "--replace" ) } : arguments );
+				startAppImage( appimage, background_ ? QStringList{ QStringLiteral( "--daemon" ), QStringLiteral( "--replace" ) } : arguments );
 				QApplication::quit();
 				return;
 			}

@@ -845,9 +845,10 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		if ( !restarting_ && desktop::sameCopy( program, desktop::thisCopy() ) && olderVersion( qs( version ), qs( status["version"].asString() ) ) )
 		{
 			log::info( "the daemon runs Lexiglance {}, newer than this window: it opens again in that version", status["version"].asString() );
-			restarting_            = true;
-			const QString appimage = qEnvironmentVariable( "APPIMAGE" );
-			QProcess::startDetached( appimage.isEmpty() ? QCoreApplication::applicationFilePath() : appimage, isVisible() ? QStringList{ QStringLiteral( "--updated" ) } : QStringList{ QStringLiteral( "--tray" ), QStringLiteral( "--updated" ) } );
+			restarting_                 = true;
+			const QString     appimage  = qEnvironmentVariable( "APPIMAGE" );
+			const QStringList arguments = isVisible() ? QStringList{ QStringLiteral( "--updated" ) } : QStringList{ QStringLiteral( "--tray" ), QStringLiteral( "--updated" ) };
+			appimage.isEmpty() ? QProcess::startDetached( QCoreApplication::applicationFilePath(), arguments ) : startAppImage( appimage, arguments );
 			QApplication::quit();
 			return;
 		}

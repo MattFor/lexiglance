@@ -2,6 +2,7 @@
 
 #include <lexiglance/config/Keys.h>
 #include <lexiglance/core/Paths.h>
+#include <lexiglance/core/Process.h>
 
 #include <QCoreApplication>
 #include <QDesktopServices>
@@ -90,11 +91,22 @@ namespace lexiglance::gui
 		return found.isEmpty() ? name : found;
 	}
 
+	bool startAppImage( const QString& appimage, const QStringList& arguments )
+	{
+		std::vector<std::string> list;
+		for ( const QString& argument : arguments )
+		{
+			list.push_back( ss( argument ) );
+		}
+		return process::startDetached( ss( appimage ), list );
+	}
+
 	bool confirm( QWidget* parent, const QString& title, const QString& text, const QString& action )
 	{
 		QMessageBox  box( QMessageBox::Question, title, text, QMessageBox::Cancel, parent );
 		QPushButton* accept = box.addButton( action, QMessageBox::AcceptRole );
 		box.setDefaultButton( QMessageBox::Cancel );
+		box.setTextFormat( Qt::PlainText );
 		box.exec();
 		return box.clickedButton() == accept;
 	}

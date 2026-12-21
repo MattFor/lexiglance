@@ -223,7 +223,7 @@ namespace lexiglance::gui
 			QFile             file( path );
 			if ( !file.open( QIODevice::WriteOnly | QIODevice::Truncate ) || file.write( text.data(), static_cast<qint64>( text.size() ) ) != static_cast<qint64>( text.size() ) )
 			{
-				QMessageBox::warning( button, QStringLiteral( "Export settings" ), QStringLiteral( "%1 could not be written: %2" ).arg( QDir::toNativeSeparators( path ), file.errorString() ) );
+				QMessageBox::warning( button, QStringLiteral( "Export settings" ), plain( QStringLiteral( "%1 could not be written: %2" ).arg( QDir::toNativeSeparators( path ), file.errorString() ) ) );
 				return;
 			}
 			tell( button, QStringLiteral( "Exported" ) );
@@ -241,7 +241,7 @@ namespace lexiglance::gui
 			auto  imported = file.open( QIODevice::ReadOnly ) ? config::Config::parse( file.readAll().toStdString() ) : std::unexpected( Error{ ss( file.errorString() ) } );
 			if ( !imported )
 			{
-				QMessageBox::warning( button, QStringLiteral( "Import settings" ), QStringLiteral( "%1 cannot be read as Lexiglance's settings: %2" ).arg( QDir::toNativeSeparators( path ), qs( imported.error().message ) ) );
+				QMessageBox::warning( button, QStringLiteral( "Import settings" ), plain( QStringLiteral( "%1 cannot be read as Lexiglance's settings: %2" ).arg( QDir::toNativeSeparators( path ), qs( imported.error().message ) ) ) );
 				return;
 			}
 			// What belongs to this computer: its dictionaries, the pause, developer mode.
@@ -339,6 +339,7 @@ namespace lexiglance::gui
 		status_layout->addLayout( tiles );
 		details_->setTextInteractionFlags( Qt::TextSelectableByMouse );
 		details_->setWordWrap( true );
+		details_->setTextFormat( Qt::PlainText );
 		details_->setEnabled( false );
 		status_layout->addWidget( details_ );
 
@@ -393,6 +394,7 @@ namespace lexiglance::gui
 		test_row->addWidget( show_test );
 		test_layout->addLayout( test_row );
 		test_result_->setEnabled( false );
+		test_result_->setTextFormat( Qt::PlainText );
 		test_layout->addWidget( test_result_ );
 		layout->addWidget( test_box );
 
@@ -446,7 +448,7 @@ namespace lexiglance::gui
 			{
 				const QSignalBlocker blocker( menu_entry );
 				menu_entry->setChecked( !shown );
-				QMessageBox::warning( this, QStringLiteral( "Applications menu" ), error );
+				QMessageBox::warning( this, QStringLiteral( "Applications menu" ), plain( error ) );
 			}
 		} );
 #endif

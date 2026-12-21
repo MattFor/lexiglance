@@ -4,6 +4,7 @@
 #include <QProgressBar>
 #include <QSettings>
 #include <QString>
+#include <QStringList>
 #include <QWidget>
 
 #include <cstdint>
@@ -50,6 +51,9 @@ namespace lexiglance::gui
 
 	// lexiglanced next to this executable, in the build tree, in Lexiglance.app's helper app, or on PATH.
 	[[nodiscard]] QString daemonExecutable();
+
+	// Starts the AppImage put in place of this one, or of another build. It does not keep this one mounted.
+	bool startAppImage( const QString& appimage, const QStringList& arguments );
 
 	// Asks before something that cannot be undone; true when `action` (the button's text) was chosen.
 	[[nodiscard]] bool confirm( QWidget* parent, const QString& title, const QString& text, const QString& action );

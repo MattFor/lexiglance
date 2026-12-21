@@ -154,6 +154,7 @@ namespace lexiglance::gui
 
 		auto* row = new QHBoxLayout();
 		status_->setWordWrap( true );
+		status_->setTextFormat( Qt::PlainText );
 		status_->setTextInteractionFlags( Qt::TextSelectableByMouse );
 		row->addWidget( status_, 1 );
 		// Only on a Windows that has no Visual C++ Redistributable, which PaddleOCR's runtime imports (updateDownloadButton).

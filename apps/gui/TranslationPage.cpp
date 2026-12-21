@@ -178,6 +178,7 @@ namespace lexiglance::gui
 		models_layout->addWidget( details_ );
 		auto* status = new QHBoxLayout();
 		activity_->setWordWrap( true );
+		activity_->setTextFormat( Qt::PlainText );
 		status->addWidget( activity_, 1 );
 		status->addWidget( progress_, 1 );
 		models_layout->addLayout( status );
@@ -688,7 +689,7 @@ namespace lexiglance::gui
 					test_button_->setEnabled( true );
 					if ( result == nullptr )
 					{
-						test_result_->setText( QStringLiteral( "Couldn't translate: %1" ).arg( error ) );
+						test_result_->setText( plain( QStringLiteral( "Couldn't translate: %1" ).arg( error ) ) );
 						return;
 					}
 					const auto        took     = std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - started ).count();

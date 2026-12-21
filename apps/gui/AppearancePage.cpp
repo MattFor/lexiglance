@@ -356,6 +356,7 @@ namespace lexiglance::gui
 		preview_column->addWidget( highlight_preview_ );
 		preview_->setAlignment( Qt::AlignLeft | Qt::AlignTop );
 		preview_->setMinimumSize( 300, 200 );
+		preview_->setTextFormat( Qt::PlainText );
 		preview_scroll_->setWidget( preview_ );
 		preview_scroll_->setWidgetResizable( true );
 		preview_scroll_->setFrameShape( QFrame::NoFrame );
@@ -573,7 +574,7 @@ namespace lexiglance::gui
 			}
 			else
 			{
-				QMessageBox::warning( this, QStringLiteral( "Import a theme" ), error );
+				QMessageBox::warning( this, QStringLiteral( "Import a theme" ), plain( error ) );
 			}
 		} );
 		menu->addAction( QStringLiteral( "Open the themes folder" ), this, [] {
@@ -586,7 +587,7 @@ namespace lexiglance::gui
 			for ( const auto& theme : installed )
 			{
 				remove->addAction( theme.name, this, [this, theme] {
-					if ( QMessageBox::question( this, QStringLiteral( "Delete a theme" ), QStringLiteral( "Delete the theme \"%1\"?" ).arg( theme.name ) ) == QMessageBox::Yes )
+					if ( QMessageBox::question( this, QStringLiteral( "Delete a theme" ), plain( QStringLiteral( "Delete the theme \"%1\"?" ).arg( theme.name ) ) ) == QMessageBox::Yes )
 					{
 						QFile::remove( theme.path );
 					}
@@ -610,7 +611,7 @@ namespace lexiglance::gui
 		QString error;
 		if ( !themes::apply( theme, settings().config().popup, &error ) )
 		{
-			QMessageBox::warning( this, QStringLiteral( "Theme" ), QStringLiteral( "Couldn't apply \"%1\": %2" ).arg( theme.name, error ) );
+			QMessageBox::warning( this, QStringLiteral( "Theme" ), plain( QStringLiteral( "Couldn't apply \"%1\": %2" ).arg( theme.name, error ) ) );
 			return;
 		}
 		settings().commit();
@@ -629,10 +630,10 @@ namespace lexiglance::gui
 		const QString path = themes::save( name, settings().config().popup, &error );
 		if ( path.isEmpty() )
 		{
-			QMessageBox::warning( this, QStringLiteral( "Save as theme" ), error );
+			QMessageBox::warning( this, QStringLiteral( "Save as theme" ), plain( error ) );
 			return;
 		}
-		QMessageBox::information( this, QStringLiteral( "Save as theme" ), QStringLiteral( "Saved to %1.\nIt's in the Themes menu now. You can share the file or edit it by hand." ).arg( QDir::toNativeSeparators( path ) ) );
+		QMessageBox::information( this, QStringLiteral( "Save as theme" ), plain( QStringLiteral( "Saved to %1.\nIt's in the Themes menu now. You can share the file or edit it by hand." ).arg( QDir::toNativeSeparators( path ) ) ) );
 	}
 
 	void AppearancePage::updatePreview()

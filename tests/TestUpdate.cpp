@@ -3,10 +3,16 @@
 #include <lexiglance/core/Paths.h>
 #include <lexiglance/core/Process.h>
 
+#include <array>
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
 #include <optional>
+
+#ifdef __linux__
+	#include <poll.h>
+	#include <unistd.h>
+#endif
 
 namespace
 {
@@ -85,6 +91,33 @@ namespace
 
 		::unsetenv( "APPIMAGE" );
 		test::expect( !lg::process::replacementReady( seen ) );
+	} );
+
+	const test::Registrar replaced_mount( "update: the new AppImage does not keep the mount of the one it replaces", [] {
+		const fs::path directory = test::scratch( "replaced-mount" );
+		const fs::path appimage  = directory / "lexiglance-x86_64.AppImage";
+		const fs::path other     = directory / "lexiglanced";
+		for ( const fs::path& program : { appimage, other } )
+		{
+			std::ofstream( program ) << "#!/bin/sh\nexec sleep 3\n";
+			fs::permissions( program, fs::perms::owner_all );
+		}
+		// Whether the program, still running, has the pipe that its runtime left open to this one.
+		const auto keeps = []( const fs::path& program ) {
+			std::array<int, 2> ends{ -1, -1 };
+			test::expect( ::pipe( ends.data() ) == 0 );
+			test::expect( lg::process::startDetached( program, {} ) );
+			::close( ends[1] );
+			pollfd     end{ .fd = ends[0], .events = POLLIN, .revents = 0 };
+			const bool kept = ::poll( &end, 1, 1500 ) == 0;
+			::close( ends[0] );
+			return kept;
+		};
+		::setenv( "APPIMAGE", appimage.c_str(), 1 );
+		test::expect( !keeps( appimage ) );
+		// The daemon runs from this mount, so it does.
+		test::expect( keeps( other ) );
+		::unsetenv( "APPIMAGE" );
 	} );
 
 	const test::Registrar foreign_appimage( "update: APPIMAGE inherited from another AppImage's shell is forgotten", [] {

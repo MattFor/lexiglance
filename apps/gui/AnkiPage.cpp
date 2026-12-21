@@ -120,6 +120,7 @@ namespace lexiglance::gui
 		auto* audio_row = new QHBoxLayout();
 		audio_row->addWidget( test_audio_ );
 		audio_status_->setEnabled( false );
+		audio_status_->setTextFormat( Qt::PlainText );
 		audio_row->addWidget( audio_status_, 1 );
 		audio->addLayout( audio_row );
 		layout->addWidget( audio_box );
@@ -146,6 +147,7 @@ namespace lexiglance::gui
 		form->addRow( duplicates_ );
 		anki->addLayout( form );
 		anki_status_->setWordWrap( true );
+		anki_status_->setTextFormat( Qt::PlainText );
 		anki_status_->setEnabled( false );
 		anki->addWidget( anki_status_ );
 
