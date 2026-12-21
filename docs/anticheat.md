@@ -52,7 +52,8 @@ A game that runs as administrator keeps its keys and clicks from programs that d
 trigger over it. **Overview -> Run as administrator** (off unless you turn it on) runs the daemon as administrator
 too ([how](autostart.md#run-as-administrator-windows)). It does nothing more with those rights: the same passive means
 as in the table above, no process opened, no hook and no input made. They only let Windows pass it the keys it already
-sees over every other window.
+sees over every other window. The option also weakens Windows' own prompt for other programs that run as you
+([why](autostart.md#run-as-administrator-windows)).
 
 ### Keeping the wheel from the window underneath
 

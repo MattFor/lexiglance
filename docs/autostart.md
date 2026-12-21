@@ -38,8 +38,10 @@ highest privileges. From then on a daemon started without them (by the autostart
 `lexiglanced --replace`) starts that task and makes way for the daemon it starts, with no prompt. The settings
 application itself runs as before.
 
-The task starts on demand only, as you, in your session. You may start and delete it, but changing what it starts
-takes an administrator. Turning the option off, uninstalling, or `lexiglanced --run-as-administrator off` deletes it;
+The task starts on demand only, as you, in your session. You may start and delete it, but changing the task takes an
+administrator. The program it starts is in your own folder, so any program that runs as you can replace it and become
+administrator without a prompt: turn the option on only while you need it. Turning the option off, uninstalling, or
+`lexiglanced --run-as-administrator off` deletes it;
 `lexiglanced --run-as-administrator status` shows what it starts.
 
 ## systemd (user service)

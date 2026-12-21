@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![AppImageHub](https://img.shields.io/badge/AppImageHub-Lexiglance-blue?logo=appimage)](https://appimage.github.io/Lexiglance/)
 
-System-wide pop-up dictionary for Linux (X11, Hyprland and GNOME on Wayland), Windows and macOS.
+System-wide pop-up dictionary for Linux (X11, and Hyprland, GNOME and KDE Plasma on Wayland), Windows and macOS.
 
 <p>
   <img src="docs/images/showcase-fill.png" width="32%" alt="図書館 highlighted with a fill; the popup shows its reading としょかん (dark theme)">
@@ -53,8 +53,8 @@ Ukrainian, Korean and Greek, and uses the same dictionary format as [Yomitan](ht
   newer setup.
 - **Linux:** download
   [Lexiglance-x86_64.AppImage](https://github.com/MattFor/lexiglance/releases/latest/download/Lexiglance-x86_64.AppImage),
-  make it executable (`chmod +x Lexiglance-x86_64.AppImage`) and run it. On Wayland, Hyprland and GNOME work natively
-  (GNOME needs PipeWire for native windows); other desktops run through XWayland. See
+  make it executable (`chmod +x Lexiglance-x86_64.AppImage`) and run it. On Wayland, Hyprland, GNOME and KDE Plasma
+  are supported (GNOME and KDE need PipeWire for native windows); other desktops run through XWayland. See
   [docs/porting.md](docs/porting.md#wayland).
 - **macOS 13.3 Ventura or later (Apple silicon and Intel):** download
   [Lexiglance-macos.dmg](https://github.com/MattFor/lexiglance/releases/latest/download/Lexiglance-macos.dmg), open it
@@ -95,7 +95,8 @@ Each language is a small JSON file, and you can add your own without rebuilding.
 ## Building
 
 You need CMake 3.30+, GCC 14 or Clang 18+, zlib, Cairo, Pango, libcurl and Qt 6.4+. On Linux also Xlib (with XInput2,
-XFixes, XRandR, Xext) and AT-SPI 2, and optionally libwayland (Hyprland) and the PipeWire headers (GNOME on Wayland).
+XFixes, XRandR, Xext) and AT-SPI 2, and optionally libwayland (Hyprland) and the PipeWire headers (GNOME and KDE on
+Wayland).
 On macOS, Xcode's command line tools.
 
 ```sh
