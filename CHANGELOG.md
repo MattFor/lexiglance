@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.6.2] - 14:58 CET 22-12-2026
+## [Unreleased]
 
 ### Changed
 
@@ -503,7 +503,6 @@ First public release.
 - A health check that finds problems and offers fixes.
 - `lexiglancectl` for scripts, and service files for systemd, runit, OpenRC, dinit, s6 and XDG autostart.
 
-[1.6.2]: https://github.com/MattFor/lexiglance/releases/tag/v1.6.2
 [1.6.1]: https://github.com/MattFor/lexiglance/releases/tag/v1.6.1
 [1.6.0]: https://github.com/MattFor/lexiglance/releases/tag/v1.6.0
 [1.5.0]: https://github.com/MattFor/lexiglance/releases/tag/v1.5.0
