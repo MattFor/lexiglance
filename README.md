@@ -7,11 +7,7 @@
 
 System-wide pop-up dictionary for Linux (X11, and Hyprland, GNOME and KDE Plasma on Wayland), Windows and macOS.
 
-<p>
-  <img src="docs/images/showcase-fill.png" width="32%" alt="図書館 highlighted with a fill; the popup shows its reading としょかん (dark theme)">
-  <img src="docs/images/showcase-wavy.png" width="32%" alt="книгу with a wavy underline; the popup shows книга, accusative singular (paper theme)">
-  <img src="docs/images/showcase-brackets.png" width="32%" alt="夕焼け marked with corner brackets; the popup shows ゆうやけ, evening glow (Nord theme)">
-</p>
+![Popups with readings and definitions over a Japanese text, a Russian PDF, a Korean note and a picture, where the sentence is also translated](docs/images/showcase.gif)
 
 **[Download for Windows](https://github.com/MattFor/lexiglance/releases/latest/download/lexiglance-windows-setup.exe)**
 · **[Download for Linux](https://github.com/MattFor/lexiglance/releases/latest/download/Lexiglance-x86_64.AppImage)**
