@@ -3046,6 +3046,29 @@ namespace lexiglance::platform
 				std::erase_if( cached.cut, [&]( const auto& c ) { return !cached.lines[c.first]; } );
 			}
 
+			// Whether a line is the one over a chat message, its writer's name and the time: it ends in a time of day, or
+			// what is beside it on its row does. No sentence runs on from it or on to it.
+			template <typename Read>
+			[[nodiscard]] static bool messageHeader( const PaddleRegion& cached, std::size_t index, const Read& read )
+			{
+				if ( read( index ).vertical || lang::endsInTime( lineText( read( index ) ) ) )
+				{
+					return !read( index ).vertical;
+				}
+				const ocr::Box&            a = cached.boxes[index];
+				std::optional<std::size_t> beside;
+				for ( std::size_t i = 0; i < cached.strict; ++i )
+				{
+					const ocr::Box& b       = cached.boxes[i];
+					const int       overlap = std::min( a.inner_y + a.inner_height, b.inner_y + b.inner_height ) - std::max( a.inner_y, b.inner_y );
+					if ( i != index && overlap * 2 >= std::min( a.inner_height, b.inner_height ) && b.inner_x >= a.inner_x + a.inner_width && ( !beside || b.inner_x < cached.boxes[*beside].inner_x ) )
+					{
+						beside = i;
+					}
+				}
+				return beside && lang::endsInTime( lineText( read( *beside ) ) );
+			}
+
 			// The lines the text of line `chosen` goes on in, in order, until one ends a sentence: at most four, and 400
 			// characters. `read` recognises a line.
 			template <typename Read>
@@ -3059,7 +3082,7 @@ namespace lexiglance::platform
 				{
 					const auto next = continuation( cached, current, line.vertical );
 					// A line that begins with a name or a channel's mark is the next message of a chat, not this one going on.
-					if ( !next || *next == chosen || std::ranges::contains( following, &read( *next ) ) || !sameScript( line, read( *next ) ) || lang::speakerLabel( lineText( read( *next ) ) ) > 0 || channelMark( read( *next ) ) )
+					if ( !next || *next == chosen || std::ranges::contains( following, &read( *next ) ) || !sameScript( line, read( *next ) ) || lang::speakerLabel( lineText( read( *next ) ) ) > 0 || channelMark( read( *next ) ) || messageHeader( cached, *next, read ) )
 					{
 						break;
 					}
@@ -3082,7 +3105,7 @@ namespace lexiglance::platform
 				for ( int more = 0; more < 4 && lang::speakerLabel( lineText( read( current ) ) ) == 0 && !channelMark( read( current ) ); ++more )
 				{
 					const auto previous = precedingLine( cached, current, line.vertical );
-					if ( !previous || *previous == chosen || std::ranges::contains( preceding, &read( *previous ) ) || ( !sameScript( line, read( *previous ) ) && !channelMark( read( *previous ) ) ) || endsSentence( lineText( read( *previous ) ) ) )
+					if ( !previous || *previous == chosen || std::ranges::contains( preceding, &read( *previous ) ) || ( !sameScript( line, read( *previous ) ) && !channelMark( read( *previous ) ) ) || endsSentence( lineText( read( *previous ) ) ) || messageHeader( cached, *previous, read ) )
 					{
 						break;
 					}

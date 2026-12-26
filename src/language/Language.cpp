@@ -20,6 +20,7 @@
 #include <atomic>
 #include <format>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
 #include <mutex>
 #include <ranges>
@@ -511,6 +512,30 @@ namespace lexiglance::lang
 		// A short mark, then at most a space and one character more.
 		const auto close = text.find_first_of( "])*", 1 );
 		return text.size() <= 12 && text.find_first_of( "[(*" ) == 0 && close != std::string_view::npos && text.size() - close <= 5;
+	}
+
+	bool endsInTime( std::string_view line )
+	{
+		const auto trimmed = [&]( std::string_view of ) { return of.substr( 0, of.find_last_not_of( " \t" ) + 1 ); };
+		const auto digit   = []( char c ) { return c >= '0' && c <= '9'; };
+		// Without its last letter if that is one of these, which a Cyrillic or Greek recogniser reads as its own.
+		const auto without = []( std::string_view of, std::initializer_list<std::string_view> letters ) {
+			const auto* const last = std::ranges::find_if( letters, [&]( std::string_view letter ) { return of.ends_with( letter ); } );
+			return last != letters.end() ? of.substr( 0, of.size() - last->size() ) : of;
+		};
+		line = trimmed( line );
+		if ( const auto half = without( line, { "M", "m", "М", "м", "Μ" } ); half.size() < line.size() )
+		{
+			line = trimmed( without( half, { "A", "a", "P", "p", "А", "а", "Р", "р", "Α", "Ρ", "ρ" } ) );
+		}
+		if ( line.size() < 4 || !digit( line.back() ) || !digit( line[line.size() - 2] ) || line[line.size() - 2] > '5' )
+		{
+			return false;
+		}
+		line.remove_suffix( 2 );
+		constexpr std::string_view wide  = "：";
+		const std::size_t          colon = line.ends_with( ':' ) ? 1 : ( line.ends_with( wide ) ? wide.size() : 0 );
+		return colon > 0 && line.size() > colon && digit( line[line.size() - colon - 1] );
 	}
 
 	bool Language::isLookupCharacter( char32_t c ) const noexcept

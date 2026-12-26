@@ -369,6 +369,10 @@ namespace lexiglance::lang
 	// ([CT] ●): what a game draws before the name, boxed apart from it by OCR.
 	[[nodiscard]] bool channelMark( std::string_view text );
 
+	// Whether a line ends in a time of day (23/12/2026, 00:39; 오후 3:12; Yesterday at 12:39 AM), as the line over a chat
+	// message does that names its writer.
+	[[nodiscard]] bool endsInTime( std::string_view line );
+
 } // namespace lexiglance::lang
 
 #endif // LEXIGLANCE_LANGUAGE_LANGUAGE_H
