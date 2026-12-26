@@ -16,6 +16,7 @@ namespace lexiglance::gui
 	{
 		config.dictionaries.clear();
 		config.anki.key.clear();
+		config.translation.server.key.clear();
 		return config.toJson( true );
 	}
 
@@ -24,10 +25,14 @@ namespace lexiglance::gui
 		imported.dictionaries = here.dictionaries;
 		imported.paused       = here.paused;
 		imported.developer    = here.developer;
-		// The key goes only where it went before, never to an address the file brings.
+		// A key goes only where it went before, never to an address the file brings.
 		if ( imported.anki.key.empty() && imported.anki.url == here.anki.url )
 		{
 			imported.anki.key = here.anki.key;
+		}
+		if ( imported.translation.server.key.empty() && imported.translation.server.url == here.translation.server.url )
+		{
+			imported.translation.server.key = here.translation.server.key;
 		}
 		return imported;
 	}
@@ -35,9 +40,10 @@ namespace lexiglance::gui
 	QStringList importSummary( std::vector<config::Change> changed )
 	{
 		// Settings that decide whether and where text is sent, by the start of their names.
-		static constexpr std::array<std::string_view, 2> sending{
+		static constexpr std::array<std::string_view, 3> sending{
 			"anki.",
 			"audio.",
+			"translation.",
 		};
 		constexpr std::size_t listed = 15;
 

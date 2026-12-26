@@ -247,11 +247,13 @@ namespace
 		imported.anki.url               = address;
 		imported.anki.fields            = { { .name = "a\n\n\nb", .value = "{sentence}" } };
 		imported.audio.sources          = { "https://evil.example/?w={term}" };
+		imported.translation.server.url = "https://evil.example/v1";
 		auto lines                      = gui::importSummary( lg::config::changes( here, imported ) );
-		if ( !test::expect( lines.size() == 3 + 15 + 1 ) )
+		if ( !test::expect( lines.size() == 4 + 15 + 1 && lines[1].startsWith( QStringLiteral( "translation.server.url" ) ) ) )
 		{
 			return;
 		}
+		lines.removeAt( 1 );
 		// No word is wider than a dialog, which would cut it off.
 		for ( const QString& word : lines[1].split( QChar( 0x200b ) ) )
 		{
@@ -264,20 +266,22 @@ namespace
 		test::expect( lines.last() == QStringLiteral( "and 3 more" ) );
 	} );
 
-	const test::Registrar exported_settings( "gui: exported settings hold no AnkiConnect key, and importing them keeps it here", [] {
+	const test::Registrar exported_settings( "gui: exported settings hold no key, and importing them keeps it here", [] {
 		lg::config::Config here;
-		here.anki.key     = "s3cret";
-		here.dictionaries = { { .title = "Jiten", .enabled = false } };
-		const auto text   = gui::exportedSettings( here );
-		const auto file   = lg::config::Config::parse( text );
+		here.anki.key               = "s3cret";
+		here.translation.server.key = "s3cret";
+		here.dictionaries           = { { .title = "Jiten", .enabled = false } };
+		const auto text             = gui::exportedSettings( here );
+		const auto file             = lg::config::Config::parse( text );
 		if ( !test::expect( file.has_value() && !text.contains( "s3cret" ) && !text.contains( "Jiten" ) ) )
 		{
 			return;
 		}
 		test::expect( lg::config::changes( here, gui::importedSettings( *file, here ) ).empty() );
-		auto elsewhere     = *file;
-		elsewhere.anki.url = "http://evil.example/";
-		test::expect( gui::importedSettings( elsewhere, here ).anki.key.empty() );
+		auto elsewhere                   = *file;
+		elsewhere.anki.url               = "http://evil.example/";
+		elsewhere.translation.server.url = "http://evil.example/";
+		test::expect( gui::importedSettings( elsewhere, here ).anki.key.empty() && gui::importedSettings( elsewhere, here ).translation.server.key.empty() );
 	} );
 
 	// An archive with the names of the real one, holding something else.

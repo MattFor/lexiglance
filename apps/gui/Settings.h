@@ -16,7 +16,7 @@ namespace lexiglance::gui
 
 	class DaemonClient;
 
-	// The settings as a file for another computer, or another person: without the dictionaries and AnkiConnect's key.
+	// The settings as a file for another computer, or another person: without the dictionaries and the keys.
 	[[nodiscard]] std::string exportedSettings( config::Config config );
 
 	// The settings of such a file, with what belongs to this computer kept from `here`.
