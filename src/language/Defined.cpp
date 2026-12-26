@@ -9,7 +9,9 @@
 #include <array>
 #include <charconv>
 #include <optional>
+#include <ranges>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 
 namespace lexiglance::lang
@@ -41,6 +43,16 @@ namespace lexiglance::lang
 				return std::nullopt;
 			}
 			return std::pair{ *first, *last };
+		}
+
+		// Names a file or a repository below a fixed address and folder, such as "PP-OCRv5/rec/x.onnx": parts of plain
+		// letters, digits, '.', '_' and '-', none of which starts with a dot. So no "..", no absolute path, no scheme.
+		bool plainPath( std::string_view path )
+		{
+			return !path.empty() && std::ranges::all_of( path | std::views::split( '/' ), []( const auto& piece ) {
+				const std::string_view part( piece );
+				return !part.empty() && !part.starts_with( '.' ) && part.find_first_not_of( "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" ) == std::string_view::npos;
+			} );
 		}
 
 		// A language defined by its file: its script, spellings, samples, models and suffix rules.
@@ -188,6 +200,14 @@ namespace lexiglance::lang
 			language->paddle_             = root["ocr"]["paddle"].asString();
 			language->tesseract_          = root["ocr"]["tesseract"].asString();
 			language->tesseract_vertical_ = root["ocr"]["tesseract_vertical"].asString();
+			// Each becomes part of a download's address and of the name it is saved under.
+			for ( const std::string_view model : { language->paddle_, language->tesseract_, language->tesseract_vertical_ } )
+			{
+				if ( !model.empty() && !plainPath( model ) )
+				{
+					return fail( R"({}: "{}" is not the name of an OCR model)", code, model );
+				}
+			}
 
 			// Suffix rules: an ending and the one of the dictionary form, with the word classes the result must have.
 			std::unordered_map<std::string, std::uint16_t> forms;
@@ -255,9 +275,7 @@ namespace lexiglance::lang
 		// model's directory is deleted from.
 		bool safe( std::string_view repository, std::string_view revision )
 		{
-			const auto slash     = repository.rfind( '/' );
-			const auto directory = repository.substr( slash == std::string_view::npos ? 0 : slash + 1 );
-			return !repository.contains( ".." ) && !directory.empty() && directory != "." && !directory.contains( '\\' ) && !directory.contains( ':' ) && !revision.contains( '/' );
+			return plainPath( repository ) && plainPath( revision ) && !revision.contains( '/' );
 		}
 
 		TranslationModel modelOf( const json::Value& model )

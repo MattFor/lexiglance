@@ -308,11 +308,14 @@ namespace
 			test::expectEqual( model.replaces.front().directory(), std::string( "ru-en" ) );
 			test::expect( model.replaces.front().full_bytes == 20 && model.replaces.front().bytes == 5 );
 		}
-		for ( const std::string_view unsafe : { R"("Owner/.")", R"("..")", R"("Owner/a:b")", R"("")" } )
+		for ( const std::string_view unsafe : { R"("Owner/.")", R"("..")", R"("Owner/a:b")", R"("")", R"("/Owner/a")", R"("https://example.invalid/a")", R"("Owner\\a/b")", R"("Owner/a?b")", R"("Owner/a", "revision": "..")", R"("Owner/a", "revision": "")", R"("Owner/a", "revision": "1#2")" } )
 		{
 			const auto broken = language( std::string( R"({"code": "xb", "script": ["0400-04FF"], "translation": {"model": )" ).append( unsafe ).append( "}}" ) );
 			test::expect( broken && broken->translationModel().empty() );
 		}
+		// An unsafe place for the vocabulary leaves the model without one.
+		const auto unplaced = language( R"({"code": "xb", "script": ["0400-04FF"], "translation": {"model": "Owner/a", "vocabulary": {"model": "https://example.invalid/a"}}})" );
+		test::expect( unplaced && !unplaced->translationModel().empty() && unplaced->translationModel().vocabulary_repository.empty() );
 
 		const auto root  = test::scratch( "translation-replaced" );
 		const auto place = [&]( std::string_view directory ) {

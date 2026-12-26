@@ -47,6 +47,23 @@ namespace
 		test::expect( std::ranges::any_of( variants, []( const auto& v ) { return v.text == "елки"; } ) );
 	} );
 
+	const test::Registrar model_names( "a language file names OCR models, not paths or addresses", [] {
+		const auto accepted = []( std::string_view key, std::string_view name ) {
+			return lg::lang::parseLanguage( std::format( R"({{"code": "xx", "script": ["0400-04FF"], "ocr": {{"{}": "{}"}}}})", key, name ) ).has_value();
+		};
+		for ( const std::string_view key : { "paddle", "tesseract", "tesseract_vertical" } )
+		{
+			for ( const std::string_view name : { "", "jpn_vert", "script/Cyrillic", "PP-OCRv5/rec/el_PP-OCRv5_rec_mobile.onnx" } )
+			{
+				test::expect( accepted( key, name ) );
+			}
+			for ( const std::string_view name : { "..", "../x.onnx", "a/../../x.onnx", "/etc/x.onnx", "a//x.onnx", "a/", ".hidden", "https://example.invalid/x.onnx", "C:x.onnx", R"(..\\x.onnx)", "x.onnx?y", "x#y", "%2e%2e/x", "a b", "модель" } )
+			{
+				test::expect( !accepted( key, name ) );
+			}
+		}
+	} );
+
 	const test::Registrar spaced_language_files( "whether a language file separates its words", [] {
 		// By its script unless the file says: Chinese characters and Thai are written without spaces.
 		const auto spaced = []( std::string_view json ) {
