@@ -18,7 +18,15 @@ New-Item -ItemType Directory -Force -Path $Output | Out-Null
 $setup = Join-Path (Resolve-Path $Output).Path "lexiglance-$version-windows-setup.exe"
 $script = Join-Path $PSScriptRoot '..\..\data\windows\installer.nsi'
 
-& $makensis /V2 "/DVERSION=$version" "/DSTAGE=$((Resolve-Path $Prefix).Path)" "/DOUTFILE=$setup" $script
+# The Visual C++ Redistributable the settings application installs: the SHA-256 it knows and the link that ends in it.
+$gui = Join-Path $PSScriptRoot '..\..\apps\gui'
+$redist = foreach ($cpu in 'x64', 'arm64') {
+    $hash = (Select-String -Path (Join-Path $gui 'OcrInstall.cpp') -Pattern "`"VC_redist\.$cpu\.exe`".*`"([0-9a-f]{64})`"").Matches[0].Groups[1].Value
+    $link = (Select-String -Path (Join-Path $gui 'VcRedist.cpp') -Pattern "[0-9a-f-]{36}/$hash").Matches[0].Value
+    "/DVC_REDIST_$($cpu.ToUpper())=$link"
+}
+
+& $makensis /V2 "/DVERSION=$version" "/DSTAGE=$((Resolve-Path $Prefix).Path)" "/DOUTFILE=$setup" @redist $script
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }

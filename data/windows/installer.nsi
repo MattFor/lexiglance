@@ -5,7 +5,7 @@
 ; The settings window can be left out (a box on the welcome page, /NOGUI when silent): the daemon and lexiglancectl
 ; alone, set up through config.json. An update keeps it out.
 ; Built from an install prefix by .github/scripts/windows-installer.ps1:
-;   makensis /DVERSION=x.y.z /DSTAGE=<prefix> /DOUTFILE=<setup.exe> installer.nsi
+;   makensis /DVERSION=x.y.z /DSTAGE=<prefix> /DOUTFILE=<setup.exe> /DVC_REDIST_X64=<link> /DVC_REDIST_ARM64=<link> installer.nsi
 
 Unicode true
 !include "MUI2.nsh"
@@ -22,6 +22,12 @@ Unicode true
 !endif
 !ifndef OUTFILE
     !error "pass /DOUTFILE=<setup.exe>"
+!endif
+!ifndef VC_REDIST_X64
+    !error "pass /DVC_REDIST_X64=<folder>/<SHA-256>, as in Microsoft's link"
+!endif
+!ifndef VC_REDIST_ARM64
+    !error "pass /DVC_REDIST_ARM64=<folder>/<SHA-256>, as in Microsoft's link"
 !endif
 
 !define APP_KEY "Software\Lexiglance"
@@ -163,10 +169,12 @@ FunctionEnd
 Function OfferVcRedist
     ${If} ${IsNativeARM64}
         StrCpy $R1 "SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\ARM64"
-        StrCpy $R2 "https://aka.ms/vs/17/release/vc_redist.arm64.exe"
+        StrCpy $R2 "arm64"
+        StrCpy $R5 "${VC_REDIST_ARM64}"
     ${Else}
         StrCpy $R1 "SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\X64"
-        StrCpy $R2 "https://aka.ms/vs/17/release/vc_redist.x64.exe"
+        StrCpy $R2 "x64"
+        StrCpy $R5 "${VC_REDIST_X64}"
     ${EndIf}
     SetRegView 64
     ReadRegDWORD $R0 HKLM $R1 "Installed"
@@ -185,18 +193,21 @@ Function OfferVcRedist
         MessageBox MB_YESNO|MB_ICONQUESTION "Reading text from the screen (OCR) needs the Microsoft Visual C++ Redistributable, which this computer does not have. Everything else works without it.$\n$\nDownload and install it now?" IDNO offered
     ${EndIf}
     StrCpy $R3 "$TEMP\lexiglance-vc-redist.exe"
-    nsExec::Exec '"$SYSDIR\curl.exe" -sSL -o "$R3" "$R2"'
+    nsExec::Exec '"$SYSDIR\curl.exe" -sSL -o "$R3" "https://download.visualstudio.microsoft.com/download/pr/$R5/VC_redist.$R2.exe"'
     Pop $R4
     ${If} $R4 == 0
-    ${AndIf} ${FileExists} "$R3"
+        ; It gets administrator rights, so nothing but the file whose SHA-256 the link ends in is started.
+        StrCpy $R5 $R5 "" -64
+        nsExec::Exec '"$SYSDIR\cmd.exe" /c ""$SYSDIR\certutil.exe" -hashfile "$R3" SHA256 | "$SYSDIR\find.exe" /I "$R5""'
+        Pop $R4
+    ${EndIf}
+    ${If} $R4 == 0
         ; It asks for administrator rights itself; /norestart so it never reboots behind the user's back.
         ExecWait '"$R3" /install /passive /norestart'
-        Delete "$R3"
-    ${Else}
-        ${IfNot} ${Silent}
-            ExecShell "open" "$R2"
-        ${EndIf}
+    ${ElseIfNot} ${Silent}
+        ExecShell "open" "https://aka.ms/vs/17/release/vc_redist.$R2.exe"
     ${EndIf}
+    Delete "$R3"
     offered:
 FunctionEnd
 
