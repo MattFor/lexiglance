@@ -854,7 +854,8 @@ namespace lexiglance::ocr
 		}
 
 		const int content = std::clamp( static_cast<int>( std::ceil( rec_height * static_cast<double>( view.width() ) / view.height() ) ), 1, rec_max_width );
-		const int                         width = std::max( content, rec_min_width );
+		// Without blank room after it the end of a long line is misread.
+		const int                         width = std::max( content * 3 / 2, rec_min_width );
 		auto                              input = tensor( view, width, rec_height, content );
 		const std::array<std::int64_t, 4> shape{ 1, 3, rec_height, width };
 		const auto                        output = recognizer.model->run( input, shape );
