@@ -7,12 +7,17 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QHash>
 #include <QMessageBox>
 #include <QProcess>
 #include <QSysInfo>
 
 #include <algorithm>
+#include <array>
+#include <filesystem>
+#include <string_view>
+#include <system_error>
 
 namespace lexiglance::gui::ocr_install
 {
@@ -227,6 +232,52 @@ namespace lexiglance::gui::ocr_install
 			return {};
 		}
 		return QStringLiteral( "cannot install ONNX Runtime" );
+	}
+
+	bool ownModelInstalled()
+	{
+		return QFile::exists( ocrPath( "custom" ) + "/rec.onnx" );
+	}
+
+	QString installOwnModel( const QString& model )
+	{
+		const auto      folder = paths::ocrDir() / "custom";
+		const QFileInfo chosen( model );
+		const QFileInfo list( chosen.path() + "/" + chosen.completeBaseName() + ".txt" );
+		const bool      listed = list.exists();
+		std::error_code error;
+		constexpr auto  over = std::filesystem::copy_options::overwrite_existing;
+		std::filesystem::create_directories( folder, error );
+		// Both are copied whole before either takes the place of an earlier one.
+		std::filesystem::copy_file( chosen.filesystemFilePath(), folder / "rec.onnx.part", over, error );
+		if ( !error && listed )
+		{
+			std::filesystem::copy_file( list.filesystemFilePath(), folder / "rec.txt.part", over, error );
+		}
+		if ( !error )
+		{
+			std::filesystem::rename( folder / "rec.onnx.part", folder / "rec.onnx", error );
+		}
+		if ( !error && listed )
+		{
+			std::filesystem::rename( folder / "rec.txt.part", folder / "rec.txt", error );
+		}
+		else if ( !error )
+		{
+			std::filesystem::remove( folder / "rec.txt", error );
+		}
+		return error ? QStringLiteral( "cannot copy the model: " ) + QString::fromLocal8Bit( error.message() ) : QString();
+	}
+
+	QString removeOwnModel()
+	{
+		std::error_code error;
+		std::filesystem::remove( paths::ocrDir() / "custom" / "rec.onnx", error );
+		if ( !error )
+		{
+			std::filesystem::remove( paths::ocrDir() / "custom" / "rec.txt", error );
+		}
+		return error ? QStringLiteral( "cannot delete the model: " ) + QString::fromLocal8Bit( error.message() ) : QString();
 	}
 
 	QString askVcRedist( QWidget* parent )

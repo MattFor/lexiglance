@@ -46,6 +46,10 @@ namespace lexiglance::gui
 		void fetchAll( const QString& what, std::vector<std::pair<QUrl, QString>> files, std::function<QString()> finish );
 		void downloadTesseract();
 		void downloadPaddle();
+		// Has the daemon rebuild its text capture with the files there are now.
+		void reloadCapture();
+		// After the user's own model was put in place or deleted: `error`, or the capture with what there is now.
+		void ownModelChanged( const QString& error );
 		// Windows: the redistributable on its own, for a machine whose models are downloaded but cannot run.
 		void downloadRedist();
 		// Windows: runs the downloaded redistributable, then starts the daemon again on it.
@@ -57,6 +61,9 @@ namespace lexiglance::gui
 		QComboBox*      engine_;
 		QCheckBox*      vertical_;
 		QComboBox*      model_;
+		QLabel*         own_;
+		QPushButton*    choose_;
+		QPushButton*    remove_;
 		QPlainTextEdit* windows_;
 		QLabel*         status_;
 		QPushButton*    download_;

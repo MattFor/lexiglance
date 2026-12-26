@@ -29,9 +29,14 @@
 
 #include <algorithm>
 #include <array>
+#include <filesystem>
+#include <fstream>
 #include <functional>
+#include <ios>
+#include <iterator>
 #include <memory>
 #include <optional>
+#include <string>
 
 // The settings application's parts, off screen and in a home of their own, with a daemon of the test's.
 namespace
@@ -436,6 +441,39 @@ namespace
 		test::expect( gui::tooLarge( 0, 450 * mib, 460 * mib ).contains( QStringLiteral( "disk" ) ) );
 		test::expect( gui::tooLarge( 10 * mib, -1, 50 * mib ).contains( QStringLiteral( "disk" ) ) );
 	} );
+
+	// The user's own recognition model, with a character list beside it and then one without.
+	void ownModel()
+	{
+		const Application application;
+		const auto        folder = test::scratch( "own-model" );
+		const auto        copies = lg::paths::ocrDir() / "custom";
+		const auto        write  = [&]( const char* name, const char* text ) { std::ofstream( folder / name, std::ios::binary ) << text; };
+		const auto        read   = []( const std::filesystem::path& file ) {
+			std::ifstream in( file, std::ios::binary );
+			return std::string( std::istreambuf_iterator<char>( in ), {} );
+		};
+		const auto put = [&]( const char* name ) { return gui::ocr_install::installOwnModel( QString::fromStdString( ( folder / name ).string() ) ); };
+		write( "mine.v2.onnx", "first" );
+		write( "mine.v2.txt", "a\nb\n" );
+		write( "other.onnx", "second" );
+
+		test::expect( !gui::ocr_install::ownModelInstalled() );
+		test::expect( put( "mine.v2.onnx" ).isEmpty() && gui::ocr_install::ownModelInstalled() );
+		test::expectEqual( read( copies / "rec.onnx" ), std::string( "first" ) );
+		test::expectEqual( read( copies / "rec.txt" ), std::string( "a\nb\n" ) );
+		// One that cannot be copied leaves the earlier one.
+		test::expect( put( "missing.onnx" ).startsWith( QStringLiteral( "cannot copy the model" ) ) );
+		test::expectEqual( read( copies / "rec.onnx" ), std::string( "first" ) );
+		// The list of the model before is not the next one's.
+		test::expect( put( "other.onnx" ).isEmpty() );
+		test::expectEqual( read( copies / "rec.onnx" ), std::string( "second" ) );
+		test::expect( !std::filesystem::exists( copies / "rec.txt" ) );
+		test::expect( gui::ocr_install::removeOwnModel().isEmpty() && !gui::ocr_install::ownModelInstalled() );
+	}
+
+	const test::Registrar own_model( "gui: an own recognition model is copied with its character list, and deleted", &ownModel );
+
 
 	// A new version of a download needs its checksum.
 	const test::Registrar known_checksums( "gui: every OCR download has a checksum", [] {

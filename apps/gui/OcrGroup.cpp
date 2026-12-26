@@ -10,9 +10,11 @@
 #include <lexiglance/language/Language.h>
 
 #include <QFile>
+#include <QFileDialog>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QSignalBlocker>
+#include <QStandardPaths>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -127,6 +129,9 @@ namespace lexiglance::gui
 		engine_( new QComboBox() ),
 		vertical_( new QCheckBox( QStringLiteral( "Vertical text (manga, vertical novels)" ) ) ),
 		model_( new QComboBox() ),
+		own_( new QLabel() ),
+		choose_( new QPushButton( QStringLiteral( "Choose..." ) ) ),
+		remove_( new QPushButton( QStringLiteral( "Remove" ) ) ),
 		windows_( new QPlainTextEdit() ),
 		status_( new QLabel() ),
 		download_( new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), QString() ) ),
@@ -144,6 +149,13 @@ namespace lexiglance::gui
 		form->addRow( QStringLiteral( "Use OCR" ), mode_ );
 		form->addRow( QStringLiteral( "Engine" ), engine_ );
 		form->addRow( QStringLiteral( "Tesseract model" ), model_ );
+		auto* own = new QHBoxLayout();
+		choose_->setToolTip( QStringLiteral( "A PaddleOCR text recognition model (.onnx) to read with instead of the downloaded one. A model without a character list of its own needs it beside it, as a .txt with the same name." ) );
+		remove_->setToolTip( QStringLiteral( "Deletes Lexiglance's copy of the model. The downloaded one reads again." ) );
+		own->addWidget( own_, 1 );
+		own->addWidget( choose_ );
+		own->addWidget( remove_ );
+		form->addRow( QStringLiteral( "Own recognition model" ), own );
 		form->addRow( vertical_ );
 		layout->addLayout( form );
 
@@ -187,6 +199,14 @@ namespace lexiglance::gui
 			}
 		} );
 		connect( runtime_, &QPushButton::clicked, this, [this] { downloadRedist(); } );
+		connect( choose_, &QPushButton::clicked, this, [this] {
+			const QString file = QFileDialog::getOpenFileName( this, QStringLiteral( "Choose a recognition model" ), QStandardPaths::writableLocation( QStandardPaths::DownloadLocation ), QStringLiteral( "ONNX models (*.onnx)" ) );
+			if ( !file.isEmpty() )
+			{
+				ownModelChanged( ocr_install::installOwnModel( file ) );
+			}
+		} );
+		connect( remove_, &QPushButton::clicked, this, [this] { ownModelChanged( ocr_install::removeOwnModel() ); } );
 
 		context_.client->onEvent( [this]( std::string_view name, const json::Value& params ) {
 			if ( name == "config.changed" )
@@ -287,6 +307,11 @@ namespace lexiglance::gui
 		const bool tesseract = engine_->currentIndex() == 2;
 		const auto languages = ocrLanguages();
 		model_->setEnabled( engine_->currentIndex() != 1 );
+		const bool own = ocr_install::ownModelInstalled();
+		own_->setText( own ? QStringLiteral( "Installed" ) : QStringLiteral( "None" ) );
+		own_->setEnabled( !tesseract );
+		choose_->setEnabled( !tesseract );
+		remove_->setEnabled( own );
 		// Nothing PaddleOCR downloads runs without Microsoft's runtime, and Tesseract needs none of it.
 		runtime_->setVisible( !tesseract && !vcredist::missing().isEmpty() );
 		if ( tesseract )
@@ -375,17 +400,33 @@ namespace lexiglance::gui
 							installRedist();
 							return;
 						}
-						// The daemon rebuilds its text capture with the new files, and says so when it is ready (status.changed).
-						status_->setText( QStringLiteral( "Text capture: loading the new files..." ) );
-						context_.client->call( "capture.reset", "{}", [this]( const json::Value*, const QString& reset_error ) {
-							if ( !reset_error.isEmpty() )
-							{
-								updateStatus();
-							}
-						} );
+						reloadCapture();
 					}
 			);
 		}
+	}
+
+	void OcrGroup::reloadCapture()
+	{
+		// The daemon says when it is ready (status.changed).
+		status_->setText( QStringLiteral( "Text capture: loading the new files..." ) );
+		context_.client->call( "capture.reset", "{}", [this]( const json::Value*, const QString& reset_error ) {
+			if ( !reset_error.isEmpty() )
+			{
+				updateStatus();
+			}
+		} );
+	}
+
+	void OcrGroup::ownModelChanged( const QString& error )
+	{
+		updateDownloadButton();
+		if ( error.isEmpty() )
+		{
+			reloadCapture();
+			return;
+		}
+		status_->setText( error );
 	}
 
 	void OcrGroup::downloadTesseract()

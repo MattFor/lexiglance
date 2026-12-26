@@ -40,6 +40,16 @@ namespace lexiglance::gui::ocr_install
 	// Checks a downloaded ONNX Runtime archive and unpacks it into `directory`; empty on success, otherwise an error message.
 	[[nodiscard]] QString unpackRuntime( const QString& directory, const QString& archive );
 
+	// Whether the user has put a recognition model of their own in place.
+	[[nodiscard]] bool ownModelInstalled();
+
+	// Copies a recognition model of the user's own, and the character list (.txt) of the same name beside it if there is
+	// one, to where the daemon takes it from; empty on success, otherwise an error message.
+	[[nodiscard]] QString installOwnModel( const QString& model );
+
+	// Deletes that copy, so the downloaded model reads again; empty on success, otherwise an error message.
+	[[nodiscard]] QString removeOwnModel();
+
 	// Asks whether to fetch the Visual C++ redistributable; returns where to put it, or empty.
 	[[nodiscard]] QString askVcRedist( QWidget* parent );
 
