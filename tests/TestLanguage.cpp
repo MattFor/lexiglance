@@ -85,6 +85,9 @@ namespace
 		test::expectEqual( lg::lang::ja::combineMark( U'か', false ), U'が' );
 		test::expectEqual( lg::lang::ja::combineMark( U'ハ', true ), U'パ' );
 		test::expectEqual( lg::lang::ja::combineMark( U'ウ', false ), U'ヴ' );
+		test::expectEqual( lg::lang::ja::combineMark( U'ゝ', false ), U'ゞ' );
+		test::expectEqual( lg::lang::ja::combineMark( U'ヽ', false ), U'ヾ' );
+		test::expectEqual( lg::lang::ja::combineMark( U'ワ', true ), char32_t{ 0 } );
 		test::expectEqual( lg::lang::ja::combineMark( U'あ', false ), char32_t{ 0 } );
 		test::expect( lg::lang::ja::isKanji( U'々' ) && !lg::lang::ja::isKanji( U'あ' ) );
 	} );
@@ -120,6 +123,10 @@ namespace
 		const auto has = [&]( std::string_view text ) { return std::ranges::any_of( variants, [&]( const auto& v ) { return v.text == text; } ); };
 		test::expect( has( "ガッコウ" ) && has( "がっこう" ) );
 		test::expectEqual( variants.front().source_length.back(), std::uint32_t{ 5 } );
+
+		variants.clear();
+		japanese().variants( U"ワ\u3099ヰ\u3099ヱ\u3099ヲ\u3099", variants );
+		test::expect( std::ranges::any_of( variants, []( const auto& v ) { return v.text == "ヷヸヹヺ" && v.source_length.back() == 8; } ) );
 
 		variants.clear();
 		japanese().variants( U"すっっごい", variants );
