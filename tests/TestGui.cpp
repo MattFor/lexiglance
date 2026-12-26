@@ -248,6 +248,21 @@ namespace
 
 	const test::Registrar forged_runtime( "gui: an ONNX Runtime with another checksum is not installed", &forgedRuntime );
 
+	const test::Registrar update_check_due( "gui: a new version is looked for on time, also after sleep or a failed look", [] {
+		constexpr qint64 minute = 60;
+		constexpr qint64 now    = 1'800'000'000;
+		// Out of sight every hour, with the settings open every ten minutes, five minutes after a look that failed.
+		test::expect( !gui::updateCheckDue( now, now - ( 59 * minute ), false, false ) );
+		test::expect( gui::updateCheckDue( now, now - ( 60 * minute ), false, false ) );
+		test::expect( !gui::updateCheckDue( now, now - ( 9 * minute ), false, true ) );
+		test::expect( gui::updateCheckDue( now, now - ( 10 * minute ), false, true ) );
+		test::expect( !gui::updateCheckDue( now, now - ( 4 * minute ), true, false ) );
+		test::expect( gui::updateCheckDue( now, now - ( 5 * minute ), true, false ) );
+		// Never looked, and a clock that was set back.
+		test::expect( gui::updateCheckDue( now, 0, false, false ) );
+		test::expect( gui::updateCheckDue( now, now + minute, false, false ) );
+	} );
+
 	// A new version of a download needs its checksum.
 	const test::Registrar known_checksums( "gui: every OCR download has a checksum", [] {
 		for ( const auto& [url, target] : gui::ocr_install::paddleFiles( lg::lang::languages() ) )

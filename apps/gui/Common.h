@@ -61,6 +61,10 @@ namespace lexiglance::gui
 	// Whether version `a` ("1.0.1", or "v1.0.1") comes before `b`; false when either is not a version.
 	[[nodiscard]] bool olderVersion( const QString& a, const QString& b );
 
+	// Whether to look for an update again, `last` having been the last look (seconds since 1970, so the time a computer
+	// sleeps counts): every hour, every ten minutes while someone can see the answer, sooner after a look that failed.
+	[[nodiscard]] bool updateCheckDue( qint64 now, qint64 last, bool failed, bool shown );
+
 	// The settings application's own memory, apart from the daemon's configuration: what it decided or showed once.
 	[[nodiscard]] QSettings applicationMemory();
 

@@ -132,6 +132,14 @@ namespace lexiglance::gui
 		return !first.isNull() && !second.isNull() && first < second;
 	}
 
+	bool updateCheckDue( qint64 now, qint64 last, bool failed, bool shown )
+	{
+		const qint64 seen    = shown ? 10 : 60;
+		const qint64 minutes = failed ? 5 : seen;
+		// A clock that was set back must not put the next look off.
+		return now < last || now - last >= minutes * 60;
+	}
+
 	QSettings applicationMemory()
 	{
 		return { qs( ( paths::configDir() / "settings-application.ini" ).string() ), QSettings::IniFormat };

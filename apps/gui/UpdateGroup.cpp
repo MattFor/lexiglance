@@ -287,6 +287,7 @@ chmod 755 "$folder"
 		downloader_( new Downloader( this ) ),
 		status_( new QLabel() ),
 		note_( new QLabel() ),
+		look_( new QPushButton( QStringLiteral( "Check now" ) ) ),
 		update_( new QPushButton() ),
 		automatic_( new QCheckBox() ),
 		progress_( new QProgressBar() ),
@@ -299,12 +300,13 @@ chmod 755 "$folder"
 		status_->setTextFormat( Qt::PlainText );
 		status_->setTextInteractionFlags( Qt::TextSelectableByMouse );
 		row->addWidget( status_, 1 );
+		row->addWidget( look_ );
 		row->addWidget( update_ );
 		layout->addLayout( row );
 		progress_->hide();
 		layout->addWidget( progress_ );
 		automatic_->setText( installsAutomatically( kind ) ? QStringLiteral( "Install updates automatically" ) : QStringLiteral( "Check for updates automatically" ) );
-		automatic_->setToolTip( QStringLiteral( "Looks for a new version when Lexiglance starts and every six hours." ) );
+		automatic_->setToolTip( QStringLiteral( "Looks for a new version when Lexiglance starts, when these settings open and every hour." ) );
 		layout->addWidget( automatic_ );
 		note_->setText( describe( kind ) );
 		note_->setTextFormat( Qt::PlainText );
@@ -343,16 +345,49 @@ chmod 755 "$folder"
 		showState();
 
 		connect( update_, &QPushButton::clicked, this, [this] { update( false ); } );
+		connect( look_, &QPushButton::clicked, this, [this] {
+			if ( automatic_->isChecked() )
+			{
+				runAutomatically();
+			}
+			else
+			{
+				check();
+			}
+		} );
 		connect( automatic_, &QCheckBox::toggled, this, [this]( bool on ) {
 			applicationMemory().setValue( QStringLiteral( "update/automatic" ), on );
 			runAutomatically();
 		} );
+		// By the clock: one long timer stands still while the computer sleeps, and a look that failed (no network yet after
+		// waking) would wait all of it again.
 		auto* timer = new QTimer( this );
-		timer->setInterval( 6 * 60 * 60 * 1000 );
-		connect( timer, &QTimer::timeout, this, [this] { runAutomatically(); } );
+		timer->setInterval( 60 * 1000 );
+		connect( timer, &QTimer::timeout, this, [this] {
+			if ( updateCheckDue( QDateTime::currentSecsSinceEpoch(), looked_, failed_, isVisible() ) )
+			{
+				runAutomatically();
+			}
+		} );
 		timer->start();
 		// Not while everything else starts.
-		QTimer::singleShot( 20000, this, [this] { runAutomatically(); } );
+		QTimer::singleShot( 20000, this, [this] {
+			if ( looked_ == 0 )
+			{
+				runAutomatically();
+			}
+		} );
+	}
+
+	void UpdateGroup::showEvent( QShowEvent* event )
+	{
+		QGroupBox::showEvent( event );
+		// Not again for someone going back and forth between the pages, nor for a picture of the page.
+		if ( QDateTime::currentSecsSinceEpoch() - looked_ >= 60 && !QCoreApplication::arguments().contains( QStringLiteral( "--screenshot" ) ) )
+		{
+			// Once the window is up, which an update may end.
+			QTimer::singleShot( 0, this, [this] { runAutomatically(); } );
+		}
 	}
 
 	void UpdateGroup::simulate( const QString& latest, bool installed )
@@ -386,6 +421,8 @@ chmod 755 "$folder"
 	void UpdateGroup::check( std::function<void()> then )
 	{
 		status_->setText( QStringLiteral( "Looking for a newer version..." ) );
+		looked_          = QDateTime::currentSecsSinceEpoch();
+		failed_          = false;
 		auto       found = std::make_shared<std::function<void()>>( std::move( then ) );
 		const auto take  = [this, found]( const QString& tag ) {
 			latest_  = tag.startsWith( 'v' ) ? tag.mid( 1 ) : tag;
@@ -412,6 +449,7 @@ chmod 755 "$folder"
 				const QString tag      = document ? qs( document->root()["tag_name"].asString() ) : QString();
 				if ( !api_error.isEmpty() || tag.isEmpty() )
 				{
+					failed_ = true;
 					fail( QStringLiteral( "Couldn't check for the newest version: %1" ).arg( !error.isEmpty() ? error : !api_error.isEmpty() ? api_error
 					                                                                                                                         : QStringLiteral( "no release is published" ) ) );
 					return;
@@ -744,6 +782,7 @@ chmod 755 "$folder"
 	void UpdateGroup::setBusy( bool busy )
 	{
 		busy_ = busy;
+		look_->setEnabled( !busy );
 		update_->setEnabled( !busy );
 	}
 

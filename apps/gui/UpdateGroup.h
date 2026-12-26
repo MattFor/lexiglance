@@ -46,10 +46,14 @@ namespace lexiglance::gui
 		// note after an update to this version. Nothing is downloaded.
 		void simulate( const QString& latest, bool installed );
 
+	protected:
+		// Opening these settings looks at once.
+		void showEvent( QShowEvent* event ) override;
+
 	private:
 		// The end of a background update, whatever became of it.
 		void done() const;
-		// On a timer: installs a newer version where that needs no questions, else only looks for one.
+		// When updates are automatic: installs a newer version where that needs no questions, else only looks for one.
 		void runAutomatically();
 		// Finds the newest release (latest_), then runs `then`.
 		void check( std::function<void()> then = {} );
@@ -68,14 +72,18 @@ namespace lexiglance::gui
 		Downloader*   downloader_;
 		QLabel*       status_;
 		QLabel*       note_;
+		QPushButton*  look_;
 		QPushButton*  update_;
 		QCheckBox*    automatic_;
 		QProgressBar* progress_;
 		// The newest release's version, and when it was found, once known.
 		QString latest_;
 		QString checked_;
-		bool    busy_       = false;
-		bool    background_ = false;
+		// The last look for one, whether it failed, for when to look again.
+		qint64 looked_     = 0;
+		bool   failed_     = false;
+		bool   busy_       = false;
+		bool   background_ = false;
 		// Held from the download to the installer's start, so two copies never update at once.
 		std::unique_ptr<QLockFile> lock_;
 	};
