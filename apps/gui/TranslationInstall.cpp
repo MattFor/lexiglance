@@ -157,6 +157,28 @@ namespace lexiglance::gui::translation_install
 		return out;
 	}
 
+	QByteArray checksum( const QString& target )
+	{
+		const qsizetype name = target.lastIndexOf( '/' ) + 1;
+		const auto      of   = [&]( const lang::TranslationModel& model ) {
+			const auto found = model.empty() || folderOf( model ) + "/" != target.first( name ) ? model.sha256.end() : model.sha256.find( ss( target.sliced( name ) ) );
+			return found == model.sha256.end() ? QByteArray() : QByteArray::fromStdString( found->second );
+		};
+		for ( const lang::Language* language : lang::languages() )
+		{
+			QByteArray sum = of( language->translationModel() );
+			for ( const auto& older : language->translationModel().replaces )
+			{
+				sum = sum.isEmpty() ? of( older ) : sum;
+			}
+			if ( !sum.isEmpty() )
+			{
+				return sum;
+			}
+		}
+		return {};
+	}
+
 	std::vector<Wanted> distinct( std::span<const Wanted> models )
 	{
 		std::vector<Wanted> out;
@@ -350,7 +372,8 @@ namespace lexiglance::gui::translation_install
 						}
 						client_->call( "translation.reload" );
 						finish( {} );
-					}
+					},
+					checksum( list[index].second )
 			);
 		}
 	}
@@ -376,8 +399,7 @@ namespace lexiglance::gui::translation_install
 					{
 						client_->call( "translation.reload" );
 					}
-				}
-			} );
+				} }, checksum( target ) );
 		}
 	}
 

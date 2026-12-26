@@ -12,6 +12,10 @@
 - **Check now** in **Overview -> Updates**.
 - The health check says when a language is still translated by an older model, and downloads the better one.
 
+### Changed
+
+- The translation models are kept only when they are the exact files Lexiglance expects.
+
 ### Fixed
 
 - A new version is found when the settings open, every hour, and soon after a check that failed. Before, a check could

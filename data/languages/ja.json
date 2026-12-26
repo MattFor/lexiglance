@@ -6,6 +6,15 @@
     "revision": "9b09cd7e6263223ac4a5988da1d881ef02b55be8",
     "size": 148624939,
     "full_size": 314578541,
+    "sha256": {
+      "config.json": "24e201e35f20db82adcd87924d59398bf986560a46532d01fb2ae19cf606f17f",
+      "tokenizer.json": "e0bb9bef12bb06c118b2bcf7e6ec5975a0dfa3d89191df6cc331767b1643af78",
+      "encoder_model_quantized.onnx": "caea82d93435b76cd01edcb9dfb6dbfce82bde435bdc739a198a298014884b06",
+      "decoder_model_merged_quantized.onnx": "faf90e39de2b027461f09297f7edc83734c24c00bcfb1482c7ec1ca77e84a989",
+      "encoder_model.onnx": "ce16e5f7cf1fde5dffbae8ed5a9c8d915de8084edc34ce5549a8e7c7271a5d2e",
+      "decoder_model_merged.onnx": "320097bd6adee9ebd7afaabf197683d73cc32d7cbdd407cce6986f849e70f148",
+      "source.spm": "2b75a55d81ba5be08d5cc971eecbb03d8efaf66382f2a4f9f0a5fe2fca2b6741"
+    },
     "credit": "FuguMT, by staka (CC BY-SA 4.0)",
     "homepage": "https://huggingface.co/staka/fugumt-ja-en",
     "replaces": [
@@ -13,7 +22,10 @@
         "model": "Xenova/opus-mt-ja-en",
         "revision": "1a906cfaaf7c8f4193f67f5885c082aa6dbd9d16",
         "size": 115482280,
-        "full_size": 434983670
+        "full_size": 434983670,
+        "sha256": {
+          "source.spm": "d0b5c3b10b5959f056ff2c86e2f2356129242ff1fc72d3a4a34d6a8c0eee4e57"
+        }
       }
     ]
   },

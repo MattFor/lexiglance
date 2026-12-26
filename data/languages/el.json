@@ -38,7 +38,16 @@
     "model": "Xenova/opus-mt-mul-en",
     "revision": "72a05e47cee89c718a9db4dc70d02fef3bc39de8",
     "size": 119058065,
-    "full_size": 449176287
+    "full_size": 449176287,
+    "sha256": {
+      "config.json": "115093532b9893a6e3ec64951db15bafbad200f34929304f9570c3cd7f1dff94",
+      "tokenizer.json": "7ae61d18c438de0cf069a5cd25edc0d9d899353d710bf0e774819f97201049b9",
+      "encoder_model_quantized.onnx": "5ce609a524375dbdd9c66b62b82b41abc667799022667ce424f20c245bd56925",
+      "decoder_model_merged_quantized.onnx": "6add167a0cd3f78aa298b8f927d2e8645e33cb17df11e92967f0c5b5703c8c4d",
+      "encoder_model.onnx": "370ba01d983c9c7a64ee0f04766e6825b53ce9437d8d1835753346fa80dddf26",
+      "decoder_model_merged.onnx": "37b5faee83ca9fd550f15dee02bb728985e761ff5c7c419883d825f6169ec5f8",
+      "source.spm": "c4a99ea3602b29fbf901ade8b93a45efa3d7c64eab8fc5fa812383efa327a87d"
+    }
   },
   "dictionaries": [
     {

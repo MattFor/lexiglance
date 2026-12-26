@@ -52,6 +52,9 @@ namespace lexiglance::gui::translation_install
 	// fix or the first-run setup does not download hundreds of megabytes the user did not ask for.
 	[[nodiscard]] std::vector<Wanted> wanted( std::span<const lang::Language* const> languages, const config::TranslationSettings& settings );
 
+	// The SHA-256 the file downloaded to `target` must have; empty when its model's definition gives none.
+	[[nodiscard]] QByteArray checksum( const QString& target );
+
 	// The ones wanted() leaves out: those of `languages` that are translated, by a model theirs replaces.
 	[[nodiscard]] std::vector<Wanted> outdated( std::span<const lang::Language* const> languages, const config::TranslationSettings& settings );
 

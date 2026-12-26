@@ -5,6 +5,8 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <map>
 #include <memory>
 #include <span>
 #include <string>
@@ -76,6 +78,8 @@ namespace lexiglance::lang
 		// Where source.spm comes from when the repository has none (another repository, at its own commit).
 		std::string vocabulary_repository;
 		std::string vocabulary_revision;
+		// The SHA-256 each file must have, by file name. One without is taken as it comes.
+		std::map<std::string, std::string, std::less<>> sha256;
 		// Who made it, with its licence, and its home page, as the settings application credits it.
 		std::string credit;
 		std::string homepage;

@@ -21,12 +21,22 @@
       "model": "Helsinki-NLP/opus-mt-tc-big-zle-en",
       "revision": "09a40f722d6d8b76aaad6fe51a06c914622a13d1"
     },
+    "sha256": {
+      "config.json": "c3a0d99762cd5009ab0d9e793fab27b02a8362bb366191a58af677ea712c1263",
+      "tokenizer.json": "c337b56cc412fb11a92625b5309f36e1f217e2e6ae4903254e1a870d741c611d",
+      "encoder_model_quantized.onnx": "4d835f30d7ef15424e0e971d4f7ef58dec0ee233ec8a8121f651af5d428d631b",
+      "decoder_model_merged_quantized.onnx": "c05b5c6cf32a5582d78b806204d59ac2866c2020df0343ee3f99191737d86fea",
+      "source.spm": "a982dbb9362861151e36b0db1595b324cd1ce09acf46ce1f4d6d624e11c5807f"
+    },
     "replaces": [
       {
         "model": "Xenova/opus-mt-uk-en",
         "revision": "b2ad6afa424aaeff8913ff350860b7a7b7c0a607",
         "size": 117533961,
-        "full_size": 439711063
+        "full_size": 439711063,
+        "sha256": {
+          "source.spm": "7abd810b2df512e6fe177f8732f6a0b3107614c84cc52aba20d805b4cb0d7b6b"
+        }
       }
     ]
   },

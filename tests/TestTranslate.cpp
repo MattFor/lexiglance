@@ -347,4 +347,26 @@ namespace
 		test::expect( translate::replaced( three, root ) == std::vector{ root / "ru-en" } );
 	} );
 
+	const test::Registrar pinned_files( "every file of the languages' own models has a checksum", [] {
+		for ( const lg::lang::Language* language : lg::lang::languages() )
+		{
+			const auto& model = language->translationModel();
+			const auto  has   = [&]( std::string_view file ) {
+				const auto found = model.sha256.find( file );
+				test::expect( found != model.sha256.end() && found->second.size() == 64 );
+			};
+			if ( model.empty() )
+			{
+				continue;
+			}
+			test::expectEqual( model.revision.size(), std::size_t( 40 ) );
+			std::ranges::for_each( lg::translate::compact_files, has );
+			has( lg::translate::source_vocabulary );
+			if ( !model.compactOnly() )
+			{
+				std::ranges::for_each( lg::translate::full_files, has );
+			}
+		}
+	} );
+
 } // namespace

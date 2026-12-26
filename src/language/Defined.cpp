@@ -279,6 +279,10 @@ namespace lexiglance::lang
 				out.vocabulary_repository.clear();
 				out.vocabulary_revision.clear();
 			}
+			for ( const auto& [file, sum] : model["sha256"].members() )
+			{
+				out.sha256.emplace( file, sum.asString() );
+			}
 			out.credit   = std::string( model["credit"].asString( "OPUS-MT, by Helsinki-NLP at the University of Helsinki (CC BY 4.0)" ) );
 			out.homepage = std::string( model["homepage"].asString( "https://github.com/Helsinki-NLP/Opus-MT" ) );
 			for ( const json::Value& older : model["replaces"].items() )
