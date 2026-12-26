@@ -46,16 +46,6 @@ More: [usage](docs/usage.md), [OCR models](docs/models.md), [themes](docs/themes
 See [CONTRIBUTING.md](CONTRIBUTING.md), which also has the build steps. Report security problems privately through
 [GitHub security advisories](https://github.com/MattFor/lexiglance/security/advisories/new).
 
-## Disclosure
-
-Yes, this one was mostly written with the help of an LLM. I wanted to get the program up and running as quickly as
-possible so that my friends and I could start using it in our language-learning journeys. Writing everything by hand
-would have taken a very, very long time!
-
-Of course, I still review the code and documentation myself. I don't want to get completely lost in the madness
-
-I hope Lexiglance can be a useful tool to others and help everyone on their own language-learning journey!
-
 ## License
 
 MIT, see [LICENSE](LICENSE). By [MattFor](https://github.com/MattFor).
