@@ -236,13 +236,13 @@ namespace lexiglance::gui
 		{
 			about << QStringLiteral( "by %1" ).arg( qs( own->author ) );
 		}
-		if ( !own->homepage.empty() )
-		{
-			about << qs( own->homepage );
-		}
 		if ( !about.isEmpty() )
 		{
 			lines << about.join( u' ' );
+		}
+		if ( !own->homepage.empty() )
+		{
+			lines << qs( own->homepage );
 		}
 		lines << QStringLiteral( "File: %1" ).arg( QDir::toNativeSeparators( qs( own->file.string() ) ) );
 		details_->setText( lines.join( u'\n' ) );
