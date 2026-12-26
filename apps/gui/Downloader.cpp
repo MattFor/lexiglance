@@ -13,6 +13,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QSaveFile>
+#include <QStorageInfo>
 #include <QTimer>
 
 #include <algorithm>
@@ -43,6 +44,23 @@ namespace lexiglance::gui
 
 	} // namespace
 
+	QString tooLarge( qint64 received, qint64 total, qint64 available )
+	{
+		// More than the largest model: a dictionary names its own download address, whose server could send without end.
+		// The room left keeps the disk usable by everything else.
+		constexpr qint64 limit = 2LL * 1024 * 1024 * 1024;
+		constexpr qint64 room  = 64LL * 1024 * 1024;
+		if ( std::max( received, total ) > limit )
+		{
+			return QStringLiteral( "the file is larger than 2 GB" );
+		}
+		if ( available >= 0 && available < std::max<qint64>( 0, total - received ) + room )
+		{
+			return QStringLiteral( "there is not enough free disk space" );
+		}
+		return {};
+	}
+
 	Downloader::Downloader( QObject* parent ) :
 		QObject( parent ),
 		network_( new QNetworkAccessManager( this ) )
@@ -71,13 +89,14 @@ namespace lexiglance::gui
 		// Qt's transfer timeout also runs while a request queues for a connection (6 per HTTP/1.1 host): time only live transfers.
 		QNetworkRequest request = makeRequest( url );
 		request.setTransferTimeout( 0 );
-		QNetworkReply* reply   = network_->get( request );
-		auto           stalled = std::make_shared<bool>( false );
-		auto*          idle    = new QTimer( reply );
+		QNetworkReply* reply = network_->get( request );
+		// Why Lexiglance itself ended the transfer; empty while it did not.
+		auto  stopped = std::make_shared<QString>();
+		auto* idle    = new QTimer( reply );
 		idle->setSingleShot( true );
 		idle->setInterval( 30000 );
-		connect( idle, &QTimer::timeout, reply, [reply, stalled] {
-			*stalled = true;
+		connect( idle, &QTimer::timeout, reply, [reply, stopped] {
+			*stopped = QStringLiteral( "the connection stalled (no data for 30 s)" );
 			reply->abort();
 		} );
 		connect( reply, &QNetworkReply::socketStartedConnecting, idle, qOverload<>( &QTimer::start ) );
@@ -92,20 +111,28 @@ namespace lexiglance::gui
 			hash->addData( data );
 		};
 		connect( reply, &QNetworkReply::readyRead, this, keep );
-		connect( reply, &QNetworkReply::downloadProgress, this, [progress = std::move( progress )]( qint64 received, qint64 total ) {
+		connect( reply, &QNetworkReply::downloadProgress, this, [reply, stopped, folder = QFileInfo( target ).absolutePath(), progress = std::move( progress )]( qint64 received, qint64 total ) {
+			const QStorageInfo disk( folder );
+			// Some network file systems say nothing of their size.
+			if ( const QString reason = tooLarge( received, total, disk.bytesTotal() > 0 ? disk.bytesAvailable() : -1 ); !reason.isEmpty() && stopped->isEmpty() )
+			{
+				*stopped = reason;
+				reply->abort();
+				return;
+			}
 			if ( progress )
 			{
 				progress( received, total );
 			}
 		} );
-		connect( reply, &QNetworkReply::finished, this, [reply, file, hash, keep, target, started, stalled, expected = sha256.isEmpty() ? ocr_install::checksum( url.fileName() ) : sha256, done = std::move( done )] {
+		connect( reply, &QNetworkReply::finished, this, [reply, file, hash, keep, target, started, stopped, expected = sha256.isEmpty() ? ocr_install::checksum( url.fileName() ) : sha256, done = std::move( done )] {
 			reply->deleteLater();
 			keep();
 			const auto size = file->size();
 			if ( reply->error() != QNetworkReply::NoError )
 			{
 				file->cancelWriting();
-				const QString error = *stalled ? QStringLiteral( "the connection stalled (no data for 30 s)" ) : reply->errorString();
+				const QString error = stopped->isEmpty() ? reply->errorString() : *stopped;
 				log::warn( "download of {} failed after {} ms: {}", ss( reply->url().toString() ), started->elapsed(), ss( error ) );
 				done( error );
 				return;

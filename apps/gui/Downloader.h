@@ -12,6 +12,10 @@
 namespace lexiglance::gui
 {
 
+	// Why a download with `received` of its `total` bytes (-1: unknown) must stop, with `available` bytes left on the
+	// disk (-1: unknown); empty when it may go on.
+	[[nodiscard]] QString tooLarge( qint64 received, qint64 total, qint64 available );
+
 	class Downloader : public QObject
 	{
 	public:

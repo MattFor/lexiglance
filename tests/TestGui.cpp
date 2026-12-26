@@ -4,6 +4,7 @@
 #include "Common.h"
 #include "DaemonClient.h"
 #include "DictionariesPage.h"
+#include "Downloader.h"
 #include "OcrInstall.h"
 #include "Settings.h"
 #include "VcRedist.h"
@@ -324,6 +325,18 @@ namespace
 		// Never looked, and a clock that was set back.
 		test::expect( gui::updateCheckDue( now, 0, false, false ) );
 		test::expect( gui::updateCheckDue( now, now + minute, false, false ) );
+	} );
+
+	const test::Registrar endless_downloads( "gui: a download without end, or without room for it, stops", [] {
+		constexpr qint64 mib = 1024LL * 1024;
+		test::expect( gui::tooLarge( 0, 450 * mib, 1000 * mib ).isEmpty() );
+		test::expect( gui::tooLarge( 400 * mib, 450 * mib, 150 * mib ).isEmpty() );
+		test::expect( gui::tooLarge( 10 * mib, -1, 100 * mib ).isEmpty() && gui::tooLarge( 10 * mib, -1, -1 ).isEmpty() );
+		// Its size said before the first byte, or never.
+		test::expect( gui::tooLarge( 0, 2049 * mib, 9000 * mib ).contains( QStringLiteral( "2 GB" ) ) );
+		test::expect( gui::tooLarge( 2049 * mib, -1, -1 ).contains( QStringLiteral( "2 GB" ) ) );
+		test::expect( gui::tooLarge( 0, 450 * mib, 460 * mib ).contains( QStringLiteral( "disk" ) ) );
+		test::expect( gui::tooLarge( 10 * mib, -1, 50 * mib ).contains( QStringLiteral( "disk" ) ) );
 	} );
 
 	// A new version of a download needs its checksum.
