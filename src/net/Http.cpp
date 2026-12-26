@@ -174,6 +174,10 @@ namespace lexiglance::net
 			set( curl, CURLOPT_HTTPAUTH, CURLAUTH_BEARER );
 			set( curl, CURLOPT_XOAUTH2_BEARER, request.bearer.c_str() );
 		}
+		if ( request.direct )
+		{
+			set( curl, CURLOPT_PROXY, "" );
+		}
 		if ( request.given_up )
 		{
 			set( curl, CURLOPT_XFERINFOFUNCTION, &progress );

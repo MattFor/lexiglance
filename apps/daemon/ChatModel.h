@@ -64,6 +64,8 @@ namespace lexiglance::daemon
 		int            port_  = 0;
 		bool           ready_ = false;
 		std::string    key_;
+		// What the program calls itself, which only it was told.
+		std::string name_;
 
 		std::optional<std::chrono::steady_clock::time_point> answered_;
 		std::atomic<bool>                                    waking_ = false;

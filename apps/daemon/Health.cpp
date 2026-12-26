@@ -5,6 +5,7 @@
 #include <lexiglance/core/Log.h>
 #include <lexiglance/core/Paths.h>
 #include <lexiglance/core/Process.h>
+#include <lexiglance/core/Report.h>
 #include <lexiglance/core/Version.h>
 #include <lexiglance/dictionary/Classify.h>
 #include <lexiglance/language/Language.h>
@@ -603,7 +604,7 @@ namespace lexiglance::daemon
 			Check check{ .id = "anki", .title = "Anki" };
 			if ( const auto anki = ankiVersion( cfg->anki ) )
 			{
-				check.detail = std::format( "AnkiConnect (version {}) answers at {}.", *anki, cfg->anki.url );
+				check.detail = std::format( "AnkiConnect (version {}) answers at {}.", *anki, report::withoutSecrets( cfg->anki.url ) );
 				if ( cfg->anki.deck.empty() || cfg->anki.model.empty() )
 				{
 					check.status = Severity::Warning;
@@ -614,7 +615,7 @@ namespace lexiglance::daemon
 			else
 			{
 				check.status = Severity::Warning;
-				check.detail = std::format( "Couldn't reach AnkiConnect at {} ({}). Start Anki with the AnkiConnect add-on, or turn off the \"add to Anki\" button.", cfg->anki.url, anki.error().message );
+				check.detail = std::format( "Couldn't reach AnkiConnect at {} ({}). Start Anki with the AnkiConnect add-on, or turn off the \"add to Anki\" button.", report::withoutSecrets( cfg->anki.url ), anki.error().message );
 				check.fix    = "open-anki";
 			}
 			checks.push_back( std::move( check ) );

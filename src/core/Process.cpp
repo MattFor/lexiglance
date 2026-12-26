@@ -7,11 +7,14 @@
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #ifdef _WIN32
 	#ifndef NOMINMAX
@@ -791,22 +794,25 @@ namespace lexiglance::process
 		{
 			return;
 		}
-		std::wstring line = commandLine( program, arguments );
-		// This process's own variables ("NAME=value", each ended by a null), then the added ones and another null.
+		std::wstring              line = commandLine( program, arguments );
+		std::vector<std::wstring> added;
+		std::ranges::transform( environment, std::back_inserter( added ), []( const std::string& variable ) { return fs::path( std::u8string( variable.begin(), variable.end() ) ).wstring(); } );
+		// The added variables ("NAME=value", each ended by a null), then this process's own but for those, and another null.
 		std::wstring block;
-		if ( wchar_t* const own = GetEnvironmentStringsW(); own != nullptr )
+		for ( const std::wstring& variable : added )
 		{
-			const wchar_t* end = own;
-			while ( *end != L'\0' )
-			{
-				end += std::wcslen( end ) + 1;
-			}
-			block.assign( own, static_cast<std::size_t>( end - own ) );
-			FreeEnvironmentStringsW( own );
+			block.append( variable ).push_back( L'\0' );
 		}
-		for ( const std::string& variable : environment )
+		if ( wchar_t* const all = GetEnvironmentStringsW(); all != nullptr )
 		{
-			block.append( fs::path( std::u8string( variable.begin(), variable.end() ) ).wstring() ).push_back( L'\0' );
+			for ( const wchar_t* own = all; *own != L'\0'; own += std::wcslen( own ) + 1 )
+			{
+				if ( std::ranges::none_of( added, [&]( const std::wstring& variable ) { return _wcsnicmp( own, variable.c_str(), variable.find( L'=' ) + 1 ) == 0; } ) )
+				{
+					block.append( own ).push_back( L'\0' );
+				}
+			}
+			FreeEnvironmentStringsW( all );
 		}
 		block.push_back( L'\0' );
 
@@ -932,9 +938,14 @@ namespace lexiglance::process
 		std::vector<char*>       argv = argumentVector( path, owned );
 		std::vector<std::string> added( environment.begin(), environment.end() );
 		std::vector<char*>       variables;
+		// The first of two with the same name counts.
+		const auto replaced = [&]( std::string_view own ) { return std::ranges::any_of( added, [&]( std::string_view variable ) { return own.starts_with( variable.substr( 0, variable.find( '=' ) + 1 ) ); } ); };
 		for ( char** own = environ; own != nullptr && *own != nullptr; ++own )
 		{
-			variables.push_back( *own );
+			if ( !replaced( *own ) )
+			{
+				variables.push_back( *own );
+			}
 		}
 		for ( std::string& variable : added )
 		{

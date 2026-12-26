@@ -22,6 +22,8 @@ namespace lexiglance::net
 		std::string bearer;
 		// Asked several times a second; the request ends with an error once it says so.
 		std::function<bool()> given_up;
+		// Never through the proxy of the environment (http_proxy), which is for addresses on the internet.
+		bool direct = false;
 	};
 
 	struct Response

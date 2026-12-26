@@ -3,9 +3,11 @@
 #include <lexiglance/core/Json.h>
 #include <lexiglance/core/Log.h>
 #include <lexiglance/core/Process.h>
+#include <lexiglance/core/Report.h>
 #include <lexiglance/core/Utf8.h>
 #include <lexiglance/language/Language.h>
 #include <lexiglance/net/Http.h>
+#include <lexiglance/translate/Chat.h>
 #include <lexiglance/translate/Local.h>
 
 #include <algorithm>
@@ -40,6 +42,12 @@ namespace lexiglance::daemon
 		bool abandoned( const ChatModel::GivenUp& given_up )
 		{
 			return given_up && given_up();
+		}
+
+		// On this computer or in its network: chatAddress() lets no other address be http.
+		bool nearby( std::string_view address )
+		{
+			return address.starts_with( "http://" );
 		}
 
 	} // namespace
@@ -109,11 +117,13 @@ namespace lexiglance::daemon
 		}
 		// A key of its own each time, so that no other program or web page on this computer uses the model or reads along.
 		std::random_device random;
-		key_  = std::format( "{:08x}{:08x}{:08x}{:08x}", random(), random(), random(), random() );
-		port_ = 49152 + static_cast<int>( random() % 16000U );
+		const auto         secret = [&] { return std::format( "{:08x}{:08x}{:08x}{:08x}", random(), random(), random(), random() ); };
+		key_                      = secret();
+		name_                     = secret();
+		port_                     = 49152 + static_cast<int>( random() % 16000U );
 		// Its memory for texts: a screenful and its translation fit many times.
 		const std::vector<std::string> arguments{ "--model", model.string(), "--host", "127.0.0.1", "--port", std::to_string( port_ ), "--ctx-size", "4096", "--parallel", "1", "--threads", std::to_string( std::clamp( std::thread::hardware_concurrency() / 2U, 1U, 4U ) ), "--cache-ram", "0", "--reasoning", "off", "--offline", "--no-ui", "--no-slots", "--log-disable" };
-		const std::vector<std::string> environment{ "LLAMA_API_KEY=" + key_ };
+		const std::vector<std::string> environment{ "LLAMA_API_KEY=" + key_, "LLAMA_ARG_ALIAS=" + name_ };
 		child_ = process::Child( program, arguments, environment );
 		ready_ = false;
 		if ( !child_.running() )
@@ -150,9 +160,9 @@ namespace lexiglance::daemon
 					return std::unexpected( started.error() );
 				}
 			}
-			const auto health = net::fetch( { .url = std::format( "http://127.0.0.1:{}/health", port_ ), .timeout = std::chrono::seconds( 2 ) } );
-			// Still its own answer only while it runs: with its port taken it would have ended.
-			ready_ = health && health->status == 200 && child_.running();
+			// Only the program itself knows its name: another account's, waiting at the port, is sent no text.
+			const auto models = net::fetch( { .url = std::format( "http://127.0.0.1:{}/v1/models", port_ ), .timeout = std::chrono::seconds( 2 ), .bearer = key_, .direct = true } );
+			ready_            = models && models->status == 200 && models->body.contains( name_ ) && child_.running();
 			if ( ready_ )
 			{
 				break;
@@ -174,13 +184,13 @@ namespace lexiglance::daemon
 	void ChatModel::wake( const std::string& address )
 	{
 		// https is a service on the internet, which has nothing to load and may charge for the question.
-		if ( waking_ || !address.starts_with( "http://" ) || ( answered_ && std::chrono::steady_clock::now() - *answered_ < asleep_after ) )
+		if ( waking_ || !nearby( address ) || ( answered_ && std::chrono::steady_clock::now() - *answered_ < asleep_after ) )
 		{
 			return;
 		}
 		waking_ = true;
 		waker_  = std::jthread( [this, address, body = translate::chatRequest( settings_.server.model, { .system = {}, .user = "Hi" }, {}, {} ), key = settings_.server.key]( const std::stop_token& stop ) {
-			if ( const auto answer = net::fetch( { .url = address, .body = body, .timeout = wake_time, .bearer = key, .given_up = [&stop] { return stop.stop_requested(); } } ); !answer )
+			if ( const auto answer = net::fetch( { .url = address, .body = body, .timeout = wake_time, .bearer = key, .given_up = [&stop] { return stop.stop_requested(); }, .direct = true } ); !answer )
 			{
 				log::debug( "translation: the server did not load its model: {}", answer.error().message );
 			}
@@ -232,7 +242,7 @@ namespace lexiglance::daemon
 			{
 				if ( abandoned( given_up ) || std::chrono::steady_clock::now() > until )
 				{
-					return fail( "{} is still loading its model", settings_.server.url );
+					return fail( "{} is still loading its model", report::withoutSecrets( settings_.server.url ) );
 				}
 			}
 		}
@@ -249,14 +259,14 @@ namespace lexiglance::daemon
 		}
 		while ( true )
 		{
-			const auto response = net::fetch( { .url = *to, .body = translate::chatRequest( server ? settings_.server.model : std::string(), prompt, name, source, plain_ ), .timeout = answer_time, .bearer = server ? settings_.server.key : key_, .given_up = given_up } );
+			const auto response = net::fetch( { .url = *to, .body = translate::chatRequest( server ? settings_.server.model : std::string(), prompt, name, source, plain_ ), .timeout = answer_time, .bearer = server ? settings_.server.key : key_, .given_up = given_up, .direct = nearby( *to ) } );
 			if ( !response )
 			{
 				if ( abandoned( given_up ) )
 				{
 					return std::unexpected( response.error() );
 				}
-				return refused( server ? std::format( "no answer from {}: {}", settings_.server.url, response.error().message ) : response.error().message );
+				return refused( server ? std::format( "no answer from {}: {}", report::withoutSecrets( settings_.server.url ), response.error().message ) : response.error().message );
 			}
 			if ( response->status == 400 && !plain_ )
 			{
@@ -290,10 +300,10 @@ namespace lexiglance::daemon
 		{
 			return fail( "this address does not say which models it has" );
 		}
-		const auto response = net::fetch( { .url = address->substr( 0, address->size() - chat.size() ) + "/models", .bearer = server.key } );
+		const auto response = net::fetch( { .url = address->substr( 0, address->size() - chat.size() ) + "/models", .bearer = server.key, .direct = nearby( *address ) } );
 		if ( !response )
 		{
-			return fail( "no answer from {}: {}", server.url, response.error().message );
+			return fail( "no answer from {}: {}", report::withoutSecrets( server.url ), response.error().message );
 		}
 		const auto document = json::Document::parse( response->body );
 		if ( response->status != 200 || !document )

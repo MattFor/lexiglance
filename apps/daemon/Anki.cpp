@@ -4,6 +4,7 @@
 #include <lexiglance/core/Json.h>
 #include <lexiglance/dictionary/StructuredContent.h>
 #include <lexiglance/net/Http.h>
+#include <lexiglance/translate/Chat.h>
 
 #include <algorithm>
 #include <array>
@@ -179,7 +180,7 @@ namespace lexiglance::daemon
 		// Sends an AnkiConnect request; the reply's "error" becomes a friendly error.
 		Result<json::Document> ankiRequest( const config::AnkiSettings& settings, std::string body, std::chrono::milliseconds timeout )
 		{
-			auto response = net::fetch( { .url = settings.url, .body = std::move( body ), .timeout = timeout } );
+			auto response = net::fetch( { .url = settings.url, .body = std::move( body ), .timeout = timeout, .direct = translate::onThisComputer( settings.url ) } );
 			if ( !response )
 			{
 				return fail( "{}", friendlyError( response.error().message ) );

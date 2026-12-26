@@ -218,7 +218,8 @@ namespace lexiglance::translate
 				}
 			}
 		}
-		return std::string( answer );
+		// The popup lays all of it out: no more than a translation can need, whatever the server sends.
+		return std::string( utf8::prefix( answer, 4000 + ( 4 * utf8::length( text ) ) ) );
 	}
 
 	Result<std::string> chatAddress( std::string_view typed )

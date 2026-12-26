@@ -643,7 +643,9 @@ namespace
 		const auto                     folder = test::scratch( "child" );
 		const auto                     script = []( const std::filesystem::path& file, std::string_view before ) { return std::vector<std::string>{ "-c", std::string( before ) + "echo \"$LG_TEST\" > '" + file.string() + "'" }; };
 		const std::vector<std::string> variables{ "LG_TEST=value" };
-		lg::process::Child             quick( "/bin/sh", script( folder / "quick", "" ), variables );
+		// One that this process has already gives way.
+		::setenv( "LG_TEST", "inherited", 1 );
+		lg::process::Child quick( "/bin/sh", script( folder / "quick", "" ), variables );
 		for ( int i = 0; i < 500 && quick.running(); ++i )
 		{
 			std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
