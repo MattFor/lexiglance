@@ -185,7 +185,8 @@ namespace lexiglance::translate
 		if ( const json::Value& error = root["error"]; !error.isNull() )
 		{
 			const auto message = error.isString() ? error.asString() : error["message"].asString();
-			return fail( "{}", message.empty() ? std::string_view( "the server gave an error" ) : message.substr( 0, 300 ) );
+			// It may repeat the text, which a problem report takes out by these marks.
+			return message.empty() ? fail( "the server gave an error" ) : fail( "«{}»", utf8::prefix( message, 300 ) );
 		}
 		const json::Value& message = root["choices"][0]["message"]["content"];
 		if ( !message.isString() )

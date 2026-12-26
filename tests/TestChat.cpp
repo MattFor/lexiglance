@@ -53,8 +53,8 @@ namespace
 		test::expectEqual( answer( "\"That's right.\"", "「そうや」" ), std::string( "\"That's right.\"" ) );
 		test::expectEqual( answer( "\"Yes,\" he said, \"no.\"" ), std::string( "\"Yes,\" he said, \"no.\"" ) );
 
-		test::expect( tr::chatAnswer( R"({"error":{"message":"model not found"}})", "" ).error().message == "model not found" );
-		test::expect( tr::chatAnswer( R"({"error":"no such model"})", "" ).error().message == "no such model" );
+		test::expect( tr::chatAnswer( R"({"error":{"message":"model not found"}})", "" ).error().message == "«model not found»" );
+		test::expect( tr::chatAnswer( R"({"error":"no such model"})", "" ).error().message == "«no such model»" );
 		test::expect( !tr::chatAnswer( "<html>", "" ).has_value() );
 		test::expect( !tr::chatAnswer( "{}", "" ).has_value() );
 	} );

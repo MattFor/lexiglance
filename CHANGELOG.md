@@ -15,6 +15,11 @@
 ### Changed
 
 - The translation models are kept only when they are the exact files Lexiglance expects.
+- An import of settings shows every change to AnkiConnect, audio and the translation server first and in full.
+- Exported settings no longer hold the keys of AnkiConnect and of the translation server.
+- Problem reports no longer hold the text that was read from the screen or searched for.
+- The settings and log folders are private to the user account on Linux and macOS. The folders of an earlier version
+  are corrected at the next start.
 
 ### Fixed
 
@@ -22,6 +27,9 @@
   be six hours away, and the time a computer slept did not count.
 - On Linux, the memory of the translation models is free again ten minutes after the last translation. Before,
   Lexiglance kept up to 800 MB of it until it was restarted.
+- A dictionary update can no longer replace a different dictionary.
+- A damaged or hostile dictionary can no longer use up the memory during an import or in the popup.
+- On Windows, the settings window refuses a connection to a program of another account.
 - Japanese lookup now combines a separate dakuten with ワ, ヰ, ヱ, ヲ and the kana iteration marks ゝ and ヽ.
 
 ## [1.6.3] - 15:23 CET 22-12-2026
