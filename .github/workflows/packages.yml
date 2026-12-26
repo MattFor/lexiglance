@@ -1,14 +1,20 @@
 name: Packages
 
 # Puts a published release on winget and the AUR. release.yml runs it after publishing; run it by hand to retry.
-# Each part runs only once its secret is set: WINGET_TOKEN, a classic token with the public_repo scope (the account
-# needs a fork of microsoft/winget-pkgs), and AUR_SSH_PRIVATE_KEY, the private half of the key on the AUR account.
+# Each part runs only once its secret is set: WINGET_TOKEN and AUR_SSH_PRIVATE_KEY, the private half of the key on the
+# AUR account. WINGET_TOKEN is a classic token with the public_repo scope, which writes to every public repository of its
+# account: make it on a machine account that owns nothing but a fork of microsoft/winget-pkgs.
 on:
   workflow_call:
     inputs:
       tag:
         required: true
         type: string
+    secrets:
+      WINGET_TOKEN:
+        required: false
+      AUR_SSH_PRIVATE_KEY:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -24,18 +30,19 @@ jobs:
     name: AUR
     runs-on: ubuntu-24.04
     env:
-      KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+      # Only whether there is a key: the steps that need it get it themselves.
+      HAS_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY != '' }}
       TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.KEY != ''
+        if: env.HAS_KEY == 'true'
       - name: Version
-        if: env.KEY != ''
+        if: env.HAS_KEY == 'true'
         run: sed -i "s/^pkgver=.*/pkgver=${TAG#v}/; s/^pkgrel=.*/pkgrel=1/" data/linux/PKGBUILD
       # Sets sha256sums from the release's source, writes .SRCINFO and pushes; the first push makes the package.
       # Pinned to a commit: it gets the AUR key.
       - uses: KSXGitHub/github-actions-deploy-aur@084b0d9b15415bf9cdb65d44dad1efe37a354050 # v4.2.0
-        if: env.KEY != ''
+        if: env.HAS_KEY == 'true'
         with:
           pkgname: lexiglance
           pkgbuild: data/linux/PKGBUILD
@@ -49,13 +56,15 @@ jobs:
     name: winget
     runs-on: ubuntu-24.04
     env:
-      GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      HAS_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
       TAG: ${{ inputs.tag }}
     steps:
       # komac only updates a package winget-pkgs already has: skip until the first version is merged.
       - name: Listed on winget
         id: listed
-        if: env.GITHUB_TOKEN != ''
+        if: env.HAS_TOKEN == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
         run: |
           code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" \
             https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/m/MattFor/Lexiglance)
@@ -75,6 +84,8 @@ jobs:
       # Made from the newest version in winget-pkgs (1.6.0 went in by hand).
       - name: Submit
         if: steps.listed.outputs.listed == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
         run: >-
           komac update MattFor.Lexiglance --version "${TAG#v}" --submit
           --urls "https://github.com/MattFor/lexiglance/releases/download/$TAG/lexiglance-windows-setup.exe"

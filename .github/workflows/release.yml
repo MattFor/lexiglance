@@ -284,4 +284,6 @@ jobs:
     uses: ./.github/workflows/packages.yml
     with:
       tag: ${{ github.ref_name }}
-    secrets: inherit
+    secrets:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
