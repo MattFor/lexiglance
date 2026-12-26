@@ -75,6 +75,14 @@ namespace lexiglance::lang::ja
 		{
 			return ha_row ? c + 2 : 0;
 		}
+		if ( c == U'ゝ' || c == U'ヽ' )
+		{
+			return c + 1;
+		}
+		if ( c >= U'ワ' && c <= U'ヲ' )
+		{
+			return U'ヷ' + ( c - U'ワ' );
+		}
 		if ( h == 0x3046 )
 		{
 			return katakana ? 0x30F4 : 0x3094;
