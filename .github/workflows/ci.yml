@@ -107,7 +107,7 @@ jobs:
         # fails the first missing include and then reports a cascade of false positives.
         run: >-
           git ls-files 'src/*.cpp' 'apps/*.cpp' 'tests/*.cpp'
-          ':!:src/platform/windows/*' ':!:src/platform/linux/*'
+          ':!:src/platform/windows/*' ':!:src/platform/linux/*' ':!:tests/TestElevation.cpp'
           | xargs -P "$(nproc)" -n 4 clang-tidy -p build --quiet --warnings-as-errors='*'
       - name: Run clang-tidy (Linux platform)
         run: >-

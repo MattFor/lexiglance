@@ -228,7 +228,7 @@ namespace
 		};
 		for ( const auto format : { lg::dict::Markup::Plain, lg::dict::Markup::Pango, lg::dict::Markup::Html } )
 		{
-			test::expect( render( R"({"tag":"ul","style":{"listStyleType":")" + long_word + R"("},"content":[)" + items + "]}", format ).size() < 100'000 );
+			test::expect( render( std::format( R"({{"tag":"ul","style":{{"listStyleType":"{}"}},"content":[{}]}})", long_word, items ), format ).size() < 100'000 );
 		}
 		test::expectEqual( render( R"({"tag":"ul","style":{"listStyleType":"\"➡️ \""},"content":{"tag":"li","content":"x"}})", lg::dict::Markup::Plain ), std::string( "➡️ x" ) );
 

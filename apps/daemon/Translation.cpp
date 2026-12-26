@@ -56,6 +56,31 @@ namespace lexiglance::daemon
 			return static_cast<int>( std::clamp( std::thread::hardware_concurrency() / 4U, 1U, 4U ) );
 		}
 
+		std::string join( const std::vector<std::string>& items, std::string_view separator )
+		{
+			std::string text;
+			for ( const std::string& item : items )
+			{
+				text.append( text.empty() ? "" : separator ).append( item );
+			}
+			return text;
+		}
+
+		// The languages that still translate with the model before their present one. Nothing this large is downloaded
+		// unasked, so it stays in use until someone hears of the newer one.
+		std::vector<std::string> olderModels( std::span<const lang::Language* const> languages )
+		{
+			std::vector<std::string> older;
+			for ( const lang::Language* language : languages )
+			{
+				if ( &translate::inUse( *language, paths::translationDir() ) != &language->translationModel() )
+				{
+					older.emplace_back( language->name() );
+				}
+			}
+			return older;
+		}
+
 	} // namespace
 
 	std::string oneLine( std::string_view text )
@@ -547,8 +572,14 @@ namespace lexiglance::daemon
 		std::vector<std::string> missing;
 		// Why the language model does not translate; the same for every language as a rule.
 		std::string engine_problem;
+		// Those the language model leaves to their own models.
+		std::vector<const lang::Language*> own;
 		for ( std::size_t i = 0; i < with_model.size() && i < outcomes.size(); ++i )
 		{
+			if ( !outcomes[i].covered )
+			{
+				own.push_back( with_model[i] );
+			}
 			if ( outcomes[i].covered && !outcomes[i].works )
 			{
 				engine_problem = outcomes[i].text;
@@ -562,14 +593,6 @@ namespace lexiglance::daemon
 				( outcomes[i].works ? good : bad ).push_back( outcomes[i].text );
 			}
 		}
-		const auto join = []( const std::vector<std::string>& items, std::string_view separator ) {
-			std::string text;
-			for ( const std::string& item : items )
-			{
-				text.append( text.empty() ? "" : separator ).append( item );
-			}
-			return text;
-		};
 		if ( !bad.empty() )
 		{
 			// Windows without Microsoft's runtime, which ONNX Runtime needs: installing that is the fix, not the model.
@@ -604,16 +627,7 @@ namespace lexiglance::daemon
 		}
 		out.push_back( std::move( check ) );
 
-		// Nothing this large is downloaded unasked, so an older model stays in use until someone hears of the newer one.
-		std::vector<std::string> older;
-		for ( std::size_t i = 0; i < with_model.size() && i < outcomes.size(); ++i )
-		{
-			if ( !outcomes[i].covered && &translate::inUse( *with_model[i], paths::translationDir() ) != &with_model[i]->translationModel() )
-			{
-				older.emplace_back( with_model[i]->name() );
-			}
-		}
-		if ( !older.empty() )
+		if ( const auto older = olderModels( own ); !older.empty() )
 		{
 			out.push_back( { .id = "translation-model", .title = "Newer translation models", .status = health::Severity::Info, .detail = std::format( "Still translated by an older, less accurate model: {}. A better one can be downloaded.", join( older, ", " ) ), .fix = "update-translation" } );
 		}

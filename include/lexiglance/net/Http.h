@@ -19,9 +19,9 @@ namespace lexiglance::net
 		std::string               content_type = "application/json";
 		std::chrono::milliseconds timeout{ 10000 };
 		// Sent as "Authorization: Bearer" when not empty.
-		std::string bearer = {};
+		std::string bearer;
 		// Asked several times a second; the request ends with an error once it says so.
-		std::function<bool()> given_up = {};
+		std::function<bool()> given_up;
 	};
 
 	struct Response

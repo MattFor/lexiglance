@@ -90,9 +90,13 @@ namespace lexiglance::translate
 			const char* const  end = at + host.size();
 			for ( std::size_t i = 0; i < out.size(); ++i )
 			{
-				if ( i > 0 && ( at == end || *at++ != '.' ) )
+				if ( i > 0 )
 				{
-					return std::nullopt;
+					if ( at == end || *at != '.' )
+					{
+						return std::nullopt;
+					}
+					++at;
 				}
 				const auto [next, error] = std::from_chars( at, end, out.at( i ) );
 				if ( error != std::errc() || out.at( i ) < 0 || out.at( i ) > 255 )

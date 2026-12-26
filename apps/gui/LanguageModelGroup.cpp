@@ -72,7 +72,7 @@ namespace lexiglance::gui
 				QDir( fresh ).removeRecursively();
 				return QStringLiteral( "cannot unpack llama.cpp: " ) + QString::fromLocal8Bit( tar.readAllStandardError() ).trimmed();
 			}
-			QDir       parent( QFileInfo( directory.absolutePath() ).absolutePath() );
+			const QDir parent( QFileInfo( directory.absolutePath() ).absolutePath() );
 			const auto before = parent.entryList( QDir::Dirs | QDir::NoDotAndDotDot );
 			for ( const QString& release : before )
 			{

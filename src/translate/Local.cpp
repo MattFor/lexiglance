@@ -91,8 +91,14 @@ namespace lexiglance::translate
 
 	const LocalModel* localModel( std::string_view file )
 	{
-		const auto it = std::ranges::find( models, file, &LocalModel::file );
-		return it != models.end() ? &*it : nullptr;
+		for ( const LocalModel& model : models )
+		{
+			if ( model.file == file )
+			{
+				return &model;
+			}
+		}
+		return nullptr;
 	}
 
 	fs::path localModelPath( std::string_view file )

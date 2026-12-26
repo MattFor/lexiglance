@@ -287,7 +287,7 @@ namespace
 		elsewhere.translation.server.url = "http://evil.example/";
 		test::expect( gui::importedSettings( elsewhere, here ).anki.key.empty() && gui::importedSettings( elsewhere, here ).translation.server.key.empty() );
 	} );
-	QPushButton* button( const QWidget& in, const QString& text )
+	QPushButton*          button( const QWidget& in, const QString& text )
 	{
 		const auto all = in.findChildren<QPushButton*>();
 		const auto it  = std::ranges::find_if( all, [&]( const QPushButton* one ) { return one->text() == text && !one->isHidden(); } );
