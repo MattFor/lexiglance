@@ -378,17 +378,18 @@ namespace lexiglance::daemon
 		import_thread_  = {};
 	}
 
-	void Daemon::noteStartupProblem( std::string problem )
+	void Daemon::noteStartupProblem( std::string problem, std::string fix )
 	{
 		const std::scoped_lock lock( problems_mutex_ );
-		startup_problems_.push_back( std::move( problem ) );
+		startup_problems_.emplace_back( std::move( problem ), std::move( fix ) );
 	}
 
 #ifdef _WIN32
-	void Daemon::setAdministrator( bool elevated, bool run_as_administrator )
+	void Daemon::setAdministrator( bool elevated, bool run_as_administrator, std::string program )
 	{
 		elevated_             = elevated;
 		run_as_administrator_ = run_as_administrator;
+		program_              = std::move( program );
 	}
 #endif
 
@@ -1580,6 +1581,11 @@ namespace lexiglance::daemon
 
 	void Daemon::updateLoop( const std::stop_token& stop )
 	{
+		// It starts programs; the daemon that made way for this one started a look for updates.
+		if ( process::guarded() )
+		{
+			return;
+		}
 		thread::setName( "lg-update" );
 		using namespace std::chrono_literals;
 		// Not while everything starts; then at most every hour, when nobody has touched the keyboard or mouse for a few
@@ -1905,7 +1911,8 @@ namespace lexiglance::daemon
 				return fail( "{}", e.what() );
 			}
 		}();
-		if ( job.delete_source )
+		// Any program of the user can ask for an import: only what was downloaded for one goes.
+		if ( job.delete_source && paths::isDownload( job.path ) )
 		{
 			std::error_code ec;
 			std::filesystem::remove( job.path, ec );
@@ -1955,8 +1962,12 @@ namespace lexiglance::daemon
 		out.field( "pid", static_cast<std::int64_t>( ::getpid() ) );
 		// Which copy of Lexiglance this is (the AppImage it came from, else this executable), for the settings application
 		// of the installed copy to replace another copy's daemon with its own.
+#ifdef _WIN32
+		out.field( "program", program_.empty() ? process::executable().string() : program_ );
+#else
 		const char* appimage = std::getenv( "APPIMAGE" );
 		out.field( "program", appimage != nullptr && *appimage != '\0' ? std::string( appimage ) : process::executable().string() );
+#endif
 		out.field( "uptime", std::chrono::duration_cast<std::chrono::seconds>( std::chrono::steady_clock::now() - started_ ).count() );
 		out.field( "backend", backend_ ? backend_->name() : std::string_view( "none" ) );
 #ifdef _WIN32

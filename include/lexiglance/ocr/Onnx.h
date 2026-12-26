@@ -51,6 +51,10 @@ namespace lexiglance::ocr
 	// looks for it to offer installing the thing rather than a page to go to.
 	inline constexpr std::string_view vc_runtime_absent = "the Microsoft Visual C++ Redistributable";
 
+	// ONNX Runtime is there, but not in the folder a guarded daemon loads it from (process::guard()): the health report
+	// offers to set up Run as administrator again.
+	inline constexpr std::string_view runtime_not_approved = "ONNX Runtime was downloaded after Run as administrator was turned on";
+
 	// Whether a failure to load PaddleOCR is one the user can act on, rather than one of the states above. Such a
 	// reason is worth reporting in place of a fallback engine's own, which would otherwise hide it behind a download
 	// that would not help.

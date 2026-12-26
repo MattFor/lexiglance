@@ -7,6 +7,7 @@
 #include <lexiglance/core/Version.h>
 #include <lexiglance/ipc/Socket.h>
 
+#include <array>
 #include <atomic>
 #include <csignal>
 #include <cstdlib>
@@ -18,6 +19,7 @@
 #include <span>
 #include <string_view>
 #include <thread>
+#include <vector>
 
 #ifdef _WIN32
 	#include "Elevation.h"
@@ -166,10 +168,17 @@ namespace
 	// lexiglanced --run-as-administrator on|off|status [<account>]: what Overview -> Startup -> Run as administrator does
 	// (Elevation.h). "on" runs as administrator; <account> (a SID) is the user it is for, since Windows may have given
 	// the rights to another account (an administrator's password typed in for a standard user). Exit code 0 once done,
-	// 3 when the rights went to another account.
+	// 3 when the rights went to another account, 4 when it is off but deleting the copy takes administrator rights.
 	int runAsAdministrator( std::string_view request, std::string_view account )
 	{
 		namespace elevation = lg::daemon::elevation;
+		// The daemon that runs from the copy keeps its files in use.
+		const auto quit = [] {
+			if ( auto client = lg::ipc::Client::connect( lg::paths::ipcEndpoint(), std::chrono::milliseconds( 1500 ) ) )
+			{
+				( void )client->call( "shutdown" );
+			}
+		};
 		if ( request == "status" )
 		{
 			const auto program = elevation::taskProgram();
@@ -183,7 +192,18 @@ namespace
 		}
 		if ( request == "off" )
 		{
-			if ( const auto removed = elevation::remove(); !removed )
+			auto            removed = elevation::remove();
+			std::error_code ec;
+			if ( removed && std::filesystem::exists( elevation::copy().parent_path(), ec ) )
+			{
+				if ( !elevation::administrator() )
+				{
+					return 4;
+				}
+				quit();
+				removed = elevation::removeCopy();
+			}
+			if ( !removed )
 			{
 				std::println( stderr, "{}", removed.error().message );
 				return 1;
@@ -197,12 +217,13 @@ namespace
 				std::println( stderr, "administrator rights were given to another account ({}), not to {}", elevation::userSid(), account );
 				return 3;
 			}
-			if ( !elevation::elevated() )
+			if ( !elevation::administrator() )
 			{
 				std::println( stderr, "setting it up takes administrator rights: run this as administrator" );
 				return 1;
 			}
-			if ( const auto installed = elevation::install( lg::process::executable() ); !installed )
+			quit();
+			if ( const auto installed = elevation::install(); !installed )
 			{
 				std::println( stderr, "{}", installed.error().message );
 				return 1;
@@ -213,8 +234,8 @@ namespace
 		return 2;
 	}
 
-	// Run as administrator is set up for this program and this daemon runs without those rights (started at login, by
-	// the settings application or a --replace): it starts the scheduled task and makes way for the daemon that starts.
+	// Run as administrator is set up and this daemon runs without those rights (started at login, by the settings
+	// application or a --replace): it starts the scheduled task and makes way for the daemon that starts.
 	// True once that one runs; otherwise `problem` says why it did not, and this daemon runs as it is.
 	bool handOver( lg::process::InstanceLock& lock, std::string& problem )
 	{
@@ -224,6 +245,11 @@ namespace
 		// Quick as a rule; at login the Task Scheduler can take its time.
 		if ( started && waitUntil( [] { return socketAnswers(); }, std::chrono::seconds( 20 ) ) )
 		{
+			// That one starts no program (process::guard()), so the look for a newer version is this one's.
+			if ( const auto settings = lg::process::sibling( "lexiglance" ); !settings.empty() )
+			{
+				( void )lg::process::startDetached( settings, std::array<std::string, 1>{ "--background-update" } );
+			}
 			return true;
 		}
 		problem = started ? std::string( "the scheduled task did not start it within 20 seconds" ) : started.error().message;
@@ -236,14 +262,34 @@ namespace
 	int run( std::span<char*> argv )
 	{
 #ifdef _WIN32
+		namespace elevation = lg::daemon::elevation;
+		// The copy Run as administrator's task starts (Elevation.h): with administrator rights, only to start itself
+		// again without them. Before anything else, as its environment is still one other programs can change.
+		std::error_code same_error;
+		const bool      approved = std::filesystem::equivalent( elevation::copy(), lg::process::executable(), same_error );
+		const bool      elevated = lg::process::elevated( static_cast<int>( GetCurrentProcessId() ) );
+		// The user's own program, which the copy was made of.
+		std::string program;
+		if ( approved )
+		{
+			lg::process::guard();
+			if ( argv.size() != 3 || std::string_view( argv[1] ) != "--from-task" || !elevated )
+			{
+				return 2;
+			}
+			program = argv[2];
+			if ( elevation::administrator() )
+			{
+				return elevation::startLowered( std::array<std::string, 2>{ "--from-task", program } ) ? 0 : 1;
+			}
+			argv = argv.first( 1 );
+		}
 		attachConsole();
 		// lexiglanced --run-as-administrator on|off|status [<account>] does only that.
 		if ( argv.size() >= 3 && std::string_view( argv[1] ) == "--run-as-administrator" )
 		{
 			return runAsAdministrator( argv[2], argv.size() >= 4 ? std::string_view( argv[3] ) : std::string_view() );
 		}
-		// Started by Run as administrator's scheduled task, which does not start it again whatever it runs as.
-		bool from_task = false;
 #endif
 		bool verbose = false;
 		bool replace = false;
@@ -265,7 +311,7 @@ namespace
 #ifdef _WIN32
 			else if ( arg == "--from-task" )
 			{
-				from_task = true;
+				// The task of a version before 1.7.0, which started this program itself.
 			}
 #endif
 			else
@@ -274,6 +320,28 @@ namespace
 				return arg == "--help" || arg == "-h" ? 0 : 2;
 			}
 		}
+#ifdef _WIN32
+		// Every program of the user can change this one, or steer it: it does not keep administrator rights that they
+		// lack.
+		if ( elevation::raised() )
+		{
+			std::vector<std::string> arguments;
+			if ( replace )
+			{
+				arguments.emplace_back( "--replace" );
+			}
+			if ( verbose )
+			{
+				arguments.emplace_back( "--verbose" );
+			}
+			if ( !elevation::startUnelevated( lg::process::executable(), arguments ) )
+			{
+				std::println( stderr, "Lexiglance can't give up the administrator rights it was started with: start it without them" );
+				return 1;
+			}
+			return 0;
+		}
+#endif
 
 		// Tesseract parallelises with OpenMP; one thread keeps OCR from competing with games.
 #ifdef _WIN32
@@ -322,16 +390,34 @@ namespace
 			return 1;
 		}
 #ifdef _WIN32
-		// Run as administrator, set up for this program (Elevation.h): a daemon without those rights makes way for one
-		// with them.
-		const bool      elevated = lg::daemon::elevation::elevated();
-		const auto      task     = lg::daemon::elevation::taskProgram();
-		std::error_code same_error;
-		const bool      task_here = task && !task->empty() && std::filesystem::equivalent( *task, lg::process::executable(), same_error );
-		std::string     elevation_problem;
-		if ( task_here && !elevated && !from_task && handOver( lock, elevation_problem ) )
+		// Run as administrator, set up (Elevation.h): a daemon without those rights makes way for the approved copy,
+		// which does not know of a home other than the user's.
+		std::string elevation_problem;
+		bool        run_as_administrator = approved;
+		if ( const auto task = elevation::taskProgram(); !approved && std::getenv( "LEXIGLANCE_HOME" ) == nullptr && task && !task->empty() )
 		{
-			return 0;
+			run_as_administrator = *task == elevation::copy();
+			if ( !run_as_administrator )
+			{
+				// A version before 1.7.0 set it up, to start a program that others can change with administrator rights.
+				const auto removed   = elevation::remove();
+				run_as_administrator = !removed;
+				elevation_problem    = removed ? "Run as administrator was turned off: from this version on it runs a protected copy of Lexiglance, which Windows asks about once. Click Run as administrator to turn it on again."
+				                               : std::format( "Run as administrator was set up by an older version in a way that isn't safe, and couldn't be turned off ({}). Turn it off in Overview -> Startup.", removed.error().message );
+			}
+			else if ( !elevated && !elevation::copyIsCurrent() )
+			{
+				elevation_problem = "Lexiglance was updated, so it doesn't run as administrator until Windows is asked about the new version. Click Run as administrator.";
+			}
+			else if ( !elevated )
+			{
+				std::string problem;
+				if ( handOver( lock, problem ) )
+				{
+					return 0;
+				}
+				elevation_problem = std::format( "Run as administrator is on, but Lexiglance couldn't start as administrator ({}), so the trigger does nothing over programs that run as administrator. Click Run as administrator to set it up again.", problem );
+			}
 		}
 #endif
 		// Only the daemon that runs writes the log (and rotates it when it has grown too large).
@@ -356,19 +442,11 @@ namespace
 #ifdef _WIN32
 		if ( elevated )
 		{
-			lg::log::info( "running as administrator{}", from_task ? " (started by the scheduled task of Run as administrator)" : "" );
-		}
-		else if ( from_task )
-		{
-			elevation_problem = "the scheduled task started it without administrator rights, which this account does not have";
+			lg::log::info( "running as administrator{}", approved ? std::format( " (the copy of {} that Windows was asked about)", program ) : std::string() );
 		}
 		if ( !elevation_problem.empty() )
 		{
-			lg::log::warn( "run as administrator: {}; running without administrator rights", elevation_problem );
-		}
-		else if ( task && !task->empty() && !task_here )
-		{
-			lg::log::info( "run as administrator is set up for another copy ({}); this one runs without administrator rights", task->string() );
+			lg::log::warn( "{}", elevation_problem );
 		}
 #endif
 
@@ -397,12 +475,10 @@ namespace
 			daemon.noteStartupProblem( std::format( "Lexiglance couldn't read the settings file ({}), so it's using the defaults. {}", config_problem, broken_config.empty() ? std::string( "Fix or delete the file, then restart Lexiglance." ) : std::format( "The file was moved to {}. To get your settings back, fix it, rename it back to config.json and restart Lexiglance.", broken_config.string() ) ) );
 		}
 #ifdef _WIN32
-		daemon.setAdministrator( elevated, task_here );
+		daemon.setAdministrator( elevated, run_as_administrator, program );
 		if ( !elevation_problem.empty() )
 		{
-			daemon.noteStartupProblem( std::format( "Run as administrator is on, but Lexiglance couldn't start as administrator ({}), so the trigger does nothing over programs that run as administrator. To set it "
-			                                        "up again, turn Run as administrator off and on in Overview -> Startup.",
-			                                        elevation_problem ) );
+			daemon.noteStartupProblem( elevation_problem, "run-as-administrator" );
 		}
 #endif
 		if ( !backend_problem.empty() )

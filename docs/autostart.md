@@ -32,17 +32,46 @@ over it, a rebuild) switches to the new version by itself: the daemon within two
 
 While a program that runs as administrator is in front (many games and their launchers do), Windows keeps its keys
 and clicks from programs that do not, so the trigger does nothing over it; Health names such programs. **Overview ->
-Run as administrator** makes the daemon run as administrator too. Windows asks once, when it is turned on: that sets
-up a scheduled task, `Lexiglance as administrator (<user>)`, which starts `lexiglanced.exe --from-task` with the
-highest privileges. From then on a daemon started without them (by the autostart above, the settings application or
-`lexiglanced --replace`) starts that task and makes way for the daemon it starts, with no prompt. The settings
-application itself runs as before.
+Run as administrator** makes the trigger work there too. Windows asks once, when it is turned on. That:
 
-The task starts on demand only, as you, in your session. You may start and delete it, but changing the task takes an
-administrator. The program it starts is in your own folder, so any program that runs as you can replace it and become
-administrator without a prompt: turn the option on only while you need it. Turning the option off, uninstalling, or
-`lexiglanced --run-as-administrator off` deletes it;
-`lexiglanced --run-as-administrator status` shows what it starts.
+- copies `lexiglanced.exe`, its libraries and ONNX Runtime (when it is downloaded) to
+  `%ProgramFiles%\Lexiglance as administrator\<account>`, which only administrators can change;
+- sets up a scheduled task, `Lexiglance as administrator (<user>)`, which starts that copy with the highest privileges.
+
+From then on a daemon started without them (by the autostart above, the settings application or `lexiglanced
+--replace`) starts that task and makes way for the daemon it starts, with no prompt. The settings application itself
+runs as before. The task starts on demand only, as its user, in that user's session. The user may start and delete it;
+to change it takes an administrator.
+
+After an update, or when ONNX Runtime is downloaded later, the copy is an old one. Lexiglance then runs without
+administrator rights (after an update) or without PaddleOCR and translation (without ONNX Runtime), and Health offers
+**Run as administrator**, which makes a new copy: Windows asks again. The same happens once when the option was set up
+by version 1.6.3 or older, whose task started the program in the user's own folder. The new version deletes that task.
+
+Turning the option off, uninstalling, or `lexiglanced --run-as-administrator off` deletes the task, and the copy too
+when Windows' prompt is approved. A copy that stays is not started by anything. `lexiglanced --run-as-administrator
+status` shows what the task starts.
+
+### What other programs can do with it
+
+Programs of the same user can change that user's files and environment, and send requests to the daemon. None of that
+gives them the rights of an administrator:
+
+- The copy uses its administrator rights only to start itself again without them. What stays is the high integrity
+  level, which is what Windows goes by for keys and for text on the screen. Files are read, written and deleted with the
+  rights of the user, wherever a link leads.
+- It takes nothing from the environment: Windows itself says where the folders of the user are.
+- It loads libraries only from its own folder, from Windows, and from a Tesseract installed in `%ProgramFiles%`.
+- It starts no program. Formats that Windows cannot play stay silent, and the settings application and the daemon that
+  makes way look for updates in its place.
+- Developer mode is off, and keys typed into a program that runs as administrator are not recorded for a shortcut.
+- A daemon in any other folder does not keep administrator rights: it starts itself again without them. This does not
+  apply where User Account Control is off, as every program is an administrator there.
+
+What vouches for the copy is the approved prompt: Windows asks about the program that is in the user's folder at that
+moment. Lexiglance is not signed, so approve the prompt only on a computer that is trusted. The daemon still reads files
+that other programs can change (settings, dictionaries, models) at the high integrity level, so leave the option off
+where no program needs it.
 
 ## systemd (user service)
 

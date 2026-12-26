@@ -46,9 +46,10 @@ namespace lexiglance::platform
 			std::vector<std::filesystem::path> directories;
 			for ( const wchar_t* variable : { L"ProgramFiles", L"ProgramFiles(x86)", L"LOCALAPPDATA" } )
 			{
-				if ( auto base = environmentPath( variable ); !base.empty() )
+				const bool own = variable == std::wstring_view( L"LOCALAPPDATA" );
+				if ( auto base = environmentPath( variable ); !base.empty() && !( own && process::guarded() ) )
 				{
-					directories.push_back( variable == std::wstring_view( L"LOCALAPPDATA" ) ? base / "Programs" / "Tesseract-OCR" : base / "Tesseract-OCR" );
+					directories.push_back( own ? base / "Programs" / "Tesseract-OCR" : base / "Tesseract-OCR" );
 				}
 			}
 			return directories;

@@ -86,6 +86,11 @@ statically and tested under wine.
   certificate store.
 - The settings application downloads PaddleOCR with ONNX Runtime for Windows; Tesseract is used when it is installed
   (the UB Mannheim installer puts it in `Program Files\Tesseract-OCR`).
+- [Run as administrator](autostart.md#run-as-administrator-windows) (`apps/daemon/Elevation.h`) starts a protected copy
+  of the daemon from `%ProgramFiles%`. That daemon is guarded (`process::guard()`): `process::run()` and
+  `process::startDetached()` refuse, and ONNX Runtime loads from beside the copy (`paths::onnxRuntimeDir()`). New code
+  in the daemon that starts a program or loads a library has to go through these. `LEXIGLANCE_HOME` does not reach the
+  copy, so a daemon with a home of its own does not use the option.
 - Windows cannot delete or replace a file that is mapped. A dictionary removed or updated while the daemon has it open
   is renamed aside and deleted once nothing maps it any more.
 - Pango's Windows font map takes a single family, not a list: the popup uses the first installed family of its list (Yu

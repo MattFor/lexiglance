@@ -381,11 +381,16 @@ FunctionEnd
 
 Section "Uninstall"
     Call un.StopRunning
-    ; Run as administrator's scheduled task goes too, not left starting a program that is gone. Its user may delete it,
-    ; so this needs no administrator rights either.
+    ; Run as administrator's scheduled task goes too, not left starting a program nobody updates. Its user may delete
+    ; it; the copy it started (exit code 4: still there) only an administrator, so Windows asks. Declined, or without
+    ; questions, the copy stays: nothing starts it.
     ${If} ${FileExists} "$INSTDIR\bin\lexiglanced.exe"
         nsExec::Exec '"$INSTDIR\bin\lexiglanced.exe" --run-as-administrator off'
         Pop $0
+        ${If} $0 == 4
+        ${AndIfNot} ${Silent}
+            ExecShellWait "runas" "$INSTDIR\bin\lexiglanced.exe" "--run-as-administrator off" SW_HIDE
+        ${EndIf}
     ${EndIf}
     SetShellVarContext current
     Delete "$SMPROGRAMS\Lexiglance.lnk"

@@ -54,13 +54,14 @@ namespace lexiglance::daemon
 		// Thread-safe.
 		void requestQuit();
 
-		// Something that went wrong before the daemon ran (e.g. an unreadable configuration), for the health report.
-		void noteStartupProblem( std::string problem );
+		// Something that went wrong before the daemon ran (e.g. an unreadable configuration), for the health report, and
+		// the settings application's action that puts it right, if any.
+		void noteStartupProblem( std::string problem, std::string fix = {} );
 
 #ifdef _WIN32
-		// Whether this daemon runs as administrator, and whether Run as administrator is set up for its program
-		// (Elevation.h), for the status. Before run().
-		void setAdministrator( bool elevated, bool run_as_administrator );
+		// Whether this daemon runs as administrator, whether Run as administrator is set up, and the user's own program
+		// where this is its approved copy (Elevation.h), for the status. Before run().
+		void setAdministrator( bool elevated, bool run_as_administrator, std::string program );
 #endif
 
 	private:
@@ -352,14 +353,16 @@ namespace lexiglance::daemon
 		std::atomic<std::chrono::steady_clock::rep> capture_busy_since_{ 0 };
 		std::atomic<std::chrono::steady_clock::rep> render_busy_since_{ 0 };
 #ifdef _WIN32
-		bool elevated_             = false;
-		bool run_as_administrator_ = false;
+		bool        elevated_             = false;
+		bool        run_as_administrator_ = false;
+		std::string program_;
 #endif
-		mutable std::mutex                    problems_mutex_;
-		std::vector<std::string>              startup_problems_;
-		std::vector<std::string>              load_errors_;
-		std::string                           last_capture_;
-		std::chrono::steady_clock::time_point last_capture_time_;
+		mutable std::mutex problems_mutex_;
+		// Each with its fix.
+		std::vector<std::pair<std::string, std::string>> startup_problems_;
+		std::vector<std::string>                         load_errors_;
+		std::string                                      last_capture_;
+		std::chrono::steady_clock::time_point            last_capture_time_;
 		// Problems made up by developer mode (debug.simulate), by name and as checks.
 		std::vector<std::string>   simulated_names_;
 		std::vector<health::Check> simulated_;

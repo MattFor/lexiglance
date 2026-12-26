@@ -5,6 +5,7 @@
 
 #include <lexiglance/core/Log.h>
 #include <lexiglance/core/Paths.h>
+#include <lexiglance/core/Process.h>
 #include <lexiglance/core/Report.h>
 #include <lexiglance/core/Utf8.h>
 #include <lexiglance/language/Language.h>
@@ -110,6 +111,10 @@ namespace lexiglance::daemon
 
 	Result<> Daemon::developerMode() const
 	{
+		if ( process::guarded() )
+		{
+			return fail( "developer mode is off while Lexiglance runs as administrator: it would show other programs what the ones that run as administrator show" );
+		}
 		if ( config()->developer )
 		{
 			return {};

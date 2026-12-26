@@ -342,7 +342,7 @@ namespace lexiglance::daemon
 			models_.erase( it );
 		}
 		const auto started = std::chrono::steady_clock::now();
-		auto       loaded  = translate::Model::load( path, precision, paths::ocrDir() / "runtime", threads() );
+		auto       loaded  = translate::Model::load( path, precision, paths::onnxRuntimeDir(), threads() );
 		if ( !loaded )
 		{
 			return fail( "the {} translation model does not load: {}", language.name(), loaded.error().message );
@@ -573,11 +573,14 @@ namespace lexiglance::daemon
 		if ( !bad.empty() )
 		{
 			// Windows without Microsoft's runtime, which ONNX Runtime needs: installing that is the fix, not the model.
-			const bool runtime = std::ranges::any_of( bad, []( const std::string& reason ) { return reason.contains( ocr::vc_runtime_absent ); } );
-			check.status       = health::Severity::Error;
-			check.detail       = runtime ? std::format( "Translation doesn't work: {}.", join( bad, "; " ) )
-			                             : std::format( "Translation doesn't work for {}. Download the model again.", join( bad, "; " ) );
-			check.fix          = runtime ? "install-vcredist" : "download-translation";
+			const auto because  = [&]( std::string_view cause ) { return std::ranges::any_of( bad, [&]( const std::string& reason ) { return reason.contains( cause ); } ); };
+			const bool runtime  = because( ocr::vc_runtime_absent );
+			const bool approval = because( ocr::runtime_not_approved );
+			check.status        = health::Severity::Error;
+			check.detail        = runtime || approval ? std::format( "Translation doesn't work: {}.", join( bad, "; " ) )
+			                                          : std::format( "Translation doesn't work for {}. Download the model again.", join( bad, "; " ) );
+			check.fix           = runtime ? "install-vcredist" : approval ? "run-as-administrator"
+			                                                              : "download-translation";
 		}
 		else if ( !engine_problem.empty() )
 		{

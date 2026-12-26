@@ -49,11 +49,15 @@ observed, so the window under the pointer still scrolls while it changes the loo
 ### Run as administrator
 
 A game that runs as administrator keeps its keys and clicks from programs that do not, so Lexiglance never sees the
-trigger over it. **Overview -> Run as administrator** (off unless you turn it on) runs the daemon as administrator
-too ([how](autostart.md#run-as-administrator-windows)). It does nothing more with those rights: the same passive means
-as in the table above, no process opened, no hook and no input made. They only let Windows pass it the keys it already
-sees over every other window. The option also weakens Windows' own prompt for other programs that run as you
-([why](autostart.md#run-as-administrator-windows)).
+trigger over it. **Overview -> Run as administrator** (off by default) starts the daemon at the same level as such a
+game ([how](autostart.md#run-as-administrator-windows)). It does nothing more there: the same passive means as in the
+table above, no hook and no input made. Windows only passes it the keys that it already sees over every other window.
+With the option off or on, Lexiglance asks Windows for the level of the program in front, to name such a game in Health
+and not to record its keys (`PROCESS_QUERY_LIMITED_INFORMATION`, which gives no access to its memory or input).
+
+An anti-cheat sees a program in `%ProgramFiles%\Lexiglance as administrator`, at high integrity but without the rights
+of an administrator: it has no privileges to debug or change another program, loads libraries only from its own folder
+and from Windows, and starts no program.
 
 ### Keeping the wheel from the window underneath
 

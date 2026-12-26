@@ -199,9 +199,9 @@ namespace lexiglance::daemon
 
 		{
 			const std::scoped_lock lock( problems_mutex_ );
-			for ( const auto& problem : startup_problems_ )
+			for ( const auto& [problem, fix] : startup_problems_ )
 			{
-				checks.push_back( { .id = "startup", .title = "Start-up", .status = Severity::Error, .detail = problem } );
+				checks.push_back( { .id = "startup", .title = "Start-up", .status = Severity::Error, .detail = problem, .fix = fix } );
 			}
 		}
 

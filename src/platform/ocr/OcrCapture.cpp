@@ -3727,7 +3727,7 @@ namespace lexiglance::platform
 		std::string paddle_error;
 		if ( options.engine != config::OcrEngine::Tesseract )
 		{
-			auto loaded = ocr::PaddleOcr::load( paths::ocrDir() / "paddle", paths::ocrDir() / "runtime", 4, options.languages );
+			auto loaded = ocr::PaddleOcr::load( paths::ocrDir() / "paddle", paths::onnxRuntimeDir(), 4, options.languages );
 			if ( loaded )
 			{
 				paddle = std::move( *loaded );

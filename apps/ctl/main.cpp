@@ -937,7 +937,7 @@ namespace
 		// The precision the settings ask for of this language, or the other one when only that is downloaded.
 		const auto wanted    = lg::translate::precisionNamed( settings ? settings->translation.modelFor( language->code() ) : std::string_view() );
 		const auto directory = lg::paths::translationDir() / lg::translate::inUse( *language, lg::paths::translationDir() ).directory();
-		auto       model     = lg::translate::Model::load( directory, lg::translate::downloaded( directory, wanted ).value_or( wanted ), lg::paths::ocrDir() / "runtime", 4 );
+		auto       model     = lg::translate::Model::load( directory, lg::translate::downloaded( directory, wanted ).value_or( wanted ), lg::paths::onnxRuntimeDir(), 4 );
 		if ( !model )
 		{
 			std::println( stderr, "error: {} (download it in the settings application: Translation page)", model.error().message );
@@ -1092,7 +1092,7 @@ namespace
 			std::println( stderr, "error: expected a binary PPM image (magick input.png output.ppm)" );
 			return 1;
 		}
-		auto ocr = lg::ocr::PaddleOcr::load( lg::paths::ocrDir() / "paddle", lg::paths::ocrDir() / "runtime", 4 );
+		auto ocr = lg::ocr::PaddleOcr::load( lg::paths::ocrDir() / "paddle", lg::paths::onnxRuntimeDir(), 4 );
 		if ( !ocr )
 		{
 			std::println( stderr, "error: {}", ocr.error().message );

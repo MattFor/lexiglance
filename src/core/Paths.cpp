@@ -1,6 +1,7 @@
 #include <lexiglance/core/Paths.h>
 
 #include <lexiglance/core/Hash.h>
+#include <lexiglance/core/Process.h>
 
 #include <algorithm>
 #include <cctype>
@@ -137,6 +138,28 @@ namespace lexiglance::paths
 	fs::path ocrDir()
 	{
 		return dataDir() / "ocr";
+	}
+
+	fs::path onnxRuntimeDir()
+	{
+		return ( process::guarded() ? process::executable().parent_path() : ocrDir() ) / "runtime";
+	}
+
+	fs::path downloadsDir()
+	{
+		return cacheDir() / "downloads";
+	}
+
+	fs::path addonDictionariesDir()
+	{
+		return dataDir() / "language-addon-dictionaries";
+	}
+
+	bool isDownload( const fs::path& file )
+	{
+		std::error_code ec;
+		const fs::path  parent = fs::canonical( file, ec ).parent_path();
+		return !parent.empty() && ( parent == fs::canonical( downloadsDir(), ec ) || parent == fs::canonical( addonDictionariesDir(), ec ) );
 	}
 
 	fs::path translationDir()

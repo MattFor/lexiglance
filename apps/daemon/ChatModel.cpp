@@ -2,6 +2,7 @@
 
 #include <lexiglance/core/Json.h>
 #include <lexiglance/core/Log.h>
+#include <lexiglance/core/Process.h>
 #include <lexiglance/net/Http.h>
 #include <lexiglance/translate/Local.h>
 
@@ -90,6 +91,11 @@ namespace lexiglance::daemon
 	{
 		const auto model   = file( settings_ );
 		const auto program = runner();
+		// Other programs can change it (process::guard()).
+		if ( process::guarded() )
+		{
+			return fail( "a model on this computer can't run while Lexiglance runs as administrator" );
+		}
 		if ( model.empty() )
 		{
 			return fail( "the model file {} is not there (Translation page)", settings_.file.empty() ? "to translate with" : settings_.file );

@@ -1,5 +1,8 @@
 #include <lexiglance/ocr/Onnx.h>
 
+#include <lexiglance/core/Paths.h>
+#include <lexiglance/core/Process.h>
+
 #include <onnxruntime_c_api.h>
 
 #include <array>
@@ -105,7 +108,9 @@ namespace lexiglance::ocr
 			}
 			if ( entry.error.empty() )
 			{
-				entry.error = runtime_absent;
+				std::error_code ec;
+				const bool      waiting = process::guarded() && std::filesystem::exists( paths::ocrDir() / "runtime" / library_names.front(), ec );
+				entry.error             = waiting ? std::format( "{}, so it isn't loaded. Click Run as administrator to add it: Windows asks once more", runtime_not_approved ) : std::string( runtime_absent );
 			}
 			return entry;
 		}

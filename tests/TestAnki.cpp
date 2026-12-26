@@ -4,8 +4,12 @@
 #include "Audio.h"
 
 #include <lexiglance/core/Md5.h>
+#include <lexiglance/core/Process.h>
 
+#include <cstdlib>
+#include <filesystem>
 #include <format>
+#include <fstream>
 #include <memory>
 #include <string>
 
@@ -99,6 +103,32 @@ namespace
 			test::expect( !audio( start ) );
 		}
 		test::expect( !daemon::isAudio( "" ) && !daemon::isAudio( "RIFF" ) );
+	} );
+
+	const test::Registrar audio_guarded( "guarded: no player from PATH", [] {
+		namespace fs          = std::filesystem;
+		const fs::path folder = test::scratch( "audio-path" );
+#ifdef _WIN32
+		const fs::path player = folder / "ffplay.exe";
+#else
+		const fs::path player = folder / "ffplay";
+#endif
+		std::ofstream( player ) << "x";
+		fs::permissions( player, fs::perms::owner_all );
+		const std::string before = std::getenv( "PATH" ) != nullptr ? std::getenv( "PATH" ) : "";
+		const auto        set    = []( const std::string& value ) {
+#ifdef _WIN32
+			( void )_putenv_s( "PATH", value.c_str() );
+#else
+			( void )::setenv( "PATH", value.c_str(), 1 );
+#endif
+		};
+		set( folder.string() );
+		test::expectEqual( daemon::audioPlayer(), std::string( "ffplay" ) );
+		lexiglance::process::guard();
+		test::expectEqual( daemon::audioPlayer(), std::string() );
+		lexiglance::process::guard( false );
+		set( before );
 	} );
 
 } // namespace

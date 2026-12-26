@@ -52,9 +52,13 @@ namespace lexiglance::gui::administrator
 			return sid;
 		}
 
-		// The daemon program with `arguments`, as administrator: Windows asks first. `done` gets its exit code, or -1 and
-		// why it did not run.
-		void runElevated( QWidget* owner, const QString& arguments, const std::function<void( int, const QString& )>& done )
+		// What `--run-as-administrator off` exits with once the option is off, but its copy of the program is still there:
+		// deleting that takes administrator rights.
+		constexpr int copy_left = 4;
+
+		// Starts the daemon program with `arguments` as administrator: Windows asks first. Null when it does not start
+		// (GetLastError()).
+		HANDLE startElevated( const QWidget* owner, const QString& arguments )
 		{
 			const std::wstring program    = QDir::toNativeSeparators( daemonExecutable() ).toStdWString();
 			const std::wstring parameters = arguments.toStdWString();
@@ -67,15 +71,21 @@ namespace lexiglance::gui::administrator
 			info.lpParameters = parameters.c_str();
 			info.nShow        = SW_HIDE;
 			// Returns once Windows' prompt was answered.
-			if ( ShellExecuteExW( &info ) == FALSE || info.hProcess == nullptr )
+			return ShellExecuteExW( &info ) == FALSE ? nullptr : info.hProcess;
+		}
+
+		// startElevated(), then `done` with its exit code, or -1 and why it did not run.
+		void runElevated( QWidget* owner, const QString& arguments, const std::function<void( int, const QString& )>& done )
+		{
+			const HANDLE process = startElevated( owner, arguments );
+			if ( process == nullptr )
 			{
 				const DWORD error = GetLastError();
 				done( -1, error == ERROR_CANCELLED ? QStringLiteral( "Windows didn't grant administrator rights, so nothing changed." ) : QStringLiteral( "Couldn't start %1 as administrator (error %2)." ).arg( daemonExecutable() ).arg( error ) );
 				return;
 			}
 			// Waited for without blocking the window; it takes a moment.
-			const HANDLE process = info.hProcess;
-			auto*        timer   = new QTimer( owner );
+			auto* timer = new QTimer( owner );
 			QObject::connect( timer, &QTimer::timeout, owner, [timer, process, done, ticks = 0]() mutable {
 				if ( WaitForSingleObject( process, 0 ) == WAIT_TIMEOUT && ++ticks < 600 )
 				{
@@ -140,11 +150,12 @@ namespace lexiglance::gui::administrator
 				done( {} );
 				return;
 			}
-			// A task this user may not delete (one set up by hand, say): as administrator then.
-			runElevated( owner, QStringLiteral( "--run-as-administrator off" ), [done]( int elevated_code, const QString& problem ) {
-				if ( elevated_code == 0 )
+			// The copy, or a task this user may not delete (one set up by hand, say): as administrator then.
+			const bool off = status == QProcess::NormalExit && code == copy_left;
+			runElevated( owner, QStringLiteral( "--run-as-administrator off" ), [done, off]( int elevated_code, const QString& problem ) {
+				if ( elevated_code == 0 || off )
 				{
-					log::info( "run as administrator: turned off" );
+					log::info( "run as administrator: turned off{}", elevated_code == 0 ? "" : "; the copy it ran stays, as nothing starts it" );
 					done( {} );
 					return;
 				}
@@ -158,9 +169,13 @@ namespace lexiglance::gui::administrator
 	{
 		QProcess process;
 		process.start( daemonExecutable(), { QStringLiteral( "--run-as-administrator" ), QStringLiteral( "off" ) } );
-		if ( process.waitForStarted( 3000 ) )
+		if ( process.waitForStarted( 3000 ) && process.waitForFinished( 10000 ) && process.exitCode() == copy_left )
 		{
-			process.waitForFinished( 10000 );
+			if ( const HANDLE elevated = startElevated( nullptr, QStringLiteral( "--run-as-administrator off" ) ); elevated != nullptr )
+			{
+				WaitForSingleObject( elevated, 10000 );
+				CloseHandle( elevated );
+			}
 		}
 	}
 

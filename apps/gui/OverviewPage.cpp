@@ -172,7 +172,7 @@ namespace lexiglance::gui
 			{
 				return QStringLiteral( "Lexiglance runs as administrator right now, because it was started that way." );
 			}
-			return QStringLiteral( "Only needed for games and programs that run as administrator. Windows asks once, when you turn it on." );
+			return QStringLiteral( "Only needed for games and programs that run as administrator. Windows asks when it is turned on, and again after each update." );
 		}
 
 		// The capture summary for its tile: what reads the screen on one line, what it is made of ("(PaddleOCR:

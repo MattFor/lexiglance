@@ -63,6 +63,22 @@ namespace lexiglance::process
 	// True once it is gone.
 	bool terminate( int pid, std::string_view name, std::chrono::milliseconds grace );
 
+	// This process is the daemon of Run as administrator (Windows; apps/daemon/Elevation.h), which every program of the
+	// user can send requests to: from now on it loads libraries only from its own folder and Windows', and starts no
+	// program, as others can change those. Before any other thread.
+	void guard( bool on = true );
+
+	[[nodiscard]] bool guarded() noexcept;
+
+#ifdef _WIN32
+	// Whether Windows keeps a process's keys and text from programs without administrator rights: it has them (high
+	// integrity), or does not let this one ask.
+	[[nodiscard]] bool elevated( int pid );
+
+	// One command line, each argument quoted as CommandLineToArgvW reads it back.
+	[[nodiscard]] std::wstring commandLine( const std::filesystem::path& program, std::span<const std::string> arguments );
+#endif
+
 	// The executable of this process.
 	[[nodiscard]] std::filesystem::path executable();
 
@@ -80,7 +96,7 @@ namespace lexiglance::process
 	[[nodiscard]] bool replacementReady( std::optional<std::filesystem::file_time_type>& seen );
 
 	// Starts `program` with `arguments` on its own: it is not waited for and outlives this process (no zombie is left
-	// behind either). False when it cannot be started.
+	// behind either). False when it cannot be started, and always when guarded().
 	bool startDetached( const std::filesystem::path& program, std::span<const std::string> arguments );
 
 	// A program that belongs to this one: its input and output are discarded, and it is killed with this object. When

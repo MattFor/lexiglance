@@ -3,6 +3,7 @@
 #include <lexiglance/core/Hash.h>
 #include <lexiglance/core/Md5.h>
 #include <lexiglance/core/Paths.h>
+#include <lexiglance/core/Process.h>
 #include <lexiglance/net/Http.h>
 
 #include <algorithm>
@@ -77,6 +78,11 @@ namespace lexiglance::daemon
 
 		std::optional<std::string> findProgram( std::string_view name )
 		{
+			// Others can put a program of that name there.
+			if ( process::guarded() )
+			{
+				return std::nullopt;
+			}
 			const char*            path = std::getenv( "PATH" );
 			const std::string_view directories( path != nullptr ? path : "/usr/local/bin:/usr/bin:/bin" );
 			for ( const auto part : std::views::split( directories, path_separator ) )
@@ -470,7 +476,7 @@ namespace lexiglance::daemon
 		auto command = playerCommand( file.string() );
 		if ( !command )
 		{
-			return fail( "Windows can't play this clip. Install ffmpeg or mpv for other formats." );
+			return fail( "{}", process::guarded() ? "Windows can't play this clip, and other players aren't used while Lexiglance runs as administrator." : "Windows can't play this clip. Install ffmpeg or mpv for other formats." );
 		}
 #else
 		auto command = playerCommand( file.string() );

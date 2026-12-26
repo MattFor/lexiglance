@@ -88,7 +88,25 @@ namespace lexiglance::process
 			return true;
 		}
 
+		bool is_guarded = false;
+
 	} // namespace
+
+	void guard( bool on )
+	{
+		is_guarded = on;
+#ifdef _WIN32
+		if ( on )
+		{
+			SetDefaultDllDirectories( LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32 );
+		}
+#endif
+	}
+
+	bool guarded() noexcept
+	{
+		return is_guarded;
+	}
 
 	InstanceLock::InstanceLock( fs::path file, bool temporary ) :
 		file_( std::move( file ) ),
@@ -306,6 +324,29 @@ namespace lexiglance::process
 		static const auto current = userOf( GetCurrentProcess() );
 		const auto        user    = userOf( process.get() );
 		return !user.empty() && user == current;
+	}
+
+	bool elevated( int pid )
+	{
+		const Handle process( OpenProcess( PROCESS_QUERY_LIMITED_INFORMATION, FALSE, static_cast<DWORD>( pid ) ) );
+		if ( !process )
+		{
+			return GetLastError() == ERROR_ACCESS_DENIED;
+		}
+		HANDLE token = nullptr;
+		if ( OpenProcessToken( process.get(), TOKEN_QUERY, &token ) == FALSE )
+		{
+			return GetLastError() == ERROR_ACCESS_DENIED;
+		}
+		const Handle                                                                       owner( token );
+		std::array<unsigned char, sizeof( TOKEN_MANDATORY_LABEL ) + SECURITY_MAX_SID_SIZE> buffer{};
+		DWORD                                                                              size = 0;
+		if ( GetTokenInformation( token, TokenIntegrityLevel, buffer.data(), static_cast<DWORD>( buffer.size() ), &size ) == FALSE )
+		{
+			return false;
+		}
+		PSID level = reinterpret_cast<const TOKEN_MANDATORY_LABEL*>( buffer.data() )->Label.Sid;
+		return *GetSidSubAuthority( level, static_cast<DWORD>( *GetSidSubAuthorityCount( level ) - 1 ) ) >= SECURITY_MANDATORY_HIGH_RID;
 	}
 
 	bool isRunning( int pid, std::string_view name )
@@ -698,42 +739,40 @@ namespace lexiglance::process
 #endif
 
 #ifdef _WIN32
-	namespace
+	std::wstring commandLine( const fs::path& program, std::span<const std::string> arguments )
 	{
-
-		// One command line, each argument quoted as CommandLineToArgvW reads it back.
-		std::wstring commandLine( const fs::path& program, std::span<const std::string> arguments )
-		{
-			const auto quoted = []( const std::wstring& argument ) {
-				std::wstring out         = L"\"";
-				std::size_t  backslashes = 0;
-				for ( const wchar_t c : argument )
-				{
-					if ( c == L'\\' )
-					{
-						++backslashes;
-						continue;
-					}
-					out.append( c == L'"' ? ( backslashes * 2 ) + 1 : backslashes, L'\\' );
-					backslashes = 0;
-					out.push_back( c );
-				}
-				out.append( backslashes * 2, L'\\' );
-				out.push_back( L'"' );
-				return out;
-			};
-			std::wstring line = quoted( program.wstring() );
-			for ( const std::string& argument : arguments )
+		const auto quoted = []( const std::wstring& argument ) {
+			std::wstring out         = L"\"";
+			std::size_t  backslashes = 0;
+			for ( const wchar_t c : argument )
 			{
-				line.append( L" " ).append( quoted( fs::path( std::u8string( argument.begin(), argument.end() ) ).wstring() ) );
+				if ( c == L'\\' )
+				{
+					++backslashes;
+					continue;
+				}
+				out.append( c == L'"' ? ( backslashes * 2 ) + 1 : backslashes, L'\\' );
+				backslashes = 0;
+				out.push_back( c );
 			}
-			return line;
+			out.append( backslashes * 2, L'\\' );
+			out.push_back( L'"' );
+			return out;
+		};
+		std::wstring line = quoted( program.wstring() );
+		for ( const std::string& argument : arguments )
+		{
+			line.append( L" " ).append( quoted( fs::path( std::u8string( argument.begin(), argument.end() ) ).wstring() ) );
 		}
-
-	} // namespace
+		return line;
+	}
 
 	bool startDetached( const fs::path& program, std::span<const std::string> arguments )
 	{
+		if ( guarded() )
+		{
+			return false;
+		}
 		std::wstring        line = commandLine( program, arguments );
 		STARTUPINFOW        startup{ .cb = sizeof( STARTUPINFOW ) };
 		PROCESS_INFORMATION started{};
@@ -748,6 +787,10 @@ namespace lexiglance::process
 
 	Child::Child( const fs::path& program, std::span<const std::string> arguments, std::span<const std::string> environment )
 	{
+		if ( guarded() )
+		{
+			return;
+		}
 		std::wstring line = commandLine( program, arguments );
 		// This process's own variables ("NAME=value", each ended by a null), then the added ones and another null.
 		std::wstring block;
@@ -828,6 +871,10 @@ namespace lexiglance::process
 
 	int run( const fs::path& program, std::span<const std::string> arguments, bool quiet )
 	{
+		if ( guarded() )
+		{
+			return -1;
+		}
 		std::wstring        line = commandLine( program, arguments );
 		STARTUPINFOW        startup{ .cb = sizeof( STARTUPINFOW ) };
 		PROCESS_INFORMATION started{};
@@ -875,6 +922,10 @@ namespace lexiglance::process
 
 	Child::Child( const fs::path& program, std::span<const std::string> arguments, std::span<const std::string> environment )
 	{
+		if ( guarded() )
+		{
+			return;
+		}
 		// Everything the child needs is made before fork: only async-signal-safe calls come between it and exec.
 		const std::string        path = program.string();
 		std::vector<std::string> owned( arguments.begin(), arguments.end() );
@@ -969,6 +1020,10 @@ namespace lexiglance::process
 
 	int run( const fs::path& program, std::span<const std::string> arguments, bool quiet )
 	{
+		if ( guarded() )
+		{
+			return -1;
+		}
 		// Everything the child needs is made before fork: only async-signal-safe calls come between it and exec.
 		const std::string        path = program.string();
 		std::vector<std::string> owned( arguments.begin(), arguments.end() );
@@ -1000,6 +1055,10 @@ namespace lexiglance::process
 
 	bool startDetached( const fs::path& program, std::span<const std::string> arguments )
 	{
+		if ( guarded() )
+		{
+			return false;
+		}
 		// Everything the child needs is made before fork: only async-signal-safe calls come between it and exec.
 		const std::string        path = program.string();
 		std::vector<std::string> owned( arguments.begin(), arguments.end() );

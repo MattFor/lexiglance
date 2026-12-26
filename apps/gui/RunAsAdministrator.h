@@ -18,11 +18,11 @@ namespace lexiglance::gui::administrator
 	[[nodiscard]] bool available();
 
 	// Sets it up (`on`) or removes it; `done` gets an error message, empty once done. Setting it up shows Windows'
-	// prompt for administrator rights; removing it asks only if it cannot be removed without them. `owner` keeps the
-	// work alive: `done` does not come once it is gone.
+	// prompt for administrator rights; removing it shows it to delete the copy of the program that ran, but is done
+	// without them too. `owner` keeps the work alive: `done` does not come once it is gone.
 	void set( QWidget* owner, bool on, const std::function<void( const QString& )>& done );
 
-	// Removes it at once, as uninstalling does, waiting a few seconds at most. Best effort.
+	// Removes it at once, as uninstalling does, waiting for Windows' prompt and then a few seconds at most. Best effort.
 	void removeNow();
 
 } // namespace lexiglance::gui::administrator

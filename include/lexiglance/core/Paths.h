@@ -20,6 +20,15 @@ namespace lexiglance::paths
 	[[nodiscard]] std::filesystem::path configFile();
 	[[nodiscard]] std::filesystem::path dictionariesDir();
 	[[nodiscard]] std::filesystem::path ocrDir();
+	// ONNX Runtime's library: below ocrDir(), but beside the program where it is guarded (process::guard()).
+	[[nodiscard]] std::filesystem::path onnxRuntimeDir();
+	// What the settings application downloads for the daemon to import.
+	[[nodiscard]] std::filesystem::path downloadsDir();
+	// Where the dictionaries of a language add-on wait for the daemon to import them: beside the other data, so that
+	// they get there by renaming.
+	[[nodiscard]] std::filesystem::path addonDictionariesDir();
+	// Whether `file` lies in one of those two itself, wherever `..` and links in it lead.
+	[[nodiscard]] bool isDownload( const std::filesystem::path& file );
 	// Offline translation models, a directory for each.
 	[[nodiscard]] std::filesystem::path translationDir();
 

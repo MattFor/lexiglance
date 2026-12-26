@@ -50,7 +50,7 @@ namespace lexiglance::gui
 		{
 			QString safe = name;
 			safe.replace( QRegularExpression( QStringLiteral( "[^A-Za-z0-9._-]" ) ), QStringLiteral( "_" ) );
-			return qs( ( paths::cacheDir() / "downloads" ).string() ) + "/" + safe + ".zip";
+			return qs( paths::downloadsDir().string() ) + "/" + safe + ".zip";
 		}
 
 		struct DictJob

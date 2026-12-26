@@ -163,12 +163,14 @@ namespace lexiglance::platform
 			// is a download to choose on the Scanning page.
 			const bool runtime    = ocr_state_.contains( ocr::vc_runtime_absent );
 			const bool permission = ocr_state_.contains( screen_permission_absent );
+			const bool approval   = ocr_state_.contains( ocr::runtime_not_approved );
 			out.push_back(
 					{ .id     = "ocr",
 					  .title  = "Text in images, games and videos (OCR)",
 					  .status = health::Severity::Error,
 					  .detail = ocr_state_,
 					  .fix    = runtime ? "install-vcredist" : permission ? "open-privacy-screen-recording"
+					                                 : approval           ? "run-as-administrator"
 					                                                      : "open-scanning" }
 			);
 		}

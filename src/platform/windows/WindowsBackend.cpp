@@ -8,6 +8,7 @@
 
 #include <lexiglance/config/Keys.h>
 #include <lexiglance/core/Log.h>
+#include <lexiglance/core/Process.h>
 
 #include <algorithm>
 #include <array>
@@ -209,30 +210,14 @@ namespace lexiglance::platform
 			return win32::narrow( std::filesystem::path( path ).stem().wstring() );
 		}
 
-		// Whether a process runs as administrator (elevated). One that does keeps its token from one that does not, so a
-		// token that cannot be read at all counts as well.
-		bool elevated( DWORD pid )
+		DWORD processInFront()
 		{
-			HANDLE process = OpenProcess( PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid );
-			if ( process == nullptr )
+			DWORD pid = 0;
+			if ( const HWND front = GetForegroundWindow(); front != nullptr )
 			{
-				return GetLastError() == ERROR_ACCESS_DENIED;
+				GetWindowThreadProcessId( front, &pid );
 			}
-			HANDLE token  = nullptr;
-			bool   answer = false;
-			if ( OpenProcessToken( process, TOKEN_QUERY, &token ) == FALSE )
-			{
-				answer = GetLastError() == ERROR_ACCESS_DENIED;
-			}
-			else
-			{
-				TOKEN_ELEVATION elevation{};
-				DWORD           size = 0;
-				answer               = GetTokenInformation( token, TokenElevation, &elevation, sizeof( elevation ), &size ) != FALSE && elevation.TokenIsElevated != 0;
-				CloseHandle( token );
-			}
-			CloseHandle( process );
-			return answer;
+			return pid;
 		}
 
 		std::string classOf( HWND window )
@@ -435,7 +420,7 @@ namespace lexiglance::platform
 				}
 				screen_ = createGdiScreen().value_or( nullptr );
 				loadDesktopSettings();
-				self_elevated_ = elevated( GetCurrentProcessId() );
+				self_elevated_ = process::elevated( static_cast<int>( GetCurrentProcessId() ) );
 				return {};
 			}
 
@@ -1261,17 +1246,13 @@ namespace lexiglance::platform
 				{
 					return;
 				}
-				DWORD pid = 0;
-				if ( const HWND front = GetForegroundWindow(); front != nullptr )
-				{
-					GetWindowThreadProcessId( front, &pid );
-				}
+				const DWORD pid = processInFront();
 				if ( pid == 0 || pid == front_process_ || pid == GetCurrentProcessId() )
 				{
 					return;
 				}
 				front_process_ = pid;
-				if ( !elevated( pid ) )
+				if ( !process::elevated( static_cast<int>( pid ) ) )
 				{
 					return;
 				}
@@ -1387,6 +1368,12 @@ namespace lexiglance::platform
 
 			void record( std::string name )
 			{
+				// Whoever asked gets the keys: not those typed into a program that runs as administrator, which Windows
+				// keeps from programs that do not.
+				if ( process::guarded() && process::elevated( static_cast<int>( processInFront() ) ) )
+				{
+					return;
+				}
 				if ( !name.empty() && !std::ranges::contains( recorded_, name ) )
 				{
 					recorded_.push_back( std::move( name ) );

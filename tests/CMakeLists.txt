@@ -22,6 +22,7 @@ add_executable(
     TestClassify.cpp
     TestCore.cpp
     TestDictionary.cpp
+    TestGuard.cpp
     TestHealth.cpp
     TestLanguage.cpp
     TestLanguageFiles.cpp
@@ -42,6 +43,17 @@ target_compile_definitions(
 target_link_libraries(
     lexiglance_tests PRIVATE lexiglance::core lexiglance::ocr
                              lexiglance::translate lexiglance::options)
+
+# Run as administrator, as far as it goes without administrator rights.
+if(WIN32)
+    target_sources(
+        lexiglance_tests
+        PRIVATE TestElevation.cpp ${PROJECT_SOURCE_DIR}/apps/daemon/Elevation.cpp)
+    target_include_directories(lexiglance_tests
+                               PRIVATE ${PROJECT_SOURCE_DIR}/apps/daemon)
+    target_link_libraries(lexiglance_tests PRIVATE ole32 oleaut32 taskschd
+                                                   advapi32)
+endif()
 
 # Popup rendering and the daemon's Anki helpers, when the daemon is built.
 if(LEXIGLANCE_BUILD_DAEMON)
