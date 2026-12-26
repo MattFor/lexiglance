@@ -46,7 +46,11 @@ namespace lexiglance::platform
 
 	std::string ChainCapture::problem() const
 	{
-		return mode_ != config::OcrMode::Off && !ocr_ ? ocr_state_ : std::string();
+		if ( mode_ == config::OcrMode::Off )
+		{
+			return {};
+		}
+		return ocr_ ? ocr_->problem() : ocr_state_;
 	}
 
 	bool ChainCapture::prefersOcr( const WindowInfo& window ) const

@@ -133,6 +133,14 @@ namespace
 		test::expect( lg::ocr::decodeCtc( probabilities, 7, 0, dictionary ).empty() && lg::ocr::decodeCtc( {}, 1, 4, dictionary ).empty() );
 	} );
 
+	const test::Registrar ocr_character_list( "ocr character list beside a model", [] {
+		const std::vector<std::string> expected{ "!", " ", "猫", "" };
+		test::expect( lg::ocr::characterList( "!\n \n猫\n\n" ) == expected );
+		test::expect( lg::ocr::characterList( "\xEF\xBB\xBF!\r\n \r\n猫\r\n" ) == std::vector<std::string>{ "!", " ", "猫" } );
+		test::expect( lg::ocr::characterList( "a\nb" ) == std::vector<std::string>{ "a", "b" } );
+		test::expect( lg::ocr::characterList( "" ).empty() );
+	} );
+
 	const test::Registrar ocr_reading_worth( "ocr reading of the recogniser that knows the script", [] {
 		const auto line = []( std::initializer_list<const char*> letters, float confidence ) {
 			lg::ocr::TextLine out;

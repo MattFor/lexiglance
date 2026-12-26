@@ -10,6 +10,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -73,6 +74,9 @@ namespace lexiglance::ocr
 	// CTC greedy decoding of per step class probabilities (class 0 is the blank, the last one a space).
 	[[nodiscard]] std::vector<Decoded> decodeCtc( std::span<const float> probabilities, int steps, int classes, std::span<const std::string> dictionary );
 
+	// A recogniser's characters, one to a line, as its metadata or the .txt beside it lists them.
+	[[nodiscard]] std::vector<std::string> characterList( std::string_view text );
+
 	// What a reading is worth among those of other recognisers: its letters in the scripts of `languages` (those its
 	// recogniser is for), each as sure as it was read, and all its characters after that. A recogniser shown a script it
 	// does not know leaves most of the line out and is sure of the little it writes (a Russian line read as « .»), or
@@ -102,7 +106,8 @@ namespace lexiglance::ocr
 		// `directory` holds det.onnx and rec.onnx, and the recognisers of languages rec.onnx cannot read (named by
 		// lang::OcrModels::paddleFile) when they are installed; ONNX Runtime is looked for in `runtime_dir`.
 		// Only what `languages` need is loaded (empty: every language); the default recogniser reads those without one of
-		// their own, and anything when none of theirs is installed.
+		// their own, and anything when none of theirs is installed. The user's own det.onnx and rec.onnx in the folder
+		// `custom` beside `directory` take the place of these; one that cannot be used is left out, and problem() says why.
 		[[nodiscard]] static Result<std::unique_ptr<PaddleOcr>> load( const std::filesystem::path& directory, const std::filesystem::path& runtime_dir, int threads, std::span<const lang::Language* const> languages = {} );
 
 		// The languages with a recogniser of their own that is loaded.
@@ -110,6 +115,15 @@ namespace lexiglance::ocr
 
 		// Whether the default recogniser (Chinese, Japanese, English) is loaded.
 		[[nodiscard]] bool hasDefaultRecognizer() const noexcept;
+
+		// The languages the user's own recogniser reads, those whose letters it knows; empty without one.
+		[[nodiscard]] std::vector<const lang::Language*> ownRecognizerReads() const;
+
+		// Why a model of the user's own is not used; empty when there is none or it is.
+		[[nodiscard]] const std::string& problem() const noexcept
+		{
+			return problem_;
+		}
 
 		// Text boxes in image coordinates. `zoom` is the size the detector sees the image at (0.5: half), for letters
 		// too large for it as they are; 0 leaves the choice to it.
@@ -132,14 +146,19 @@ namespace lexiglance::ocr
 			std::vector<std::string> languages;
 			// The languages whose letters it is trusted with: the default recogniser's are those without one of their own.
 			std::vector<const lang::Language*> reads;
+			// Whether it is the user's own.
+			bool own = false;
 		};
 
 		[[nodiscard]] static Result<Recognizer> loadRecognizer( const std::filesystem::path& file, const std::filesystem::path& runtime_dir, int threads );
+		// The user's own recogniser, tried out, for those of `languages` whose letters it knows.
+		[[nodiscard]] static Result<Recognizer> loadOwnRecognizer( const std::filesystem::path& file, const std::filesystem::path& runtime_dir, int threads, std::span<const lang::Language* const> languages );
 		[[nodiscard]] static TextLine           read( const Recognizer& recognizer, const Image& image, const Box& box, bool prefer_vertical );
 		void                                    readMessage( const Image& image, TextLine& line ) const;
 
 		std::unique_ptr<OnnxModel> detector_;
 		std::vector<Recognizer>    recognizers_;
+		std::string                problem_;
 		std::vector<float>         map_;
 		int                        map_width_    = 0;
 		int                        map_height_   = 0;

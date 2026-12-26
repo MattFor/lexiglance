@@ -8,6 +8,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
+#include <fstream>
+#include <functional>
 #include <iterator>
 #include <numeric>
 #include <ranges>
@@ -136,6 +139,25 @@ namespace lexiglance::ocr
 		{
 			const char32_t letter = utf8::first( c.text );
 			return letter == U' ' || letter == 0x3000;
+		}
+
+		// ONNX Runtime explains itself over several lines, the first of which says it.
+		std::string_view firstLine( std::string_view message )
+		{
+			return message.substr( 0, message.find( '\n' ) );
+		}
+
+		// Whether a detector of the user's own answers as PaddleOCR's do: one map of the picture's size.
+		Result<> tryDetector( OnnxModel& model )
+		{
+			std::vector<float>                blank( static_cast<std::size_t>( 64 ) * 64 * 3, 0.0F );
+			const std::array<std::int64_t, 4> shape{ 1, 3, 64, 64 };
+			const auto                        output = model.run( blank, shape );
+			if ( !output )
+			{
+				return fail( "it is not a PaddleOCR text detection model ({})", firstLine( output.error().message ) );
+			}
+			return output->shape == std::vector<std::int64_t>{ 1, 1, 64, 64 } ? Result<>() : fail( "it is not a PaddleOCR text detection model" );
 		}
 
 		// Cyrillic and Greek letters drawn as Latin ones are: a word only of them does not tell its script.
@@ -484,6 +506,22 @@ namespace lexiglance::ocr
 		return out;
 	}
 
+	std::vector<std::string> characterList( std::string_view text )
+	{
+		std::vector<std::string>   out;
+		constexpr std::string_view mark = "\xEF\xBB\xBF";
+		text.remove_prefix( text.starts_with( mark ) ? mark.size() : 0 );
+		while ( !text.empty() )
+		{
+			const auto       end  = text.find( '\n' );
+			std::string_view line = text.substr( 0, end );
+			line.remove_suffix( line.ends_with( '\r' ) ? 1 : 0 );
+			out.emplace_back( line );
+			text.remove_prefix( end == std::string_view::npos ? text.size() : end + 1 );
+		}
+		return out;
+	}
+
 	Result<std::unique_ptr<PaddleOcr>> PaddleOcr::load( const std::filesystem::path& directory, const std::filesystem::path& runtime_dir, int threads, std::span<const lang::Language* const> languages )
 	{
 		// Nothing downloaded yet: no runtime is loaded either, so the one downloaded with the models is the one used.
@@ -496,9 +534,44 @@ namespace lexiglance::ocr
 		{
 			return std::unexpected( detector.error() );
 		}
-		auto ocr          = std::make_unique<PaddleOcr>();
-		ocr->detector_    = std::move( *detector );
-		const auto wanted = languages.empty() ? lang::languages() : languages;
+		auto ocr       = std::make_unique<PaddleOcr>();
+		ocr->detector_ = std::move( *detector );
+
+		const auto                         custom = directory.parent_path() / "custom";
+		const auto                         all    = languages.empty() ? lang::languages() : languages;
+		std::vector<const lang::Language*> wanted( all.begin(), all.end() );
+		std::error_code                    missing;
+		const auto                         unused = [&]( std::string_view file, std::string_view reason ) {
+			// ONNX Runtime ends its messages with a full stop.
+			reason.remove_suffix( reason.ends_with( '.' ) ? 1 : 0 );
+			log::warn( "ocr: the own model {} is not used: {}", file, reason );
+			ocr->problem_ += std::format( "{}The own OCR model {} is not used: {}. The default one reads in its place.", ocr->problem_.empty() ? "" : "\n", file, reason );
+		};
+		if ( std::filesystem::exists( custom / "det.onnx", missing ) )
+		{
+			auto own = OnnxModel::load( custom / "det.onnx", runtime_dir, threads );
+			if ( const auto works = own ? tryDetector( **own ) : Result<>( std::unexpected( own.error() ) ); works )
+			{
+				ocr->detector_ = std::move( *own );
+			}
+			else
+			{
+				unused( "det.onnx", works.error().message );
+			}
+		}
+		if ( std::filesystem::exists( custom / "rec.onnx", missing ) )
+		{
+			if ( auto own = loadOwnRecognizer( custom / "rec.onnx", runtime_dir, threads, wanted ) )
+			{
+				std::erase_if( wanted, [&]( const lang::Language* language ) { return std::ranges::contains( own->reads, language ); } );
+				ocr->recognizers_.push_back( std::move( *own ) );
+			}
+			else
+			{
+				unused( "rec.onnx", own.error().message );
+			}
+		}
+
 		for ( const lang::Language* language : wanted )
 		{
 			const auto models = language->ocrModels();
@@ -550,6 +623,59 @@ namespace lexiglance::ocr
 		return std::ranges::any_of( recognizers_, []( const Recognizer& recognizer ) { return recognizer.languages.empty(); } );
 	}
 
+	std::vector<const lang::Language*> PaddleOcr::ownRecognizerReads() const
+	{
+		const auto own = std::ranges::find( recognizers_, true, &Recognizer::own );
+		return own != recognizers_.end() ? own->reads : std::vector<const lang::Language*>();
+	}
+
+	Result<PaddleOcr::Recognizer> PaddleOcr::loadOwnRecognizer( const std::filesystem::path& file, const std::filesystem::path& runtime_dir, int threads, std::span<const lang::Language* const> languages )
+	{
+		auto own = loadRecognizer( file, runtime_dir, threads );
+		if ( !own )
+		{
+			return own;
+		}
+		std::vector<float>                blank( static_cast<std::size_t>( rec_height ) * rec_min_width * 3, 0.0F );
+		const std::array<std::int64_t, 4> shape{ 1, 3, rec_height, rec_min_width };
+		const auto                        output = own->model->run( blank, shape );
+		if ( !output )
+		{
+			return fail( "it is not a PaddleOCR text recognition model ({})", firstLine( output.error().message ) );
+		}
+		// Its classes are the characters, the blank before them and, in most models, the space after them.
+		const auto characters = static_cast<std::int64_t>( own->dictionary.size() );
+		if ( output->shape.size() != 3 )
+		{
+			return fail( "it is not a PaddleOCR text recognition model" );
+		}
+		if ( output->shape[2] != characters + 1 && output->shape[2] != characters + 2 )
+		{
+			return fail( "it tells {} characters apart, and its character list has {}", output->shape[2] - 1, characters );
+		}
+		own->own = true;
+		// Its name is the default recogniser's, which other languages may look for.
+		own->file.clear();
+		const auto knows = [&]( const lang::Language* language ) {
+			std::u32string letters = utf8::toUtf32( language->sampleText() );
+			std::erase_if( letters, [&]( char32_t c ) { return !language->isScriptCharacter( c ); } );
+			return !letters.empty() && std::ranges::all_of( letters, [&]( char32_t c ) { return std::ranges::contains( own->dictionary, utf8::fromUtf32( std::u32string( 1, c ) ) ); } );
+		};
+		std::ranges::copy_if( languages, std::back_inserter( own->reads ), knows );
+		// A Chinese and Japanese model has the letters of other alphabets as symbols, and was not taught to read them.
+		const auto ideographs = []( const lang::Language* language ) { return language->isScriptCharacter( U'日' ); };
+		if ( std::ranges::any_of( own->reads, ideographs ) )
+		{
+			std::erase_if( own->reads, std::not_fn( ideographs ) );
+		}
+		if ( own->reads.empty() )
+		{
+			return fail( "its character list lacks letters of every language in use" );
+		}
+		std::ranges::transform( own->reads, std::back_inserter( own->languages ), []( const lang::Language* language ) { return std::string( language->code() ); } );
+		return own;
+	}
+
 	Result<PaddleOcr::Recognizer> PaddleOcr::loadRecognizer( const std::filesystem::path& file, const std::filesystem::path& runtime_dir, int threads )
 	{
 		auto model = OnnxModel::load( file, runtime_dir, threads );
@@ -558,18 +684,19 @@ namespace lexiglance::ocr
 			return std::unexpected( model.error() );
 		}
 		Recognizer recognizer{ .model = std::move( *model ), .dictionary = {}, .file = file.filename().string(), .languages = {}, .reads = {} };
-		// The character list travels inside the recognition model.
-		const std::string characters = recognizer.model->metadata( "character" );
-		std::size_t       start      = 0;
-		while ( start < characters.size() )
+		// The character list travels inside the recognition model, or lies beside it.
+		recognizer.dictionary = characterList( recognizer.model->metadata( "character" ) );
+		if ( recognizer.dictionary.empty() )
 		{
-			const auto end = characters.find( '\n', start );
-			recognizer.dictionary.push_back( characters.substr( start, end == std::string::npos ? std::string::npos : end - start ) );
-			start = end == std::string::npos ? characters.size() : end + 1;
+			auto beside = file;
+			if ( std::ifstream list( beside.replace_extension( ".txt" ), std::ios::binary ); list )
+			{
+				recognizer.dictionary = characterList( std::string( std::istreambuf_iterator<char>( list ), {} ) );
+			}
 		}
 		if ( recognizer.dictionary.empty() )
 		{
-			return fail( "{} carries no character list", file.filename().string() );
+			return fail( "{} carries no character list, and there is no {} beside it", file.filename().string(), file.stem().string() + ".txt" );
 		}
 		return recognizer;
 	}
@@ -726,9 +853,9 @@ namespace lexiglance::ocr
 			return line;
 		}
 
-		const int                         content = std::clamp( static_cast<int>( std::ceil( rec_height * static_cast<double>( view.width() ) / view.height() ) ), 1, rec_max_width );
-		const int                         width   = std::max( content, rec_min_width );
-		auto                              input   = tensor( view, width, rec_height, content );
+		const int content = std::clamp( static_cast<int>( std::ceil( rec_height * static_cast<double>( view.width() ) / view.height() ) ), 1, rec_max_width );
+		const int                         width = std::max( content, rec_min_width );
+		auto                              input = tensor( view, width, rec_height, content );
 		const std::array<std::int64_t, 4> shape{ 1, 3, rec_height, width };
 		const auto                        output = recognizer.model->run( input, shape );
 		if ( !output || output->shape.size() != 3 )

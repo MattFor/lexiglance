@@ -2320,7 +2320,7 @@ namespace lexiglance::platform
 				unit_( std::max( 16, static_cast<int>( std::lround( 24.0 * options.scale ) ) ) ),
 				languages_( std::move( languages ) ),
 				wanted_( std::move( wanted ) ),
-				description_( paddle_ ? std::format( "OCR (PaddleOCR: {})", languageNames( languages_ ) ) : std::format( "OCR ({}, {}, tesseract {})", models, options.model, engine_ ? engine_->version() : "?" ) )
+				description_( paddle_ ? std::format( "OCR (PaddleOCR: {}{}{})", languageNames( languages_ ), paddle_->ownRecognizerReads().empty() ? "" : "; own model: ", languageNames( paddle_->ownRecognizerReads() ) ) : std::format( "OCR ({}, {}, tesseract {})", models, options.model, engine_ ? engine_->version() : "?" ) )
 			{
 			}
 
@@ -2339,6 +2339,11 @@ namespace lexiglance::platform
 			[[nodiscard]] std::string describe() const override
 			{
 				return description_;
+			}
+
+			[[nodiscard]] std::string problem() const override
+			{
+				return paddle_ ? paddle_->problem() : std::string();
 			}
 
 			std::optional<CapturedText> capture( Point point, const WindowInfo& window, CaptureScope scope ) override
