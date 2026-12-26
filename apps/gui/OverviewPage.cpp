@@ -211,7 +211,7 @@ namespace lexiglance::gui
 			QTimer::singleShot( 2500, button, [button, label] { button->setText( label ); } );
 		}
 
-		// Every setting in a file, for another computer; the dictionaries stay out, as they are not copied with it.
+		// The settings in a file, for another computer.
 		void exportSettings( QPushButton* button, config::Config config )
 		{
 			const QString path = QFileDialog::getSaveFileName( button, QStringLiteral( "Export settings" ), QStandardPaths::writableLocation( QStandardPaths::DownloadLocation ) + QStringLiteral( "/lexiglance-settings.json" ), QStringLiteral( "Lexiglance settings (*.json)" ) );
@@ -219,8 +219,7 @@ namespace lexiglance::gui
 			{
 				return;
 			}
-			config.dictionaries.clear();
-			const std::string text = config.toJson( true );
+			const std::string text = exportedSettings( std::move( config ) );
 			QFile             file( path );
 			if ( !file.open( QIODevice::WriteOnly | QIODevice::Truncate ) || file.write( text.data(), static_cast<qint64>( text.size() ) ) != static_cast<qint64>( text.size() ) )
 			{
@@ -245,36 +244,18 @@ namespace lexiglance::gui
 				QMessageBox::warning( button, QStringLiteral( "Import settings" ), plain( QStringLiteral( "%1 cannot be read as Lexiglance's settings: %2" ).arg( QDir::toNativeSeparators( path ), qs( imported.error().message ) ) ) );
 				return;
 			}
-			// What belongs to this computer: its dictionaries, the pause, developer mode.
-			const auto& here       = settings.config();
-			imported->dictionaries = here.dictionaries;
-			imported->paused       = here.paused;
-			imported->developer    = here.developer;
-			const auto changed     = config::changes( here, *imported );
+			auto       taken   = importedSettings( std::move( *imported ), settings.config() );
+			const auto changed = config::changes( settings.config(), taken );
 			if ( changed.empty() )
 			{
 				tell( button, QStringLiteral( "Nothing changes" ) );
 				return;
 			}
-			const auto shown = []( const std::string& value ) {
-				const QString text = value.empty() ? QStringLiteral( "none" ) : qs( value );
-				return text.size() > 40 ? text.left( 39 ) + QStringLiteral( "…" ) : text;
-			};
-			constexpr std::size_t listed = 15;
-			QStringList           lines;
-			for ( std::size_t i = 0; i < std::min( changed.size(), listed ); ++i )
-			{
-				lines << QStringLiteral( "%1: %2 → %3" ).arg( qs( changed[i].setting ), shown( changed[i].before ), shown( changed[i].after ) );
-			}
-			if ( changed.size() > listed )
-			{
-				lines << QStringLiteral( "and %1 more" ).arg( changed.size() - listed );
-			}
-			if ( !confirm( button, QStringLiteral( "Import settings" ), QStringLiteral( "These settings change:\n\n%1" ).arg( lines.join( '\n' ) ), QStringLiteral( "Import" ) ) )
+			if ( !confirm( button, QStringLiteral( "Import settings" ), QStringLiteral( "These settings change:\n\n%1" ).arg( importSummary( changed ).join( '\n' ) ), QStringLiteral( "Import" ) ) )
 			{
 				return;
 			}
-			settings.replace( std::move( *imported ) );
+			settings.replace( std::move( taken ) );
 			tell( button, QStringLiteral( "Imported" ) );
 		}
 

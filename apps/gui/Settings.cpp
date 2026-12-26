@@ -1,9 +1,67 @@
 #include "Settings.h"
 
+#include "Common.h"
 #include "DaemonClient.h"
+
+#include <QRegularExpression>
+
+#include <algorithm>
+#include <array>
+#include <string_view>
 
 namespace lexiglance::gui
 {
+
+	std::string exportedSettings( config::Config config )
+	{
+		config.dictionaries.clear();
+		config.anki.key.clear();
+		return config.toJson( true );
+	}
+
+	config::Config importedSettings( config::Config imported, const config::Config& here )
+	{
+		imported.dictionaries = here.dictionaries;
+		imported.paused       = here.paused;
+		imported.developer    = here.developer;
+		// The key goes only where it went before, never to an address the file brings.
+		if ( imported.anki.key.empty() && imported.anki.url == here.anki.url )
+		{
+			imported.anki.key = here.anki.key;
+		}
+		return imported;
+	}
+
+	QStringList importSummary( std::vector<config::Change> changed )
+	{
+		// Settings that decide whether and where text is sent, by the start of their names.
+		static constexpr std::array<std::string_view, 2> sending{
+			"anki.",
+			"audio.",
+		};
+		constexpr std::size_t listed = 15;
+
+		const auto others = std::ranges::stable_partition( changed, []( const config::Change& change ) { return std::ranges::any_of( sending, [&]( std::string_view start ) { return change.setting.starts_with( start ); } ); } );
+		const auto value  = []( const std::string& json, bool whole ) {
+			const QString text = json.empty() ? QStringLiteral( "none" ) : qs( json );
+			return whole || text.size() <= 40 ? text : text.left( 39 ) + QStringLiteral( "…" );
+		};
+		QStringList lines;
+		for ( auto it = changed.begin(); it != changed.end(); ++it )
+		{
+			const bool whole = it < others.begin();
+			if ( !whole && static_cast<std::size_t>( it - others.begin() ) == listed )
+			{
+				lines << QStringLiteral( "and %1 more" ).arg( changed.end() - it );
+				break;
+			}
+			// The names in a file are its maker's too, line breaks included. A label cuts off a word wider than itself, so
+			// long ones get places to break.
+			static const QRegularExpression word( QStringLiteral( "(\\S{40})" ) );
+			lines << QStringLiteral( "%1: %2 → %3" ).arg( qs( it->setting ), value( it->before, whole ), value( it->after, whole ) ).simplified().replace( word, QStringLiteral( "\\1\u200b" ) );
+		}
+		return lines;
+	}
 
 	Settings::Settings( DaemonClient& client ) :
 		client_( &client ),

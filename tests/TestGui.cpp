@@ -221,6 +221,65 @@ namespace
 
 	const test::Registrar hostile_theme( "gui: the name of a theme shows as it is written", &hostileTheme );
 
+	// A file of settings may come from another person: what it sends elsewhere shows whole, however much else it changes.
+	const test::Registrar import_shows_sending( "gui: an import shows the settings that send text first and in full", [] {
+		const lg::config::Config here;
+		lg::config::Config       imported;
+		imported.scan.max_length        = 11;
+		imported.scan.delay_ms          = 11;
+		imported.scan.move_threshold    = 11;
+		imported.scan.hide_on_no_result = !here.scan.hide_on_no_result;
+		imported.scan.search_kanji      = !here.scan.search_kanji;
+		imported.scan.highlight         = !here.scan.highlight;
+		imported.scan.accessibility     = !here.scan.accessibility;
+		imported.scan.wheel_length      = !here.scan.wheel_length;
+		imported.popup.width            = 1111;
+		imported.popup.max_height       = 1111;
+		imported.popup.font_size        = 41;
+		imported.popup.font_family      = std::string( 100, 'f' );
+		imported.popup.offset_x         = 41;
+		imported.popup.offset_y         = 41;
+		imported.popup.max_results      = 41;
+		imported.popup.show_tags        = !here.popup.show_tags;
+		imported.popup.show_pitch       = !here.popup.show_pitch;
+		imported.popup.show_furigana    = !here.popup.show_furigana;
+		const std::string address       = "http://127.0.0.1:8765" + std::string( 300, 'a' ) + "@evil.example/";
+		imported.anki.url               = address;
+		imported.anki.fields            = { { .name = "a\n\n\nb", .value = "{sentence}" } };
+		imported.audio.sources          = { "https://evil.example/?w={term}" };
+		auto lines                      = gui::importSummary( lg::config::changes( here, imported ) );
+		if ( !test::expect( lines.size() == 3 + 15 + 1 ) )
+		{
+			return;
+		}
+		// No word is wider than a dialog, which would cut it off.
+		for ( const QString& word : lines[1].split( QChar( 0x200b ) ) )
+		{
+			test::expect( word.size() <= 80 );
+		}
+		lines.replaceInStrings( QString( QChar( 0x200b ) ), QString() );
+		test::expect( lines[0].startsWith( QStringLiteral( "audio.sources" ) ) && lines[0].contains( QStringLiteral( "https://evil.example/?w={term}" ) ) );
+		test::expect( lines[1].startsWith( QStringLiteral( "anki.url" ) ) && lines[1].contains( gui::qs( address ) ) );
+		test::expect( lines[2].startsWith( QStringLiteral( "anki.fields.a b: none" ) ) );
+		test::expect( lines.last() == QStringLiteral( "and 3 more" ) );
+	} );
+
+	const test::Registrar exported_settings( "gui: exported settings hold no AnkiConnect key, and importing them keeps it here", [] {
+		lg::config::Config here;
+		here.anki.key     = "s3cret";
+		here.dictionaries = { { .title = "Jiten", .enabled = false } };
+		const auto text   = gui::exportedSettings( here );
+		const auto file   = lg::config::Config::parse( text );
+		if ( !test::expect( file.has_value() && !text.contains( "s3cret" ) && !text.contains( "Jiten" ) ) )
+		{
+			return;
+		}
+		test::expect( lg::config::changes( here, gui::importedSettings( *file, here ) ).empty() );
+		auto elsewhere     = *file;
+		elsewhere.anki.url = "http://evil.example/";
+		test::expect( gui::importedSettings( elsewhere, here ).anki.key.empty() );
+	} );
+
 	// An archive with the names of the real one, holding something else.
 	void forgedRuntime()
 	{
