@@ -69,10 +69,9 @@ namespace lexiglance::ipc
 
 	[[nodiscard]] Result<Socket> acceptFrom( const Socket& server );
 
-#ifndef _WIN32
-	// Whether the process at the other end of a connected Unix socket runs as this user.
+	// Whether the process at the other end of a connected Unix socket runs as this user; on Windows, whether this user's
+	// process serves the named pipe.
 	[[nodiscard]] bool peerIsThisUser( int fd );
-#endif
 
 #ifdef _WIN32
 	// A named pipe instance for the next client, which the daemon's server loop connects (listenOn() makes the first).

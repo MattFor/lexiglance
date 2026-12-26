@@ -179,6 +179,12 @@ namespace lexiglance::ipc
 
 	} // namespace
 
+	bool peerIsThisUser( int fd )
+	{
+		ULONG server = 0;
+		return GetNamedPipeServerProcessId( handleOf( fd ), &server ) != FALSE && ( process::sameUser( static_cast<int>( server ) ) || ownedByThisUser( handleOf( fd ) ) );
+	}
+
 	void Socket::close() noexcept
 	{
 		if ( fd_ != -1 )
@@ -229,8 +235,7 @@ namespace lexiglance::ipc
 			{
 				Socket socket( descriptorOf( pipe ) );
 				// The daemon runs as this user; a pipe of that name another account made first is not it.
-				ULONG server = 0;
-				if ( GetNamedPipeServerProcessId( pipe, &server ) == FALSE || ( !process::sameUser( static_cast<int>( server ) ) && !ownedByThisUser( pipe ) ) )
+				if ( !peerIsThisUser( socket.fd() ) )
 				{
 					return fail( "{} is not served by this user's daemon", endpoint );
 				}

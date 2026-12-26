@@ -211,6 +211,15 @@ namespace
 		server.stop();
 	} );
 
+	const lg::test::Registrar own_peer( "a socket this user serves counts as this user's", [] {
+		lg::daemon::IpcServer server;
+		const auto            name = endpoint();
+		lg::test::expect( server.start( name ).has_value() );
+		const auto own = lg::ipc::connectTo( name, 2s );
+		lg::test::expect( own.has_value() && lg::ipc::peerIsThisUser( own->fd() ) );
+		server.stop();
+	} );
+
 	// What uninstalling a home of its own (LEXIGLANCE_HOME) stops: its daemon and settings window, asked over their
 	// sockets, and no process by name (the user's own Lexiglance runs beside the tests).
 	const lg::test::Registrar stop_home( "uninstall of a home of its own asks only its own daemon and window to quit", [] {

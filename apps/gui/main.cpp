@@ -176,6 +176,24 @@ namespace
 		}
 	}
 
+	// Whether the settings window listening on `instance` answered.
+	bool reachWindow( QLocalSocket& socket, const QString& instance )
+	{
+		socket.connectToServer( instance );
+		if ( !socket.waitForConnected( 250 ) )
+		{
+			return false;
+		}
+		// On Windows another account can take the name first: its window is not asked for anything.
+		if ( !lexiglance::ipc::peerIsThisUser( static_cast<int>( socket.socketDescriptor() ) ) )
+		{
+			lexiglance::log::warn( "{} is not served by this user's settings window", instance.toStdString() );
+			socket.abort();
+			return false;
+		}
+		return true;
+	}
+
 	int run( int argc, char** argv )
 	{
 		for ( int i = 1; i < argc; ++i )
@@ -302,13 +320,9 @@ namespace
 #endif
 		// Never connects into a folder that is not this user's.
 		const auto reach = [&]( QLocalSocket& socket ) {
-			if ( private_dir )
+			if ( private_dir && reachWindow( socket, instance ) )
 			{
-				socket.connectToServer( instance );
-				if ( socket.waitForConnected( 250 ) )
-				{
-					return true;
-				}
+				return true;
 			}
 #ifdef _WIN32
 			return false;
@@ -373,6 +387,10 @@ namespace
 		if ( private_dir )
 		{
 			QLocalServer::removeServer( instance );
+#ifdef _WIN32
+			// A pipe's default security lets every account read it.
+			server.setSocketOptions( QLocalServer::UserAccessOption );
+#endif
 			if ( !server.listen( instance ) )
 			{
 				lexiglance::log::warn( "settings window: cannot listen on {}: {}", instance.toStdString(), server.errorString().toStdString() );

@@ -1,6 +1,7 @@
 #include "HyprlandIpc.h"
 
 #include <lexiglance/core/Json.h>
+#include <lexiglance/ipc/Socket.h>
 
 #include <array>
 #include <charconv>
@@ -52,7 +53,8 @@ namespace lexiglance::platform::hyprland
 			{
 				return -1;
 			}
-			if ( ::connect( fd, reinterpret_cast<const sockaddr*>( &address ), sizeof( address ) ) != 0 )
+			// In /tmp/hypr another account can be first.
+			if ( ::connect( fd, reinterpret_cast<const sockaddr*>( &address ), sizeof( address ) ) != 0 || !ipc::peerIsThisUser( fd ) )
 			{
 				::close( fd );
 				return -1;

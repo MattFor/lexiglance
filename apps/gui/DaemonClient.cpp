@@ -25,14 +25,12 @@ namespace lexiglance::gui
 			connectNow();
 		} );
 		connect( socket_, &QLocalSocket::connected, this, [this] {
-#ifndef _WIN32
 			if ( !ipc::peerIsThisUser( static_cast<int>( socket_->socketDescriptor() ) ) )
 			{
 				log::error( "{} is not served by this user's daemon", paths::ipcEndpoint() );
 				socket_->disconnectFromServer();
 				return;
 			}
-#endif
 			retry_->stop();
 			notifyConnection( true );
 		} );
