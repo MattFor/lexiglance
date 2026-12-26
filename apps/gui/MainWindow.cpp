@@ -945,13 +945,15 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 			palette.setColor( QPalette::Dark, QColor( 24, 25, 27 ) );
 			palette.setColor( QPalette::Disabled, QPalette::Text, QColor( 120, 122, 128 ) );
 			palette.setColor( QPalette::Disabled, QPalette::ButtonText, QColor( 120, 122, 128 ) );
-			palette.setColor( QPalette::Disabled, QPalette::WindowText, QColor( 120, 122, 128 ) );
+			// Explanations below a setting: quieter than the setting, but still easy to read.
+			palette.setColor( QPalette::Disabled, QPalette::WindowText, QColor( 152, 154, 160 ) );
 		}
 		else
 		{
 			palette = QApplication::style()->standardPalette();
 			// The accent's blue, not the style's pure one.
 			palette.setColor( QPalette::Link, QColor( 42, 103, 190 ) );
+			palette.setColor( QPalette::Disabled, QPalette::WindowText, QColor( 104, 106, 112 ) );
 		}
 		QApplication::setPalette( palette );
 		qApp->setStyleSheet( applicationStyle( dark ) );

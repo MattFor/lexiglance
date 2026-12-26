@@ -47,14 +47,6 @@ namespace lexiglance::gui
 			return QFile::exists( pathOf( translate::runnerProgram() ) );
 		}
 
-		QLabel* note( const QString& text )
-		{
-			auto* label = new QLabel( text );
-			label->setWordWrap( true );
-			label->setEnabled( false );
-			return label;
-		}
-
 		// Unpacks llama.cpp beside its place, then moves it there whole, and drops the releases before it. An error message,
 		// or empty.
 		QString unpackRunner( const QString& packed )
@@ -99,7 +91,7 @@ namespace lexiglance::gui
 		context_( std::move( context ) ),
 		downloader_( new Downloader( this ) ),
 		engine_( new QComboBox() ),
-		about_( note( {} ) ),
+		about_( new QLabel() ),
 		rows_( new QStackedWidget() ),
 		file_( new QComboBox() ),
 		download_( new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), QString() ) ),
@@ -118,6 +110,8 @@ namespace lexiglance::gui
 		auto* form = new QFormLayout();
 		form->addRow( QStringLiteral( "Translate with" ), engine_ );
 		layout->addLayout( form );
+		about_->setWordWrap( true );
+		about_->setOpenExternalLinks( true );
 		layout->addWidget( about_ );
 
 		auto* file_page   = new QWidget();
@@ -299,7 +293,8 @@ namespace lexiglance::gui
 						names << qs( language->name() );
 					}
 				}
-				about_->setText( QStringLiteral( "Translates %1 without an internet connection. It uses about %2 of memory while it is loaded. Other languages use the models below. Licence: %3." ).arg( names.join( QStringLiteral( ", " ) ), translation_install::megabytes( model->memory ), qs( model->licence ) ) );
+				about_->setText( QStringLiteral( "<a href=\"%1\">%2</a> translates %3 without an internet connection. It uses about %4 of memory while it is loaded. Other languages use the models below. Licence: %5." )
+				                         .arg( qs( model->homepage ), qs( model->name ), names.join( QStringLiteral( ", " ) ), translation_install::megabytes( model->memory ), qs( model->licence ) ) );
 			}
 			else
 			{
