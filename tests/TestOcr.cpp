@@ -165,6 +165,16 @@ namespace
 		// With no letter of anyone's script (digits), the reading with more to it.
 		test::expect( lg::ocr::readingWorth( line( { "1", "2", "3" }, 0.9F ), russian ) > lg::ocr::readingWorth( line( { "1" }, 0.99F ), japanese ) );
 
+		// A Korean line with an English word, while German is read too: not the reading with the English word alone. A
+		// look-alike among the letters of a German word does not make it Russian, nor one Greek letter a line Greek.
+		const std::array german{ lg::lang::findLanguage( "de" ) };
+		const std::array korean{ lg::lang::findLanguage( "ko" ) };
+		const auto       mixed = line( { "S", "t", "e", "a", "m", " ", "또", "안" }, 0.9F );
+		const auto       alone = line( { "S", "t", "e", "a", "m" }, 0.99F );
+		test::expect( lg::ocr::readingWorth( mixed, korean, german ) > lg::ocr::readingWorth( alone, german, german ) );
+		test::expect( lg::ocr::readingWorth( line( { "왜", "?" }, 0.95F ), korean, german ) > lg::ocr::readingWorth( line( { "Ω", "H", "?" }, 0.9F ), std::array{ lg::lang::findLanguage( "el" ) }, german ) );
+		test::expect( lg::ocr::readingWorth( line( { "k", "а", "p", "u", "t", "t" }, 0.99F ), russian, german ) < lg::ocr::readingWorth( line( { "k", "a", "p", "u", "t", "t" }, 0.9F ), german, german ) );
+
 		// Sure and in its own script: no other recogniser need read it. Not a look-alike spelling, an unsure reading, a
 		// line of another script's letters, or a lone letter however sure.
 		test::expect( lg::ocr::readSurely( line( { "図", "書", "館", "で", " ", "本" }, 0.97F ), japanese ) );

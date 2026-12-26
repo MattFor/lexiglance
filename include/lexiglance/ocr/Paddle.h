@@ -81,8 +81,9 @@ namespace lexiglance::ocr
 	// recogniser is for), each as sure as it was read, and all its characters after that. A recogniser shown a script it
 	// does not know leaves most of the line out and is sure of the little it writes (a Russian line read as « .»), or
 	// spells the line in look-alikes of its own letters (Сохранить as CoxpaHuTb): the mean of its confidences rewards
-	// both.
-	[[nodiscard]] std::pair<float, float> readingWorth( const TextLine& line, std::span<const lang::Language* const> languages );
+	// both. Letters of the `latin` languages count too beside two that tell one of `languages`: every recogniser reads
+	// them, and "Steam 또 안 되네" is not German. One may be a misreading (왜? as ΩH?).
+	[[nodiscard]] std::pair<float, float> readingWorth( const TextLine& line, std::span<const lang::Language* const> languages, std::span<const lang::Language* const> latin = {} );
 
 	// Whether a reading is sure and all in the scripts of `languages`, so that no other recogniser can read the line
 	// better and none need try. Not for a letter or three, which a letter of another script can pass for (a syllable of
@@ -156,11 +157,13 @@ namespace lexiglance::ocr
 		std::unique_ptr<OnnxModel> detector_;
 		std::vector<Recognizer>    recognizers_;
 		std::string                problem_;
-		std::vector<float>         map_;
-		int                        map_width_    = 0;
-		int                        map_height_   = 0;
-		int                        image_width_  = 0;
-		int                        image_height_ = 0;
+		// The languages read that are written in Latin letters.
+		std::vector<const lang::Language*> latin_;
+		std::vector<float>                 map_;
+		int                                map_width_    = 0;
+		int                                map_height_   = 0;
+		int                                image_width_  = 0;
+		int                                image_height_ = 0;
 	};
 
 } // namespace lexiglance::ocr

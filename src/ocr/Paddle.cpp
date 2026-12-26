@@ -172,10 +172,12 @@ namespace lexiglance::ocr
 
 	} // namespace
 
-	std::pair<float, float> readingWorth( const TextLine& line, std::span<const lang::Language* const> languages )
+	std::pair<float, float> readingWorth( const TextLine& line, std::span<const lang::Language* const> languages, std::span<const lang::Language* const> latin )
 	{
-		float own = 0.0F;
-		float all = 0.0F;
+		float own    = 0.0F;
+		float beside = 0.0F;
+		float all    = 0.0F;
+		int   tells  = 0;
 		for ( const Character& c : line.characters )
 		{
 			const char32_t letter = utf8::first( c.text );
@@ -183,13 +185,19 @@ namespace lexiglance::ocr
 			{
 				continue;
 			}
+			const auto in = [&]( std::span<const lang::Language* const> some ) { return std::ranges::any_of( some, [&]( const lang::Language* language ) { return language->isScriptCharacter( letter ); } ); };
 			all += c.confidence;
-			if ( std::ranges::any_of( languages, [&]( const lang::Language* language ) { return language->isScriptCharacter( letter ); } ) )
+			if ( in( languages ) )
 			{
 				own += c.confidence;
+				tells += look_alikes.contains( letter ) ? 0 : 1;
+			}
+			else if ( in( latin ) )
+			{
+				beside += c.confidence;
 			}
 		}
-		return { own, all };
+		return { tells >= 2 ? own + beside : own, all };
 	}
 
 	bool readSurely( const TextLine& line, std::span<const lang::Language* const> languages )
@@ -601,8 +609,7 @@ namespace lexiglance::ocr
 					own->file = name;
 					own->languages.emplace_back( language->code() );
 					own->reads.push_back( language );
-					// The default one is asked first.
-					ocr->recognizers_.insert( name == default_recognizer ? ocr->recognizers_.begin() : ocr->recognizers_.end(), std::move( *own ) );
+					ocr->recognizers_.push_back( std::move( *own ) );
 					break;
 				}
 				log::warn( "ocr: {} not loaded: {}", name, own.error().message );
@@ -617,6 +624,10 @@ namespace lexiglance::ocr
 			}
 			ocr->recognizers_.push_back( std::move( *recognizer ) );
 		}
+		// One for Latin letters alone is asked last: it leaves out what is beside them, sure of the rest.
+		const auto latin = []( const lang::Language* language ) { return language->isScriptCharacter( U'a' ); };
+		std::ranges::copy_if( wanted, std::back_inserter( ocr->latin_ ), latin );
+		std::ranges::stable_partition( ocr->recognizers_, [&]( const Recognizer& recognizer ) { return !std::ranges::all_of( recognizer.reads, latin ); } );
 		return ocr;
 	}
 
@@ -776,7 +787,7 @@ namespace lexiglance::ocr
 		for ( const Recognizer& recognizer : recognizers_ )
 		{
 			TextLine line = read( recognizer, image, box, prefer_vertical );
-			if ( const auto value = readingWorth( line, recognizer.reads ); chosen == nullptr || value > most )
+			if ( const auto value = readingWorth( line, recognizer.reads, latin_ ); chosen == nullptr || value > most )
 			{
 				best   = std::move( line );
 				chosen = &recognizer;
