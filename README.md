@@ -38,7 +38,7 @@ For macOS, open
 2. Hold **Super + Left Alt** (Windows: **Win + Left Alt**, macOS: **Command + Left Option**) and point at a word.
 3. Hold **Left Shift** as well to see the sentence in English.
 
-More: [usage](docs/usage.md), [themes](docs/themes.md), [autostart](docs/autostart.md),
+More: [usage](docs/usage.md), [OCR models](docs/models.md), [themes](docs/themes.md), [autostart](docs/autostart.md),
 [problem reports](docs/debugging.md).
 
 ## Contributing

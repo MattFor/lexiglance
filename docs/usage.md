@@ -31,8 +31,9 @@
    translated too. The **Translation** page downloads the models (compact or full precision, per language) and sets
    the key.
 
-For games, videos and other programs that expose no text, click **Scanning -> Download PaddleOCR** once. On Linux,
-Chromium and Electron apps need `--force-renderer-accessibility`.
+For games, videos and other programs that expose no text, click **Scanning -> Download PaddleOCR** once. Another
+recognition model can take its place: see [models.md](models.md). On Linux, Chromium and Electron apps need
+`--force-renderer-accessibility`.
 
 ## Tray and settings window
 
