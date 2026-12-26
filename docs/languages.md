@@ -4,10 +4,10 @@ Lexiglance reads Japanese, Russian, Ukrainian, Korean, Greek, German and Polish,
 [added](#adding-a-language). It picks the language from the script of the text under the pointer, so there is nothing to
 set up. Every installed dictionary is searched, whatever the language.
 
-**Scanning -> Languages** turns off languages you do not read. Their text is then ignored. OCR models are only
-downloaded and loaded for languages that are turned on and have dictionaries installed.
+**Scanning -> Languages** turns languages off. Their text is then ignored. OCR models are only downloaded and loaded
+for languages that are turned on and have dictionaries installed.
 
-When languages share a script, like Russian and Ukrainian, the first one listed handles the text unless you turn it off.
+When languages share a script, like Russian and Ukrainian, the first one listed that is on handles the text.
 Dictionaries of both are still searched.
 
 ### German and Polish
