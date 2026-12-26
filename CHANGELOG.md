@@ -4,10 +4,17 @@
 
 ### Added
 
+- Any language can be added under **Scanning -> Languages**: from a file that somebody shared, or made there from its
+  name and alphabet. It works at once, without a restart ([docs/languages.md](docs/languages.md)).
+- An added language can be shared as one `.zip` file, with its OCR and translation models. To install it, drop the file
+  on the window. Lexiglance first shows its author, what is in it, what it replaces and where its downloads come from.
+- `lexiglancectl language` lists, installs, exports and removes languages.
+- OCR models for Cyrillic, Arabic, Devanagari, Thai, Tamil and Telugu can be downloaded for added languages. Arabic
+  and Hebrew text is still read in the wrong order.
 - German and Polish, with dictionaries, OCR and offline translation. Both are off until they are chosen in the setup, on
   the Scanning page, or by installing a dictionary. English text is left alone.
 - German and Polish words are also found when they are typed without their special letters (`schoen`, `ksiazka`).
-- Language files can set `spellings` and `off_until_chosen` ([docs/languages.md](docs/languages.md)).
+- Language files can set `spellings` and `off_until_chosen`.
 - **Translation -> What translates**: sentences can be translated by a language model instead of the small models.
   Lexiglance downloads and runs one on this computer, or runs any GGUF file.
 - The same setting takes a server: Ollama, LM Studio, llama.cpp or an online service with an OpenAI-compatible
@@ -24,7 +31,7 @@
 - Problem reports no longer hold the text that was read from the screen or searched for.
 - Pronunciations play only when the server sends a real sound file.
 - A download stops when it is larger than 2 GB or when the disk has no room for it.
-- A language file with an unsafe model name is refused, and the log says why.
+- A language file with a mistake or an unsafe model name shows in the list of languages with the reason.
 - The macOS app comes with Pango 1.58.3, which fixes two security problems in Pango.
 - The settings and log folders are private to the user account on Linux and macOS. The folders of an earlier version
   are corrected at the next start.
@@ -35,12 +42,24 @@
   be six hours away, and the time a computer slept did not count.
 - On Linux, the memory of the translation models is free again ten minutes after the last translation. Before,
   Lexiglance kept up to 800 MB of it until it was restarted.
+- On Linux without an accessibility bus, Lexiglance no longer stops when the languages or the OCR settings change.
 - A dictionary update can no longer replace a different dictionary.
 - A damaged or hostile dictionary can no longer use up the memory during an import or in the popup.
 - On Windows, the settings window refuses a connection to a program of another account, and Tesseract is no longer
   loaded from the current folder.
 - The Windows setup installs Microsoft's Visual C++ Redistributable only when it is the exact file Lexiglance expects.
 - Japanese lookup now combines a separate dakuten with ワ, ヰ, ヱ, ヲ and the kana iteration marks ゝ and ヽ.
+
+### Security
+
+- **Run as administrator** (Windows) no longer lets other programs of the same user become administrator. It starts a
+  copy of Lexiglance in `Program Files` that only administrators can change, and that copy gives up its administrator
+  rights as soon as it starts. It loads no library and starts no program from a folder that other programs can change.
+- **Run as administrator** is turned off once by this update when an older version turned it on. Health says so, and
+  turning it on again takes one Windows prompt. Windows also asks again after each update.
+- After an import, only a file that Lexiglance itself put there for the import is deleted.
+- While Lexiglance runs as administrator, developer mode is off, and keys typed into a program that runs as
+  administrator are not recorded.
 
 ## [1.6.3] - 15:23 CET 22-12-2026
 
