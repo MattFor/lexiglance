@@ -633,6 +633,36 @@ namespace
 
 	const test::Registrar zip_entry_sizes( "zip: an empty deflated entry reads, a stored one whose sizes disagree does not", &zipEntrySizes );
 
+#ifndef _WIN32
+	const test::Registrar child_process( "a child process gets its environment and is killed with its object", [] {
+		const auto                     folder = test::scratch( "child" );
+		const auto                     script = []( const std::filesystem::path& file, std::string_view before ) { return std::vector<std::string>{ "-c", std::string( before ) + "echo \"$LG_TEST\" > '" + file.string() + "'" }; };
+		const std::vector<std::string> variables{ "LG_TEST=value" };
+		lg::process::Child             quick( "/bin/sh", script( folder / "quick", "" ), variables );
+		for ( int i = 0; i < 500 && quick.running(); ++i )
+		{
+			std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+		}
+		std::string line;
+		std::getline( std::ifstream( folder / "quick" ), line );
+		test::expect( !quick.running() && line == "value" );
+
+		{
+			lg::process::Child slow( "/bin/sh", script( folder / "slow", "sleep 1; " ), variables );
+			test::expect( slow.running() );
+		}
+		std::this_thread::sleep_for( std::chrono::milliseconds( 1300 ) );
+		test::expect( !std::filesystem::exists( folder / "slow" ) );
+
+		lg::process::Child none( folder / "no-such-program", {}, {} );
+		for ( int i = 0; i < 500 && none.running(); ++i )
+		{
+			std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+		}
+		test::expect( !none.running() );
+	} );
+#endif
+
 	const test::Registrar zip_overlap( "zip: entries that share their data are refused", [] {
 		const auto path = test::scratch( "zip-overlap" ) / "overlap.zip";
 		for ( const std::size_t copies : { 1U, 3U } )

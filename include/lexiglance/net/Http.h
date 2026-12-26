@@ -4,6 +4,7 @@
 #include <lexiglance/core/Error.h>
 
 #include <chrono>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -13,10 +14,14 @@ namespace lexiglance::net
 	struct Request
 	{
 		std::string url;
-		// Sent as a POST when not empty.
+		// Sent as a POST when not empty, and then only to this address: redirects are not followed.
 		std::string               body;
 		std::string               content_type = "application/json";
 		std::chrono::milliseconds timeout{ 10000 };
+		// Sent as "Authorization: Bearer" when not empty.
+		std::string bearer = {};
+		// Asked several times a second; the request ends with an error once it says so.
+		std::function<bool()> given_up = {};
 	};
 
 	struct Response

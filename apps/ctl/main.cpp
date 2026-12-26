@@ -68,7 +68,7 @@ namespace
 		std::println( "  lookup <text>                                     look up the start of <text>" );
 		std::println( "  bench <text> [iterations]                         measure lookup latency" );
 		std::println( "  ocr <image.ppm>                                   read the text in an image with PaddleOCR" );
-		std::println( "  translate <text> [--language <code>]              translate <text> into English offline" );
+		std::println( "  translate <text> [--language <code>]              translate <text> into English" );
 		std::println( "" );
 		std::println( "  status | pause | resume | reload | hide | quit    control the running daemon" );
 		std::println( "  show [text]                                       show a popup at the pointer (no text: a sample word)" );
@@ -767,8 +767,23 @@ namespace
 			std::println( stderr, "error: no translation model for {}", code.empty() ? std::string( "the language of this text" ) : std::string( code ) );
 			return 1;
 		}
+		const auto settings = lg::config::Config::load( lg::paths::configFile() );
+		// A language model is the daemon's to run.
+		if ( settings && settings->translation.engine != "models" )
+		{
+			lg::json::Writer params;
+			params.beginObject().field( "text", text ).field( "language", language->code() ).endObject();
+			auto       client = lg::ipc::Client::connect( lg::paths::ipcEndpoint(), std::chrono::seconds( 70 ) );
+			const auto reply  = client ? client->call( "translate", params.str() ) : lg::Result<lg::json::Document>( std::unexpected( client.error() ) );
+			if ( !reply )
+			{
+				std::println( stderr, "error: {}", reply.error().message );
+				return 1;
+			}
+			std::println( "{}", printable( reply->root()["result"]["translation"].asString() ) );
+			return 0;
+		}
 		// The precision the settings ask for of this language, or the other one when only that is downloaded.
-		const auto settings  = lg::config::Config::load( lg::paths::configFile() );
 		const auto wanted    = lg::translate::precisionNamed( settings ? settings->translation.modelFor( language->code() ) : std::string_view() );
 		const auto directory = lg::paths::translationDir() / lg::translate::inUse( *language, lg::paths::translationDir() ).directory();
 		auto       model     = lg::translate::Model::load( directory, lg::translate::downloaded( directory, wanted ).value_or( wanted ), lg::paths::ocrDir() / "runtime", 4 );

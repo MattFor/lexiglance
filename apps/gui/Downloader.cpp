@@ -49,7 +49,7 @@ namespace lexiglance::gui
 	{
 	}
 
-	void Downloader::download( const QUrl& url, const QString& target, Progress progress, Done done )
+	void Downloader::download( const QUrl& url, const QString& target, Progress progress, Done done, const QByteArray& sha256 )
 	{
 		if ( !secure( url ) )
 		{
@@ -98,7 +98,7 @@ namespace lexiglance::gui
 				progress( received, total );
 			}
 		} );
-		connect( reply, &QNetworkReply::finished, this, [reply, file, hash, keep, target, started, stalled, expected = ocr_install::checksum( url.fileName() ), done = std::move( done )] {
+		connect( reply, &QNetworkReply::finished, this, [reply, file, hash, keep, target, started, stalled, expected = sha256.isEmpty() ? ocr_install::checksum( url.fileName() ) : sha256, done = std::move( done )] {
 			reply->deleteLater();
 			keep();
 			const auto size = file->size();

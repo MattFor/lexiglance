@@ -2,8 +2,20 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Translation -> What translates**: sentences can be translated by a language model instead of the small models.
+  Lexiglance downloads and runs one on this computer, or runs any GGUF file.
+- The same setting takes a server: Ollama, LM Studio, llama.cpp or an online service with an OpenAI-compatible
+  address. The text to translate is sent to that address and nowhere else. The small models step in when it does not
+  answer.
+- **Check now** in **Overview -> Updates**.
+- The health check says when a language is still translated by an older model, and downloads the better one.
+
 ### Fixed
 
+- A new version is found when the settings open, every hour, and soon after a check that failed. Before, a check could
+  be six hours away, and the time a computer slept did not count.
 - Japanese lookup now combines a separate dakuten with ワ, ヰ, ヱ, ヲ and the kana iteration marks ゝ and ヽ.
 
 ## [1.6.3] - 15:23 CET 22-12-2026

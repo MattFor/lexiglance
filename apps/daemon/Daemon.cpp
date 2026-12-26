@@ -394,6 +394,7 @@ namespace lexiglance::daemon
 		// without desktop integration returns below without reaching the rest of the startup.
 		translation_ = std::make_unique<TranslationService>( [this]( std::uint64_t ticket, Result<std::string> translated, std::chrono::microseconds took ) { translationDone( ticket, std::move( translated ), took ); } );
 		translation_->setPrecisions( precisions( config()->translation ), translate::precisionNamed( config()->translation.model ) );
+		translation_->setEngine( config()->translation );
 
 		registerHandlers();
 
@@ -589,6 +590,7 @@ namespace lexiglance::daemon
 		if ( translation_ )
 		{
 			translation_->setPrecisions( precisions( snapshot->translation ), translate::precisionNamed( snapshot->translation.model ) );
+			translation_->setEngine( snapshot->translation );
 		}
 		log::info(
 				"settings {}: scanning {}, OCR {}, accessibility {}, {} dictionaries",
@@ -1457,7 +1459,7 @@ namespace lexiglance::daemon
 			return out;
 		}
 		out.from = language;
-		render::Translation shown{ .source = source_text, .text = {}, .problem = TranslationService::unavailable( *language ) };
+		render::Translation shown{ .source = source_text, .text = {}, .problem = translation_->problem( *language ) };
 		if ( shown.problem.empty() )
 		{
 			if ( auto known = translation_->cached( *language, source_text ) )
@@ -2164,7 +2166,7 @@ namespace lexiglance::daemon
 			{
 				return fail( "translating {} is turned off (Translation page)", language->name() );
 			}
-			if ( auto problem = TranslationService::unavailable( *language ); !problem.empty() )
+			if ( auto problem = translation_->problem( *language ); !problem.empty() )
 			{
 				return fail( "{}", problem );
 			}
@@ -2175,6 +2177,28 @@ namespace lexiglance::daemon
 			}
 			json::Writer out;
 			out.beginObject().field( "language", language->code() ).field( "translation", *translated ).endObject();
+			return out.take();
+		} );
+
+		// What the server in the settings, or the one given (as typed, before it is saved), offers to translate with.
+		ipc_.onSlow( "translation.server_models", [this]( const json::Value& params ) -> Result<std::string> {
+			config::TranslationServer server = config()->translation.server;
+			if ( params["url"].isString() )
+			{
+				server = { .url = std::string( params["url"].asString() ), .model = {}, .key = std::string( params["key"].asString() ) };
+			}
+			const auto names = serverModels( server );
+			if ( !names )
+			{
+				return std::unexpected( names.error() );
+			}
+			json::Writer out;
+			out.beginObject().key( "models" ).beginArray();
+			for ( const std::string& name : *names )
+			{
+				out.value( name );
+			}
+			out.endArray().endObject();
 			return out.take();
 		} );
 

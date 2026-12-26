@@ -144,6 +144,19 @@ namespace lexiglance::gui::translation_install
 		return out;
 	}
 
+	std::vector<Wanted> outdated( std::span<const lang::Language* const> languages, const config::TranslationSettings& settings )
+	{
+		std::vector<Wanted> out;
+		for ( const lang::Language* language : languages )
+		{
+			if ( settings.translates( language->code() ) && &inUse( *language ) != &language->translationModel() )
+			{
+				out.push_back( { .language = language, .precision = precisionFor( *language, settings ) } );
+			}
+		}
+		return out;
+	}
+
 	std::vector<Wanted> distinct( std::span<const Wanted> models )
 	{
 		std::vector<Wanted> out;

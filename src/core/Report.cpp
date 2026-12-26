@@ -194,6 +194,11 @@ namespace lexiglance::report
 			config.anki.key = "<redacted>";
 		}
 		config.anki.url = withoutSecrets( config.anki.url );
+		if ( !config.translation.server.key.empty() )
+		{
+			config.translation.server.key = "<redacted>";
+		}
+		config.translation.server.url = withoutSecrets( config.translation.server.url );
 		for ( auto& source : config.audio.sources )
 		{
 			source = withoutSecrets( source );

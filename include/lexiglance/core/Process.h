@@ -83,6 +83,33 @@ namespace lexiglance::process
 	// behind either). False when it cannot be started.
 	bool startDetached( const std::filesystem::path& program, std::span<const std::string> arguments );
 
+	// A program that belongs to this one: its input and output are discarded, and it is killed with this object. When
+	// this process crashes it goes too (Linux and Windows), so it is started from a thread that lasts as long as it.
+	class Child
+	{
+	public:
+		Child() = default;
+		// `environment` ("NAME=value") is added to this process's own.
+		Child( const std::filesystem::path& program, std::span<const std::string> arguments, std::span<const std::string> environment );
+		~Child();
+
+		Child( const Child& )            = delete;
+		Child& operator=( const Child& ) = delete;
+		Child( Child&& other ) noexcept;
+		Child& operator=( Child&& other ) noexcept;
+
+		// Whether it started and has not ended.
+		[[nodiscard]] bool running() noexcept;
+
+	private:
+		void end() noexcept;
+
+		int pid_ = 0;
+		// Windows: the process, and the job that ends it with this one.
+		void* process_ = nullptr;
+		void* job_     = nullptr;
+	};
+
 	// The program `name` on PATH (on Windows with ".exe" added); empty when there is none.
 	[[nodiscard]] std::filesystem::path findProgram( std::string_view name );
 

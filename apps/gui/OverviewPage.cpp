@@ -109,7 +109,7 @@ namespace lexiglance::gui
 			{
 				return QStringLiteral( "Download and install" );
 			}
-			if ( action == QStringLiteral( "download-translation" ) )
+			if ( action == QStringLiteral( "download-translation" ) || action == QStringLiteral( "update-translation" ) )
 			{
 				return QStringLiteral( "Download" );
 			}
@@ -151,9 +151,10 @@ namespace lexiglance::gui
 		// Whether Fix issues can carry the action out on its own. Opening a page is a hand-off to the user, who still
 		// has to choose a dictionary or a deck there, so it is not one of these; nor is running as administrator, which
 		// Windows asks the user about.
+		// Nor a large download that nothing depends on.
 		bool automatic( const QString& action )
 		{
-			return !action.isEmpty() && !action.startsWith( QStringLiteral( "open-" ) ) && action != QStringLiteral( "run-as-administrator" );
+			return !action.isEmpty() && !action.startsWith( QStringLiteral( "open-" ) ) && action != QStringLiteral( "run-as-administrator" ) && action != QStringLiteral( "update-translation" );
 		}
 
 		// The line under Run as administrator, from what the daemon says.
@@ -1019,7 +1020,11 @@ namespace lexiglance::gui
 		}
 		else if ( action == QStringLiteral( "download-translation" ) )
 		{
-			downloadTranslation( recheck );
+			downloadTranslation( translation_install::wanted( lang::enabledLanguages( settings().config().disabled_languages ), settings().config().translation ), recheck );
+		}
+		else if ( action == QStringLiteral( "update-translation" ) )
+		{
+			downloadTranslation( translation_install::outdated( lang::enabledLanguages( settings().config().disabled_languages ), settings().config().translation ), recheck );
 		}
 		else if ( action == QStringLiteral( "run-as-administrator" ) && administrator_ != nullptr )
 		{
@@ -1092,7 +1097,7 @@ namespace lexiglance::gui
 		// A download takes a while: the rest is done once it is.
 		if ( actions.contains( QStringLiteral( "download-translation" ) ) )
 		{
-			downloadTranslation( [this, restart_after = actions.contains( QStringLiteral( "restart" ) )] {
+			downloadTranslation( translation_install::wanted( lang::enabledLanguages( settings().config().disabled_languages ), settings().config().translation ), [this, restart_after = actions.contains( QStringLiteral( "restart" ) )] {
 				fixing_ = false;
 				if ( restart_after )
 				{
@@ -1113,7 +1118,7 @@ namespace lexiglance::gui
 		QTimer::singleShot( 2000, this, [this] { checkHealth( true ); } );
 	}
 
-	void OverviewPage::downloadTranslation( std::function<void()> then )
+	void OverviewPage::downloadTranslation( std::vector<translation_install::Wanted> models, std::function<void()> then )
 	{
 		if ( translation_ == nullptr )
 		{
@@ -1123,9 +1128,8 @@ namespace lexiglance::gui
 		fix_all_->setEnabled( false );
 		health_progress_->show();
 		health_summary_->setText( QStringLiteral( "Downloading the translation models..." ) );
-		const auto languages = lang::enabledLanguages( settings().config().disabled_languages );
 		translation_->install(
-				translation_install::wanted( languages, settings().config().translation ),
+				std::move( models ),
 				false,
 				[this]( qint64 received, qint64 total ) { showProgress( health_progress_, received, total ); },
 				[this, then = std::move( then )]( const QString& error ) {

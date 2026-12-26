@@ -12,6 +12,7 @@ add_executable(
     translatebench
     translate-bench/bench.cpp ${PROJECT_SOURCE_DIR}/apps/daemon/Anki.cpp
     ${PROJECT_SOURCE_DIR}/apps/daemon/Audio.cpp
+    ${PROJECT_SOURCE_DIR}/apps/daemon/ChatModel.cpp
     ${PROJECT_SOURCE_DIR}/apps/daemon/Translation.cpp)
 target_include_directories(
     translatebench PRIVATE ${PROJECT_SOURCE_DIR}/src/platform

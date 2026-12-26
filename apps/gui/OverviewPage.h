@@ -49,8 +49,8 @@ namespace lexiglance::gui
 		void fixAll();
 		// Windows: Microsoft's runtime downloaded, installed, and the daemon started again on the new one.
 		void installRuntime();
-		// Downloads the translation models of the languages turned on, then runs `then`.
-		void downloadTranslation( std::function<void()> then );
+		// Downloads translation models, then runs `then`.
+		void downloadTranslation( std::vector<translation_install::Wanted> models, std::function<void()> then );
 		void restart();
 		void finishRestart( bool ok, const QString& message );
 		void setTrigger( bool held );

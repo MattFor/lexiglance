@@ -391,6 +391,16 @@ namespace lexiglance::config
 
 		const json::Value& translation = root["translation"];
 		readBool( translation, "enabled", config.translation.enabled );
+		readString( translation, "engine", config.translation.engine );
+		if ( config.translation.engine != "file" && config.translation.engine != "server" )
+		{
+			config.translation.engine = "models";
+		}
+		readString( translation, "file", config.translation.file );
+		readString( translation["server"], "url", config.translation.server.url );
+		readString( translation["server"], "model", config.translation.server.model );
+		readString( translation["server"], "key", config.translation.server.key );
+		readString( translation, "prompt", config.translation.prompt );
 		readBool( translation, "selections", config.translation.selections );
 		readString( translation, "sentence_key", config.translation.sentence_key );
 		readStrings( translation, "disabled_languages", config.translation.disabled_languages );
@@ -601,6 +611,14 @@ namespace lexiglance::config
 
 		out.key( "translation" ).beginObject();
 		out.field( "enabled", translation.enabled );
+		out.field( "engine", translation.engine );
+		out.field( "file", translation.file );
+		out.key( "server" ).beginObject();
+		out.field( "url", translation.server.url );
+		out.field( "model", translation.server.model );
+		out.field( "key", translation.server.key );
+		out.endObject();
+		out.field( "prompt", translation.prompt );
 		out.field( "selections", translation.selections );
 		out.field( "sentence_key", translation.sentence_key );
 		writeStrings( out, "disabled_languages", translation.disabled_languages );

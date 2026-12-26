@@ -12,6 +12,7 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QHideEvent>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
 
@@ -90,6 +91,7 @@ namespace lexiglance::gui
 
 	TranslationPage::TranslationPage( Context context, QWidget* parent ) :
 		Page( std::move( context ), parent ),
+		engine_( new LanguageModelGroup( { .client = &client(), .settings = &settings(), .show_page = {}, .show_summary = {} } ) ),
 		installer_( new translation_install::Installer( &client(), this ) ),
 		enabled_( new QCheckBox( QStringLiteral( "Translate sentences into English" ) ) ),
 		selections_( new QCheckBox( QStringLiteral( "Also translate selected text longer than a word (when selections are looked up)" ) ) ),
@@ -108,7 +110,15 @@ namespace lexiglance::gui
 		test_result_( new QLabel() ),
 		poll_( new QTimer( this ) )
 	{
-		auto* layout = new QVBoxLayout( this );
+		auto* outer = new QVBoxLayout( this );
+		outer->setContentsMargins( 0, 0, 0, 0 );
+		auto* scroll  = new QScrollArea();
+		auto* content = new QWidget();
+		scroll->setWidgetResizable( true );
+		scroll->setFrameShape( QFrame::NoFrame );
+		scroll->setWidget( content );
+		outer->addWidget( scroll );
+		auto* layout = new QVBoxLayout( content );
 		layout->setContentsMargins( 24, 20, 24, 20 );
 		layout->setSpacing( 12 );
 
@@ -121,13 +131,15 @@ namespace lexiglance::gui
 		settings_layout->addLayout( form );
 		layout->addWidget( settings_box );
 
+		layout->addWidget( engine_ );
+
 		auto* models_box    = new QGroupBox( QStringLiteral( "Models" ) );
 		auto* models_layout = new QVBoxLayout( models_box );
 		models_layout->addWidget( note( QStringLiteral( "Tick the languages to translate, and Compact or Full precision for each. Until the ticked kind is downloaded, a language "
-		                                                "translates with the other one if you have it. Select rows to download them again, or to remove what they don't use." ) ) );
+		                                                "translates with the other one where it is here. Select rows to download them again, or to remove what they don't use." ) ) );
 		precision_->addItem( QStringLiteral( "Compact" ), QString::fromUtf8( translate::precisionName( translate::Precision::Compact ) ) );
 		precision_->addItem( QStringLiteral( "Full precision where a model has it: faster and a little more accurate" ), QString::fromUtf8( translate::precisionName( translate::Precision::Full ) ) );
-		precision_->setToolTip( QStringLiteral( "Sets every language below at once; you can then change each one in the table. Compact models round their weights to eight bits: "
+		precision_->setToolTip( QStringLiteral( "Sets every language below at once; each one can then be changed in the table. Compact models round their weights to eight bits: "
 		                                        "a quarter to half of the download and about half the memory. Full precision models translate faster on most processors "
 		                                        "and a little more accurately, but use about twice the memory while loaded (up to 1 GB). Some models come compact only." ) );
 		auto* precision_form = new QFormLayout();
@@ -172,6 +184,8 @@ namespace lexiglance::gui
 			tickWeights( item, *language, translate::Precision::Compact );
 			item->setData( language_column, row_role, row );
 		}
+		// Every language in sight, on a page that scrolls.
+		table_->setMinimumHeight( 200 );
 		models_layout->addWidget( table_, 1 );
 		details_->setOpenExternalLinks( true );
 		details_->setMaximumHeight( 120 );
@@ -184,7 +198,6 @@ namespace lexiglance::gui
 		models_layout->addLayout( status );
 		progress_->hide();
 		activity_->hide();
-		layout->addWidget( models_box, 1 );
 
 		auto* test_box    = new QGroupBox( QStringLiteral( "Try it" ) );
 		auto* test_layout = new QVBoxLayout( test_box );
@@ -204,6 +217,7 @@ namespace lexiglance::gui
 		test_result_->setTextInteractionFlags( Qt::TextSelectableByMouse );
 		test_layout->addWidget( test_result_ );
 		layout->addWidget( test_box );
+		layout->addWidget( models_box, 1 );
 
 		connect( enabled_, &QCheckBox::toggled, this, [this] { store(); } );
 		connect( selections_, &QCheckBox::toggled, this, [this] { store(); } );
@@ -225,7 +239,10 @@ namespace lexiglance::gui
 		connect( test_text_, &QLineEdit::returnPressed, this, [this] { translate(); } );
 
 		poll_->setInterval( 2000 );
-		connect( poll_, &QTimer::timeout, this, [this] { updateRows(); } );
+		connect( poll_, &QTimer::timeout, this, [this] {
+			updateRows();
+			engine_->updateState();
+		} );
 		// Models installed before source.spm came with them get it once the application has started, and those newer ones
 		// replaced go (the first-run setup downloads without the installer).
 		QTimer::singleShot( 0, this, [this] {
@@ -258,6 +275,7 @@ namespace lexiglance::gui
 			}
 		}
 		loading_ = false;
+		engine_->refresh();
 		updateRows();
 	}
 
@@ -486,7 +504,7 @@ namespace lexiglance::gui
 		// The selected models: those not here yet, or all of them afresh when they all are.
 		again_->setText( absent > 0 ? QStringLiteral( "Download selected (%1)" ).arg( translation_install::megabytes( absent ) ) : QStringLiteral( "Download again" ) );
 		again_->setEnabled( !busy && !chosen.empty() );
-		again_->setToolTip( absent > 0 ? QStringLiteral( "Downloads the selected models you don't have yet" ) : QStringLiteral( "Downloads the selected models again, replacing your copies" ) );
+		again_->setToolTip( absent > 0 ? QStringLiteral( "Downloads the selected models that aren't here yet" ) : QStringLiteral( "Downloads the selected models again, replacing the copies here" ) );
 
 		// Remove says what it would delete: the weights a language has but does not translate with, else its model.
 		const auto    deletable = removable();
@@ -506,7 +524,7 @@ namespace lexiglance::gui
 		remove_->setText( deletable.empty() ? QStringLiteral( "Remove" ) : spare ? QStringLiteral( "Remove unused weights (%1)" ).arg( translation_install::megabytes( bytes ) )
 		                                                                         : QStringLiteral( "Remove %1 (%2)" ).arg( deletable.size() == 1 ? QStringLiteral( "the model" ) : QStringLiteral( "the models" ), translation_install::megabytes( bytes ) ) );
 		remove_->setEnabled( !busy && !deletable.empty() );
-		remove_->setToolTip( spare ? QStringLiteral( "Deletes the weights the selected languages don't translate with; the ones they use stay" ) : QStringLiteral( "Deletes the selected models from this computer; you can download them again" ) );
+		remove_->setToolTip( spare ? QStringLiteral( "Deletes the weights the selected languages don't translate with; the ones they use stay" ) : QStringLiteral( "Deletes the selected models from this computer; they can be downloaded again" ) );
 	}
 
 	void TranslationPage::showDetails()
@@ -527,7 +545,7 @@ namespace lexiglance::gui
 		if ( translation_install::installed( language, other ) )
 		{
 			html += translation_install::installed( language, precision )
-			              ? QStringLiteral( " The %1 ones are downloaded too; you can remove them." ).arg( precisionLabel( other ).toLower() )
+			              ? QStringLiteral( " The %1 ones are downloaded too and can be removed." ).arg( precisionLabel( other ).toLower() )
 			              : QStringLiteral( " Until then, the %1 ones translate." ).arg( precisionLabel( other ).toLower() );
 		}
 		if ( const auto& used = translation_install::inUse( language ); &used != &model )

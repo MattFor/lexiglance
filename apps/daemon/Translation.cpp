@@ -151,19 +151,8 @@ namespace lexiglance::daemon
 		{
 			const std::scoped_lock lock( mutex_ );
 			jobs_.emplace_back( [this, &language, text = std::move( text ), promise] {
-				last_used_  = std::chrono::steady_clock::now();
-				auto loaded = model( language );
-				if ( !loaded )
-				{
-					promise->set_value( std::unexpected( loaded.error() ) );
-					return;
-				}
-				auto translated = ( *loaded )->translate( text );
-				if ( translated )
-				{
-					remember( language, text, *translated );
-				}
-				promise->set_value( std::move( translated ) );
+				last_used_ = std::chrono::steady_clock::now();
+				promise->set_value( translate( language, text, {} ) );
 			} );
 		}
 		wake_.notify_all();
@@ -186,6 +175,79 @@ namespace lexiglance::daemon
 			return std::format( "Translating {} needs its model. Download it on the Translation page.", language.name() );
 		}
 		return {};
+	}
+
+	std::string TranslationService::problem( const lang::Language& language ) const
+	{
+		std::string problem = unavailable( language );
+		if ( problem.empty() )
+		{
+			return problem;
+		}
+		const std::scoped_lock lock( mutex_ );
+		if ( !ChatModel::covers( engine_, language ) )
+		{
+			return problem;
+		}
+		if ( engine_.engine == "file" && ChatModel::file( engine_ ).empty() )
+		{
+			return "The model file to translate with is not there. Choose one on the Translation page.";
+		}
+		if ( engine_.engine == "file" && ChatModel::runner().empty() )
+		{
+			return "Translating with a model file needs llama.cpp. Download it on the Translation page.";
+		}
+		return {};
+	}
+
+	void TranslationService::setEngine( const config::TranslationSettings& settings )
+	{
+		{
+			const std::scoped_lock lock( mutex_ );
+			if ( engine_.engine == settings.engine && engine_.file == settings.file && engine_.server == settings.server && engine_.prompt == settings.prompt )
+			{
+				return;
+			}
+			engine_ = settings;
+			cache_.clear();
+			reload_ = true;
+		}
+		wake_.notify_all();
+	}
+
+	Result<std::string> TranslationService::translate( const lang::Language& language, const std::string& text, const std::function<bool()>& given_up )
+	{
+		bool covered = false;
+		{
+			const std::scoped_lock lock( mutex_ );
+			covered = ChatModel::covers( engine_, language );
+		}
+		if ( covered )
+		{
+			auto translated = chat_.translate( language, text, given_up );
+			if ( translated )
+			{
+				remember( language, text, *translated );
+				return translated;
+			}
+			if ( ( given_up && given_up() ) || !unavailable( language ).empty() )
+			{
+				return translated;
+			}
+			// Not remembered: the next time may be the language model's again.
+			log::warn( "translation: {}; the {} model translates instead", translated.error().message, language.name() );
+		}
+		auto loaded = model( language );
+		if ( !loaded )
+		{
+			return std::unexpected( loaded.error() );
+		}
+		auto translated = ( *loaded )->translate( text, given_up );
+		if ( translated && !covered )
+		{
+			remember( language, text, *translated );
+		}
+		return translated;
 	}
 
 	void TranslationService::setPrecisions( std::map<std::string, translate::Precision> languages, translate::Precision others )
@@ -213,7 +275,7 @@ namespace lexiglance::daemon
 
 	void TranslationService::warm( const lang::Language& language )
 	{
-		if ( !unavailable( language ).empty() )
+		if ( !problem( language ).empty() )
 		{
 			return;
 		}
@@ -223,13 +285,17 @@ namespace lexiglance::daemon
 			{
 				return;
 			}
-			jobs_.emplace_back( [this, &language] {
+			jobs_.emplace_back( [this, &language, covered = ChatModel::covers( engine_, language )] {
 				{
 					const std::scoped_lock done( mutex_ );
 					warming_ = false;
 				}
 				last_used_ = std::chrono::steady_clock::now();
-				if ( auto loaded = model( language ); !loaded )
+				if ( covered )
+				{
+					chat_.warm();
+				}
+				else if ( auto loaded = model( language ); !loaded )
 				{
 					log::debug( "translation: {}", loaded.error().message );
 				}
@@ -315,8 +381,11 @@ namespace lexiglance::daemon
 				{
 					return;
 				}
-				unload  = reload_ || ( !woken && !models_.empty() && std::chrono::steady_clock::now() - last_used_ >= idle_unload );
-				reload_ = false;
+				unload = reload_ || ( !woken && std::chrono::steady_clock::now() - last_used_ >= idle_unload );
+				if ( std::exchange( reload_, false ) )
+				{
+					chat_.set( engine_ );
+				}
 				if ( !jobs_.empty() )
 				{
 					job = std::move( jobs_.front() );
@@ -328,10 +397,11 @@ namespace lexiglance::daemon
 					active_ = request;
 				}
 			}
-			if ( unload && !models_.empty() )
+			if ( unload && ( !models_.empty() || chat_.loaded() ) )
 			{
 				log::debug( "translation: models unloaded" );
 				models_.clear();
+				chat_.unload();
 			}
 			if ( job )
 			{
@@ -359,19 +429,12 @@ namespace lexiglance::daemon
 				answer( std::move( *known ), std::chrono::microseconds::zero() );
 				continue;
 			}
-			auto loaded = model( *request->language );
-			if ( !loaded )
-			{
-				log::warn( "translation: {}", loaded.error().message );
-				answer( std::unexpected( loaded.error() ), std::chrono::microseconds::zero() );
-				continue;
-			}
 			// A newer text waiting means nobody is looking at this one any more (the wheel turned on, the pointer moved).
 			bool       dropped    = false;
 			const auto started    = std::chrono::steady_clock::now();
-			auto       translated = ( *loaded )->translate( request->text, [&] {
+			auto       translated = translate( *request->language, request->text, [&] {
 				const std::scoped_lock lock( mutex_ );
-				return dropped = pending_.has_value();
+				return dropped = dropped || pending_.has_value();
 			} );
 			const auto took       = std::chrono::duration_cast<std::chrono::microseconds>( std::chrono::steady_clock::now() - started );
 			if ( dropped && !translated )
@@ -387,11 +450,7 @@ namespace lexiglance::daemon
 				continue;
 			}
 			log::debug( "translation: {} characters in {} ms", utf8::length( request->text ), took.count() / 1000 );
-			if ( translated )
-			{
-				remember( *request->language, request->text, *translated );
-			}
-			else
+			if ( !translated )
 			{
 				log::warn( "translation failed: {}", translated.error().message );
 			}
@@ -424,31 +483,41 @@ namespace lexiglance::daemon
 			bool        downloaded = false;
 			bool        works      = false;
 			std::string text;
+			// Asked of the language model.
+			bool covered = false;
 		};
 		auto promise = std::make_shared<std::promise<std::vector<Outcome>>>();
 		auto answer  = promise->get_future();
 		{
 			const std::scoped_lock lock( mutex_ );
-			jobs_.emplace_back( [this, with_model, promise] {
+			jobs_.emplace_back( [this, with_model, promise, engine = engine_] {
 				std::vector<Outcome> outcomes;
 				for ( const lang::Language* language : with_model )
 				{
-					if ( !unavailable( *language ).empty() )
+					const bool covered = ChatModel::covers( engine, *language );
+					if ( !covered && !unavailable( *language ).empty() )
 					{
 						outcomes.push_back( {} );
 						continue;
 					}
 					const auto started    = std::chrono::steady_clock::now();
-					auto       loaded     = model( *language );
-					auto       translated = loaded ? ( *loaded )->translate( language->exampleSentence() ) : Result<std::string>( std::unexpected( loaded.error() ) );
-					const auto elapsed    = std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - started ).count();
+					const auto translated = [&]() -> Result<std::string> {
+						if ( covered )
+						{
+							return chat_.translate( *language, language->exampleSentence(), {} );
+						}
+						auto loaded = model( *language );
+						return loaded ? ( *loaded )->translate( language->exampleSentence() ) : Result<std::string>( std::unexpected( loaded.error() ) );
+					}();
+					const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - started ).count();
 					if ( translated && !translated->empty() )
 					{
-						outcomes.push_back( { .downloaded = true, .works = true, .text = std::format( "{} «{}» in {} ms", language->name(), *translated, elapsed ) } );
+						outcomes.push_back( { .downloaded = true, .works = true, .text = std::format( "{} «{}» in {} ms", language->name(), *translated, elapsed ), .covered = covered } );
 					}
 					else
 					{
-						outcomes.push_back( { .downloaded = true, .works = false, .text = std::format( "{} ({})", language->name(), translated ? std::string( "its test sentence came out empty" ) : translated.error().message ) } );
+						const std::string reason = translated ? std::string( "its test sentence came out empty" ) : translated.error().message;
+						outcomes.push_back( { .downloaded = true, .works = false, .text = covered ? reason : std::format( "{} ({})", language->name(), reason ), .covered = covered } );
 					}
 				}
 				last_used_ = std::chrono::steady_clock::now();
@@ -468,9 +537,15 @@ namespace lexiglance::daemon
 		std::vector<std::string> good;
 		std::vector<std::string> bad;
 		std::vector<std::string> missing;
+		// Why the language model does not translate; the same for every language as a rule.
+		std::string engine_problem;
 		for ( std::size_t i = 0; i < with_model.size() && i < outcomes.size(); ++i )
 		{
-			if ( !outcomes[i].downloaded )
+			if ( outcomes[i].covered && !outcomes[i].works )
+			{
+				engine_problem = outcomes[i].text;
+			}
+			else if ( !outcomes[i].downloaded )
 			{
 				missing.emplace_back( with_model[i]->name() );
 			}
@@ -496,6 +571,11 @@ namespace lexiglance::daemon
 			                             : std::format( "Translation doesn't work for {}. Download the model again.", join( bad, "; " ) );
 			check.fix          = runtime ? "install-vcredist" : "download-translation";
 		}
+		else if ( !engine_problem.empty() )
+		{
+			check.status = health::Severity::Warning;
+			check.detail = std::format( "The language model chosen on the Translation page doesn't translate: {}. Each language's own model does instead, where it is downloaded.", engine_problem );
+		}
 		else if ( !missing.empty() )
 		{
 			check.status = health::Severity::Warning;
@@ -512,6 +592,20 @@ namespace lexiglance::daemon
 			check.detail = std::format( "Translated test sentences: {}.", join( good, "; " ) );
 		}
 		out.push_back( std::move( check ) );
+
+		// Nothing this large is downloaded unasked, so an older model stays in use until someone hears of the newer one.
+		std::vector<std::string> older;
+		for ( std::size_t i = 0; i < with_model.size() && i < outcomes.size(); ++i )
+		{
+			if ( !outcomes[i].covered && &translate::inUse( *with_model[i], paths::translationDir() ) != &with_model[i]->translationModel() )
+			{
+				older.emplace_back( with_model[i]->name() );
+			}
+		}
+		if ( !older.empty() )
+		{
+			out.push_back( { .id = "translation-model", .title = "Newer translation models", .status = health::Severity::Info, .detail = std::format( "Still translated by an older, less accurate model: {}. A better one can be downloaded.", join( older, ", " ) ), .fix = "update-translation" } );
+		}
 	}
 
 } // namespace lexiglance::daemon

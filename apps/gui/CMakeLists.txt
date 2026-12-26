@@ -15,6 +15,7 @@ add_executable(
     DictionariesPage.cpp
     Downloader.cpp
     HelpOverlay.cpp
+    LanguageModelGroup.cpp
     MainWindow.cpp
     OcrGroup.cpp
     OcrInstall.cpp

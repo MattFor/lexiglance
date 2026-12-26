@@ -221,10 +221,30 @@ namespace lexiglance::config
 		[[nodiscard]] bool operator==( const LanguageModel& ) const = default;
 	};
 
-	// Sentences translated offline into English, by a model per language (downloaded on the Scanning page).
+	// A server that translates: any that speaks OpenAI's chat completions (Ollama, LM Studio, llama.cpp, a service).
+	struct TranslationServer
+	{
+		std::string url;
+		std::string model;
+		// Sent as a bearer token; empty when the server wants none.
+		std::string key;
+
+		[[nodiscard]] bool operator==( const TranslationServer& ) const = default;
+	};
+
+	// Sentences translated into English: by a small model per language (downloaded on the Translation page), or by a
+	// language model of the user's choice.
 	struct TranslationSettings
 	{
 		bool enabled = true;
+		// What translates: "models" (one per language), "file" (a language model in a GGUF file, run on this computer) or
+		// "server". The first one steps in when the others cannot translate.
+		std::string engine = "models";
+		// The GGUF file: a full path, or the name of one Lexiglance downloaded.
+		std::string       file;
+		TranslationServer server;
+		// What a language model is told, with {language} and {text}. Empty: what suits the model.
+		std::string prompt;
 		// Selected text longer than any word found in it is translated as well as looked up.
 		bool selections = true;
 		// Held with the trigger, the whole sentence under the pointer is translated. Empty: no such key.

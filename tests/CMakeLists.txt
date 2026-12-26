@@ -17,6 +17,7 @@ add_custom_target(lexiglance_fixture DEPENDS ${FIXTURE_ZIP})
 add_executable(
     lexiglance_tests
     Test.cpp
+    TestChat.cpp
     TestClassify.cpp
     TestCore.cpp
     TestDictionary.cpp
@@ -54,6 +55,7 @@ if(LEXIGLANCE_BUILD_DAEMON)
                 TestDeveloper.cpp
                 ${PROJECT_SOURCE_DIR}/apps/daemon/Anki.cpp
                 ${PROJECT_SOURCE_DIR}/apps/daemon/Audio.cpp
+                ${PROJECT_SOURCE_DIR}/apps/daemon/ChatModel.cpp
                 ${PROJECT_SOURCE_DIR}/apps/daemon/Developer.cpp
                 ${PROJECT_SOURCE_DIR}/apps/daemon/IpcServer.cpp
                 ${PROJECT_SOURCE_DIR}/apps/daemon/Stats.cpp

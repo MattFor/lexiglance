@@ -2,6 +2,7 @@
 #define LEXIGLANCE_GUI_TRANSLATIONPAGE_H
 
 #include "Common.h"
+#include "LanguageModelGroup.h"
 #include "TranslationInstall.h"
 
 #include <lexiglance/language/Language.h>
@@ -71,6 +72,7 @@ namespace lexiglance::gui
 		// The weights `language` is translated with, as the settings say.
 		[[nodiscard]] translate::Precision precisionOf( const lang::Language& language ) const;
 
+		LanguageModelGroup*             engine_;
 		translation_install::Installer* installer_;
 		QCheckBox*                      enabled_;
 		QCheckBox*                      selections_;

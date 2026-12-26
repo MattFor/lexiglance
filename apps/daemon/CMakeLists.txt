@@ -3,6 +3,7 @@ add_executable(
     main.cpp
     Anki.cpp
     Audio.cpp
+    ChatModel.cpp
     Daemon.cpp
     Debugging.cpp
     Developer.cpp

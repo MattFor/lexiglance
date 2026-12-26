@@ -1,6 +1,9 @@
 #ifndef LEXIGLANCE_DAEMON_TRANSLATION_H
 #define LEXIGLANCE_DAEMON_TRANSLATION_H
 
+#include "ChatModel.h"
+
+#include <lexiglance/config/Config.h>
 #include <lexiglance/core/Compat.h>
 #include <lexiglance/core/Error.h>
 #include <lexiglance/core/Health.h>
@@ -64,8 +67,9 @@ namespace lexiglance::daemon
 	// the text is past it: a model makes nonsense of "[ALL] nick:". A word of the sentence's own (Статус:) stays.
 	[[nodiscard]] std::pair<std::size_t, std::size_t> sentenceSpan( std::string_view sentence, std::size_t offset );
 
-	// Sentences translated offline on a thread of their own: one at a time, and only the newest of those waiting (the
-	// pointer has moved on from the others). Models load when first needed and are let go after a while unused, since
+	// Sentences translated on a thread of their own: one at a time, and only the newest of those waiting (the pointer has
+	// moved on from the others). A language model the settings ask for translates first, and each language's own model where
+	// there is none or it cannot. Models load when first needed and are let go after a while unused, since
 	// each holds several hundred megabytes; translations made are kept.
 	class TranslationService
 	{
@@ -94,8 +98,14 @@ namespace lexiglance::daemon
 		// being worked on, before any waiting one.
 		[[nodiscard]] Result<std::string> translateNow( const lang::Language& language, std::string text, std::chrono::seconds timeout );
 
-		// Why text in `language` cannot be translated as things are (no model for it, or not downloaded), or empty.
+		// Why text in `language` cannot be translated by its own model (it has none, or it is not downloaded), or empty.
 		[[nodiscard]] static std::string unavailable( const lang::Language& language );
+
+		// Why text in `language` cannot be translated as things are, a language model counted, or empty.
+		[[nodiscard]] std::string problem( const lang::Language& language ) const;
+
+		// What translates (Translation page). A change lets go of the translations made.
+		void setEngine( const config::TranslationSettings& settings );
 
 		// Models are loaded afresh when next needed (after a download, or one removed), and nothing translated before is
 		// remembered.
@@ -125,6 +135,8 @@ namespace lexiglance::daemon
 		};
 
 		void run( const std::stop_token& stop );
+		// Translates with what the settings ask for, and remembers it (translation thread only).
+		Result<std::string> translate( const lang::Language& language, const std::string& text, const std::function<bool()>& given_up );
 		// The loaded model for `language`, loading it if need be (translation thread only).
 		Result<translate::Model*> model( const lang::Language& language );
 		void                      remember( const lang::Language& language, const std::string& text, const std::string& translation );
@@ -148,6 +160,9 @@ namespace lexiglance::daemon
 			std::unique_ptr<translate::Model>     model;
 		};
 
+		// The translation thread's alone; engine_ is what the settings ask of it.
+		ChatModel                     chat_;
+		config::TranslationSettings   engine_;
 		std::map<std::string, Loaded> models_;
 		// The weights each language asks for, and those languages not named here use.
 		std::map<std::string, translate::Precision> precisions_;

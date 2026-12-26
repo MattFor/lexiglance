@@ -24,9 +24,13 @@
 	#include <csignal>
 	#include <fcntl.h>
 	#include <sys/file.h>
+	#include <sys/resource.h>
 	#include <sys/stat.h>
 	#include <sys/wait.h>
 	#include <unistd.h>
+#endif
+#ifdef __linux__
+	#include <sys/prctl.h>
 #endif
 #ifdef __APPLE__
 	#include <libproc.h>
@@ -36,6 +40,9 @@
 
 	#include <cstring>
 	#include <optional>
+
+// Declared by no header there.
+extern char** environ;
 #endif
 
 namespace lexiglance::process
@@ -739,6 +746,73 @@ namespace lexiglance::process
 		return true;
 	}
 
+	Child::Child( const fs::path& program, std::span<const std::string> arguments, std::span<const std::string> environment )
+	{
+		std::wstring line = commandLine( program, arguments );
+		// This process's own variables ("NAME=value", each ended by a null), then the added ones and another null.
+		std::wstring block;
+		if ( wchar_t* const own = GetEnvironmentStringsW(); own != nullptr )
+		{
+			const wchar_t* end = own;
+			while ( *end != L'\0' )
+			{
+				end += std::wcslen( end ) + 1;
+			}
+			block.assign( own, end );
+			FreeEnvironmentStringsW( own );
+		}
+		for ( const std::string& variable : environment )
+		{
+			block.append( fs::path( std::u8string( variable.begin(), variable.end() ) ).wstring() ).push_back( L'\0' );
+		}
+		block.push_back( L'\0' );
+
+		JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+		limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+		job_                                    = CreateJobObjectW( nullptr, nullptr );
+		STARTUPINFOW        startup{ .cb = sizeof( STARTUPINFOW ) };
+		PROCESS_INFORMATION started{};
+		// Suspended until it is in the job, which ends it when the last handle to the job closes.
+		if ( job_ == nullptr || SetInformationJobObject( job_, JobObjectExtendedLimitInformation, &limits, sizeof( limits ) ) == FALSE ||
+		     CreateProcessW( program.c_str(), line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | BELOW_NORMAL_PRIORITY_CLASS, block.data(), nullptr, &startup, &started ) == FALSE )
+		{
+			end();
+			return;
+		}
+		process_ = started.hProcess;
+		pid_     = static_cast<int>( started.dwProcessId );
+		if ( AssignProcessToJobObject( job_, process_ ) == FALSE )
+		{
+			end();
+		}
+		else
+		{
+			ResumeThread( started.hThread );
+		}
+		CloseHandle( started.hThread );
+	}
+
+	bool Child::running() noexcept
+	{
+		return process_ != nullptr && WaitForSingleObject( process_, 0 ) == WAIT_TIMEOUT;
+	}
+
+	void Child::end() noexcept
+	{
+		if ( process_ != nullptr )
+		{
+			TerminateProcess( process_, 1 );
+			CloseHandle( process_ );
+		}
+		if ( job_ != nullptr )
+		{
+			CloseHandle( job_ );
+		}
+		process_ = nullptr;
+		job_     = nullptr;
+		pid_     = 0;
+	}
+
 	fs::path findProgram( std::string_view name )
 	{
 		const std::wstring wide = fs::path( std::u8string( name.begin(), name.end() ) ).wstring();
@@ -798,6 +872,79 @@ namespace lexiglance::process
 		}
 
 	} // namespace
+
+	Child::Child( const fs::path& program, std::span<const std::string> arguments, std::span<const std::string> environment )
+	{
+		// Everything the child needs is made before fork: only async-signal-safe calls come between it and exec.
+		const std::string        path = program.string();
+		std::vector<std::string> owned( arguments.begin(), arguments.end() );
+		std::vector<char*>       argv = argumentVector( path, owned );
+		std::vector<std::string> added( environment.begin(), environment.end() );
+		std::vector<char*>       variables;
+		for ( char** own = environ; own != nullptr && *own != nullptr; ++own )
+		{
+			variables.push_back( *own );
+		}
+		for ( std::string& variable : added )
+		{
+			variables.push_back( variable.data() );
+		}
+		variables.push_back( nullptr );
+		sigset_t none{};
+		sigemptyset( &none );
+		const pid_t parent = ::getpid();
+		const pid_t child  = ::fork();
+		if ( child == 0 )
+		{
+			::sigprocmask( SIG_SETMASK, &none, nullptr );
+			( void )::signal( SIGPIPE, SIG_DFL );
+	#ifdef __linux__
+			// shortcut: on macOS a crash of this process leaves it running; there it goes with the session.
+			( void )::prctl( PR_SET_PDEATHSIG, SIGKILL ); // NOLINT(cppcoreguidelines-pro-type-vararg): prctl(2) is variadic
+	#endif
+			if ( ::getppid() != parent )
+			{
+				::_exit( 1 );
+			}
+			// Behind whatever is on screen.
+			( void )::setpriority( PRIO_PROCESS, 0, 5 );
+			discardOutput();
+			for ( int fd = 3; fd < 1024; ++fd )
+			{
+				::close( fd );
+			}
+			::execve( argv[0], argv.data(), variables.data() );
+			::_exit( 127 );
+		}
+		pid_ = child > 0 ? child : 0;
+	}
+
+	bool Child::running() noexcept
+	{
+		if ( pid_ <= 0 )
+		{
+			return false;
+		}
+		int status = 0;
+		if ( ::waitpid( pid_, &status, WNOHANG ) == 0 )
+		{
+			return true;
+		}
+		pid_ = 0;
+		return false;
+	}
+
+	void Child::end() noexcept
+	{
+		if ( pid_ > 0 )
+		{
+			::kill( pid_, SIGKILL );
+			while ( ::waitpid( pid_, nullptr, 0 ) < 0 && errno == EINTR )
+			{
+			}
+		}
+		pid_ = 0;
+	}
 
 	fs::path findProgram( std::string_view name )
 	{
@@ -933,6 +1080,30 @@ namespace lexiglance::process
 		const bool      settled    = seen == written;
 		seen                       = written;
 		return settled && executable && !ec;
+	}
+
+	Child::~Child()
+	{
+		end();
+	}
+
+	Child::Child( Child&& other ) noexcept :
+		pid_( std::exchange( other.pid_, 0 ) ),
+		process_( std::exchange( other.process_, nullptr ) ),
+		job_( std::exchange( other.job_, nullptr ) )
+	{
+	}
+
+	Child& Child::operator=( Child&& other ) noexcept
+	{
+		if ( this != &other )
+		{
+			end();
+			pid_     = std::exchange( other.pid_, 0 );
+			process_ = std::exchange( other.process_, nullptr );
+			job_     = std::exchange( other.job_, nullptr );
+		}
+		return *this;
 	}
 
 	fs::path sibling( std::string_view name )

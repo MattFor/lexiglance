@@ -52,6 +52,9 @@ namespace lexiglance::gui::translation_install
 	// fix or the first-run setup does not download hundreds of megabytes the user did not ask for.
 	[[nodiscard]] std::vector<Wanted> wanted( std::span<const lang::Language* const> languages, const config::TranslationSettings& settings );
 
+	// The ones wanted() leaves out: those of `languages` that are translated, by a model theirs replaces.
+	[[nodiscard]] std::vector<Wanted> outdated( std::span<const lang::Language* const> languages, const config::TranslationSettings& settings );
+
 	// Those of `models` that have a model, each model and precision once (languages may share a model).
 	[[nodiscard]] std::vector<Wanted> distinct( std::span<const Wanted> models );
 

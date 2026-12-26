@@ -75,6 +75,11 @@ namespace lexiglance::net
 			return size * count;
 		}
 
+		int progress( void* given_up, curl_off_t /*total*/, curl_off_t /*received*/, curl_off_t /*to_send*/, curl_off_t /*sent*/ )
+		{
+			return ( *static_cast<const std::function<bool()>*>( given_up ) )() ? 1 : 0;
+		}
+
 	#ifdef _WIN32
 		// OpenSSL's libcurl (the one MinGW ships) looks for a CA bundle under the MSYS2 tree. An installed copy has
 		// none of that, and CURLSSLOPT_NATIVE_CA still fails to verify hosts such as JapanesePod101's CDN. The
@@ -129,7 +134,8 @@ namespace lexiglance::net
 		Response response;
 		set( curl, CURLOPT_URL, request.url.c_str() );
 		set( curl, CURLOPT_USERAGENT, user_agent.c_str() );
-		set( curl, CURLOPT_FOLLOWLOCATION, 1L );
+		// What is posted (words for a card, a sentence to translate) and its key go to the address they are meant for.
+		set( curl, CURLOPT_FOLLOWLOCATION, request.body.empty() ? 1L : 0L );
 		set( curl, CURLOPT_MAXREDIRS, 5L );
 		// Only the web, also after redirects: no file://, scp:// or other schemes from a server or a dictionary.
 	#if LIBCURL_VERSION_NUM >= 0x075500
@@ -161,6 +167,18 @@ namespace lexiglance::net
 			set( curl, CURLOPT_HTTPHEADER, headers.get() );
 			set( curl, CURLOPT_POSTFIELDS, request.body.c_str() );
 			set( curl, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>( request.body.size() ) );
+		}
+
+		if ( !request.bearer.empty() )
+		{
+			set( curl, CURLOPT_HTTPAUTH, CURLAUTH_BEARER );
+			set( curl, CURLOPT_XOAUTH2_BEARER, request.bearer.c_str() );
+		}
+		if ( request.given_up )
+		{
+			set( curl, CURLOPT_XFERINFOFUNCTION, &progress );
+			set( curl, CURLOPT_XFERINFODATA, static_cast<void*>( const_cast<std::function<bool()>*>( &request.given_up ) ) );
+			set( curl, CURLOPT_NOPROGRESS, 0L );
 		}
 
 		if ( const CURLcode code = curl_easy_perform( curl ); code != CURLE_OK )
