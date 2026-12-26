@@ -92,8 +92,8 @@ fetch cairo-1.18.6.tar.xz 1c767308174337a74694da0f3ec069c271452163a1ef4540964c50
     https://distfiles.macports.org/cairo/cairo-1.18.6.tar.xz
 build cairo-1.18.6 --wrap-mode=nofallback -Dauto_features=disabled -Dquartz=enabled -Dpng=enabled
 
-fetch pango-1.58.2.tar.xz 342385b6ca3b7c73455d7c80a13b7dbe4489e00bc3bd4c5bd6ed4dce421e374a \
-    https://download.gnome.org/sources/pango/1.58/pango-1.58.2.tar.xz \
-    https://distfiles.macports.org/pango/pango-1.58.2.tar.xz
-build pango-1.58.2 --wrap-mode=nofallback -Dauto_features=disabled -Dcairo=enabled -Dbuild-testsuite=false \
+fetch pango-1.58.3.tar.xz bab2411e28bfa926997be9846761ca67f6eb333f57d3bd6ef27fc576f9a38aac \
+    https://download.gnome.org/sources/pango/1.58/pango-1.58.3.tar.xz \
+    https://distfiles.macports.org/pango/pango-1.58.3.tar.xz
+build pango-1.58.3 --wrap-mode=nofallback -Dauto_features=disabled -Dcairo=enabled -Dbuild-testsuite=false \
     -Dbuild-examples=false
