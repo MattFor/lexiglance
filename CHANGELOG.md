@@ -4,6 +4,10 @@
 
 ### Added
 
+- German and Polish, with dictionaries, OCR and offline translation. Both are off until they are chosen in the setup, on
+  the Scanning page, or by installing a dictionary. English text is left alone.
+- German and Polish words are also found when they are typed without their special letters (`schoen`, `ksiazka`).
+- Language files can set `spellings` and `off_until_chosen` ([docs/languages.md](docs/languages.md)).
 - **Translation -> What translates**: sentences can be translated by a language model instead of the small models.
   Lexiglance downloads and runs one on this computer, or runs any GGUF file.
 - The same setting takes a server: Ollama, LM Studio, llama.cpp or an online service with an OpenAI-compatible
