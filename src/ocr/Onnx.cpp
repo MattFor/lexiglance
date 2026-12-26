@@ -172,6 +172,37 @@ namespace lexiglance::ocr
 			return fail( "{}", message );
 		}
 
+		// A copy of an output. A model may give any type, and one of smaller elements would be read past its end.
+		Result<Tensor> floats( const OrtApi* api, OrtValue* output )
+		{
+			OrtTensorTypeAndShapeInfo* info = nullptr;
+			if ( auto described = check( api, api->GetTensorTypeAndShape( output, &info ) ); !described )
+			{
+				return std::unexpected( described.error() );
+			}
+			Tensor                    tensor;
+			ONNXTensorElementDataType type  = ONNX_TENSOR_ELEMENT_DATA_TYPE_UNDEFINED;
+			std::size_t               count = 0;
+			std::size_t               dims  = 0;
+			void*                     data  = nullptr;
+			ignore( api, api->GetTensorElementType( info, &type ) );
+			ignore( api, api->GetDimensionsCount( info, &dims ) );
+			tensor.shape.resize( dims );
+			ignore( api, api->GetDimensions( info, tensor.shape.data(), dims ) );
+			ignore( api, api->GetTensorShapeElementCount( info, &count ) );
+			api->ReleaseTensorTypeAndShapeInfo( info );
+			if ( type != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT )
+			{
+				return fail( "the model's output is not of 32-bit floats (type {})", static_cast<int>( type ) );
+			}
+			if ( count > 0 && check( api, api->GetTensorMutableData( output, &data ) ) && data != nullptr )
+			{
+				const auto* values = static_cast<const float*>( data );
+				tensor.data.assign( values, values + count );
+			}
+			return tensor;
+		}
+
 	} // namespace
 
 	Result<std::unique_ptr<OnnxModel>> OnnxModel::load( const std::filesystem::path& model, const std::filesystem::path& runtime_dir, int threads )
@@ -261,24 +292,7 @@ namespace lexiglance::ocr
 			return std::unexpected( ran.error() );
 		}
 
-		Tensor                     tensor;
-		OrtTensorTypeAndShapeInfo* info  = nullptr;
-		std::size_t                count = 0;
-		std::size_t                dims  = 0;
-		void*                      data  = nullptr;
-		if ( check( api_, api_->GetTensorTypeAndShape( output, &info ) ) )
-		{
-			ignore( api_, api_->GetDimensionsCount( info, &dims ) );
-			tensor.shape.resize( dims );
-			ignore( api_, api_->GetDimensions( info, tensor.shape.data(), dims ) );
-			ignore( api_, api_->GetTensorShapeElementCount( info, &count ) );
-			api_->ReleaseTensorTypeAndShapeInfo( info );
-		}
-		if ( check( api_, api_->GetTensorMutableData( output, &data ) ) && data != nullptr )
-		{
-			const auto* values = static_cast<const float*>( data );
-			tensor.data.assign( values, values + count );
-		}
+		auto tensor = floats( api_, output );
 		api_->ReleaseValue( output );
 		return tensor;
 	}
@@ -337,26 +351,17 @@ namespace lexiglance::ocr
 			return std::unexpected( ran.error() );
 		}
 
-		std::vector<Tensor> tensors( results.size() );
+		std::vector<Tensor> tensors;
+		tensors.reserve( results.size() );
 		for ( std::size_t i = 0; i < results.size(); ++i )
 		{
-			OrtTensorTypeAndShapeInfo* info  = nullptr;
-			std::size_t                count = 0;
-			std::size_t                dims  = 0;
-			void*                      data  = nullptr;
-			if ( check( api_, api_->GetTensorTypeAndShape( results[i], &info ) ) )
+			auto tensor = floats( api_, results[i] );
+			if ( !tensor )
 			{
-				ignore( api_, api_->GetDimensionsCount( info, &dims ) );
-				tensors[i].shape.resize( dims );
-				ignore( api_, api_->GetDimensions( info, tensors[i].shape.data(), dims ) );
-				ignore( api_, api_->GetTensorShapeElementCount( info, &count ) );
-				api_->ReleaseTensorTypeAndShapeInfo( info );
+				release( results );
+				return fail( "output {}: {}", outputs[i], tensor.error().message );
 			}
-			if ( count > 0 && check( api_, api_->GetTensorMutableData( results[i], &data ) ) && data != nullptr )
-			{
-				const auto* floats = static_cast<const float*>( data );
-				tensors[i].data.assign( floats, floats + count );
-			}
+			tensors.push_back( std::move( *tensor ) );
 		}
 		release( results );
 		return tensors;

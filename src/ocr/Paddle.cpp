@@ -357,8 +357,13 @@ namespace lexiglance::ocr
 	std::vector<Decoded> decodeCtc( std::span<const float> probabilities, int steps, int classes, std::span<const std::string> dictionary )
 	{
 		std::vector<Decoded> out;
-		int                  previous = 0;
-		int                  count    = 0;
+		// A model says itself how large its output is.
+		if ( steps <= 0 || classes <= 0 || probabilities.size() / static_cast<std::size_t>( classes ) < static_cast<std::size_t>( steps ) )
+		{
+			return out;
+		}
+		int previous = 0;
+		int count    = 0;
 		for ( int t = 0; t < steps; ++t )
 		{
 			const auto row  = probabilities.subspan( static_cast<std::size_t>( t ) * static_cast<std::size_t>( classes ), static_cast<std::size_t>( classes ) );

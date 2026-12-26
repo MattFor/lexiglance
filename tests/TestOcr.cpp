@@ -89,6 +89,10 @@ namespace
 		test::expectEqual( decoded[2].text, std::string( "で" ) );
 		test::expectEqual( decoded[2].last, 5 );
 		test::expect( decoded[2].confidence > 0.79F && decoded[2].confidence < 0.81F );
+
+		// A model whose output is smaller than its shape says, or has no classes.
+		test::expect( lg::ocr::decodeCtc( probabilities, 8, 4, dictionary ).empty() );
+		test::expect( lg::ocr::decodeCtc( probabilities, 7, 0, dictionary ).empty() && lg::ocr::decodeCtc( {}, 1, 4, dictionary ).empty() );
 	} );
 
 	const test::Registrar ocr_reading_worth( "ocr reading of the recogniser that knows the script", [] {
