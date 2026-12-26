@@ -12,6 +12,7 @@ depends=('at-spi2-core' 'cairo' 'curl' 'glib2' 'glibc' 'hicolor-icon-theme' 'lib
 makedepends=('cmake' 'ninja' 'pipewire')
 checkdepends=('ttf-dejavu')
 optdepends=('pipewire: native windows on GNOME and KDE Plasma Wayland'
+            'libgomp: translate with a language model on this computer'
             'ffmpeg: play audio clips (or mpv, or mpg123)')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')

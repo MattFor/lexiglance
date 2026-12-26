@@ -20,6 +20,10 @@ the small model of that language translates instead, if it is downloaded. **Over
    are checked against a known checksum.
 3. Type a sentence under **Try it**.
 
+On Linux, llama.cpp needs the library `libgomp`, which most desktops have. On Windows, a model does not run while
+Lexiglance [runs as administrator](autostart.md#run-as-administrator-windows): the small models translate then. A server
+works in both cases.
+
 | Model       | Languages                                           | Download | Memory | Time for one line |
 |-------------|-----------------------------------------------------|----------|--------|-------------------|
 | Rikai 0.8B  | Japanese                                            | 530 MB   | 0.9 GB | 0.2 s             |

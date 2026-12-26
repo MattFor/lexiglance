@@ -248,14 +248,16 @@ else()
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
     set(CPACK_DEBIAN_PACKAGE_SUGGESTS
         "tesseract-ocr-jpn, ffmpeg | mpv | mpg123")
-    # Loaded with dlopen for the screen on GNOME Wayland, so shlibdeps does not see it.
-    set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libpipewire-0.3-0t64 | libpipewire-0.3-0")
+    # Loaded with dlopen for the screen on GNOME Wayland, so shlibdeps does not see it. libgomp: the downloaded llama.cpp.
+    set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libpipewire-0.3-0t64 | libpipewire-0.3-0, libgomp1")
     # The requirements come from the libraries the programs link (rpm's
     # automatic dependencies); the folders the system already has stay its own.
     set(CPACK_RPM_PACKAGE_LICENSE MIT)
     set(CPACK_RPM_PACKAGE_GROUP "Applications/Text")
     set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
     set(CPACK_RPM_PACKAGE_SUGGESTS "tesseract-langpack-jpn")
+    # The downloaded llama.cpp, which runs a language model, needs it.
+    set(CPACK_RPM_PACKAGE_RECOMMENDS "libgomp")
     # The service scripts of the other init systems begin with their own
     # interpreter (#!/sbin/openrc-run, #!/usr/bin/execlineb), which rpm would
     # turn into requirements no Fedora package provides, so the folder they sit
