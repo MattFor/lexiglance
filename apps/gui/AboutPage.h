@@ -17,6 +17,11 @@ namespace lexiglance::gui
 		void activated() override;
 		void refresh() override;
 
+		void languagesChanged() override
+		{
+			render();
+		}
+
 	private:
 		void render();
 

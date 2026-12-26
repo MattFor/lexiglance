@@ -193,7 +193,10 @@ namespace lexiglance::platform
 				toolkits_asked_( enable_accessibility ),
 				x11_windows_only_( x11_windows_only )
 			{
-				if ( atspi_init() > 1 )
+				// Once per process: a second call says it is done already even when the first failed, and using the library
+				// then ends the program.
+				static const bool available = atspi_init() <= 1;
+				if ( !available )
 				{
 					log::warn( "accessibility: AT-SPI initialisation failed" );
 					return;

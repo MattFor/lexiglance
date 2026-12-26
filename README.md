@@ -87,8 +87,8 @@ a GitHub issue filled in for you to attach it to. See [docs/debugging.md](docs/d
 
 ### Languages
 
-Each language is a small JSON file, and you can add your own without rebuilding. See
-[docs/languages.md](docs/languages.md).
+Any other language can be added under **Scanning -> Languages**: made there from its name and alphabet, or installed from
+a file that somebody shared. See [docs/languages.md](docs/languages.md).
 
 ## Building
 

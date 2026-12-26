@@ -167,23 +167,7 @@ namespace lexiglance::gui
 		// Qt sizes cells for the base style's check box, smaller than the style sheet's, which cut a size beside one short
 		// ("115 ..."): both kinds of weights are as wide as the wider heading.
 		table_->header()->setMinimumSectionSize( table_->header()->sectionSizeHint( full_column ) );
-		for ( const lang::Language* language : lang::languages() )
-		{
-			if ( language->translationModel().empty() )
-			{
-				continue;
-			}
-			const auto row = static_cast<int>( languages_.size() );
-			languages_.push_back( language );
-			auto* item = new QTreeWidgetItem( table_ );
-			item->setText( language_column, QStringLiteral( "%1 → English" ).arg( qs( language->name() ) ) );
-			item->setFlags( item->flags() | Qt::ItemIsUserCheckable );
-			item->setText( model_column, qs( language->translationModel().directory() ) );
-			item->setCheckState( language_column, Qt::Checked );
-			// The two kinds of weights on the same line: the ticked one is what this language translates with.
-			tickWeights( item, *language, translate::Precision::Compact );
-			item->setData( language_column, row_role, row );
-		}
+		fillLanguages();
 		// Every language in sight, on a page that scrolls.
 		table_->setMinimumHeight( 200 );
 		models_layout->addWidget( table_, 1 );
@@ -204,11 +188,6 @@ namespace lexiglance::gui
 		auto* test_row    = new QHBoxLayout();
 		test_text_->setPlaceholderText( QStringLiteral( "Type or paste a sentence" ) );
 		test_text_->setClearButtonEnabled( true );
-		test_language_->addItem( QStringLiteral( "Language: automatic" ), QString() );
-		for ( const lang::Language* language : languages_ )
-		{
-			test_language_->addItem( qs( language->name() ), qs( language->code() ) );
-		}
 		test_row->addWidget( test_text_, 1 );
 		test_row->addWidget( test_language_ );
 		test_row->addWidget( test_button_ );
@@ -250,6 +229,42 @@ namespace lexiglance::gui
 			installer_->fetchVocabularies( languages_ );
 		} );
 		table_->setCurrentItem( table_->topLevelItem( 0 ) );
+	}
+
+	void TranslationPage::fillLanguages()
+	{
+		const QSignalBlocker blocker( table_ );
+		const QString        tried = test_language_->currentData().toString();
+		languages_.clear();
+		table_->clear();
+		test_language_->clear();
+		test_language_->addItem( QStringLiteral( "Language: automatic" ), QString() );
+		for ( const lang::Language* language : lang::languages() )
+		{
+			if ( language->translationModel().empty() )
+			{
+				continue;
+			}
+			const auto row = static_cast<int>( languages_.size() );
+			languages_.push_back( language );
+			auto* item = new QTreeWidgetItem( table_ );
+			item->setText( language_column, QStringLiteral( "%1 → English" ).arg( qs( language->name() ) ) );
+			item->setFlags( item->flags() | Qt::ItemIsUserCheckable );
+			item->setText( model_column, qs( language->translationModel().directory() ) );
+			item->setCheckState( language_column, Qt::Checked );
+			// The two kinds of weights on the same line: the ticked one is what this language translates with.
+			tickWeights( item, *language, translate::Precision::Compact );
+			item->setData( language_column, row_role, row );
+			test_language_->addItem( qs( language->name() ), qs( language->code() ) );
+		}
+		test_language_->setCurrentIndex( std::max( 0, test_language_->findData( tried ) ) );
+	}
+
+	void TranslationPage::languagesChanged()
+	{
+		fillLanguages();
+		table_->setCurrentItem( table_->topLevelItem( 0 ) );
+		refresh();
 	}
 
 	void TranslationPage::refresh()
@@ -552,8 +567,9 @@ namespace lexiglance::gui
 		{
 			html += QStringLiteral( " Until then, the older model %1 translates." ).arg( qs( used.directory() ).toHtmlEscaped() );
 		}
-		html += QStringLiteral( "<br>Model: <a href=\"%1\">%2</a>, converted for ONNX Runtime in <a href=\"https://huggingface.co/%3\">%3</a> (revision %4)." )
-		                .arg( qs( model.homepage ).toHtmlEscaped(), qs( model.credit ).toHtmlEscaped(), qs( model.repository ).toHtmlEscaped(), qs( model.revision.substr( 0, 7 ) ) );
+		html += model.bundled() ? QStringLiteral( "<br>Model: %1. It came with the language, and goes with it (Scanning, Languages)." ).arg( qs( model.credit ).toHtmlEscaped() )
+		                        : QStringLiteral( "<br>Model: <a href=\"%1\">%2</a>, converted for ONNX Runtime in <a href=\"https://huggingface.co/%3\">%3</a> (revision %4)." )
+		                                  .arg( qs( model.homepage ).toHtmlEscaped(), qs( model.credit ).toHtmlEscaped(), qs( model.repository ).toHtmlEscaped(), qs( model.revision.substr( 0, 7 ) ) );
 		if ( const QStringList others = sharing( language, languages_ ); !others.isEmpty() )
 		{
 			html += QStringLiteral( " The same model translates %1, so Remove deletes it only with all its languages selected." ).arg( others.join( QStringLiteral( ", " ) ).toHtmlEscaped() );
@@ -571,7 +587,8 @@ namespace lexiglance::gui
 		std::vector<translation_install::Wanted> out;
 		for ( const QTreeWidgetItem* item : table_->selectedItems() )
 		{
-			if ( const lang::Language* language = languageOf( item ); language != nullptr )
+			// One that came with an added language can be neither downloaded again nor removed without it.
+			if ( const lang::Language* language = languageOf( item ); language != nullptr && !language->translationModel().bundled() )
 			{
 				out.push_back( { .language = language, .precision = precisionOf( *language ) } );
 			}

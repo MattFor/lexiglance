@@ -143,6 +143,9 @@ namespace lexiglance::lang::addon
 	// The language file for it.
 	[[nodiscard]] std::string compose( const Draft& draft );
 
+	// Tesseract's name for a language by its ISO 639-2 code ("spa"); empty when it has no model of it.
+	[[nodiscard]] std::string_view tesseractName( std::string_view iso639 );
+
 	// Where wty's dictionary of a language is, when there is one.
 	[[nodiscard]] std::string dictionaryAddress( std::string_view code );
 

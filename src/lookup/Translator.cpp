@@ -503,8 +503,8 @@ namespace lexiglance::lookup
 			bool                                                 own = false;
 			for ( const std::uint16_t index : term_dictionaries_ )
 			{
-				const dict::Dictionary& other = *set[index].dictionary;
-				const auto              terms = other.terms();
+				const dict::Dictionary& other       = *set[index].dictionary;
+				const auto              terms       = other.terms();
 				auto                    found_terms = other.findTerms( key.empty() ? std::string_view( form.lemma ) : std::string_view( key ) );
 				// A dictionary imported before the language that folds these letters has them only as they are written.
 				if ( found_terms.empty() )

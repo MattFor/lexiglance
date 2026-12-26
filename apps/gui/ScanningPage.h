@@ -2,6 +2,7 @@
 #define LEXIGLANCE_GUI_SCANNINGPAGE_H
 
 #include "Common.h"
+#include "LanguageGroup.h"
 #include "OcrGroup.h"
 
 #include <QCheckBox>
@@ -25,11 +26,13 @@ namespace lexiglance::gui
 		explicit ScanningPage( const Context& context, QWidget* parent = nullptr );
 
 		void refresh() override;
+		void activated() override;
+		void languagesChanged() override;
 
 	private:
 		void record();
 		void storeTrigger();
-		// Keeps at least one language on, and Preferred limited to those that are on.
+		// Preferred is one of the languages that are on.
 		void updateLanguages();
 		// Offers the window of the latest lookup to ignore, unless it already is.
 		void updateAddWindow();
@@ -46,20 +49,19 @@ namespace lexiglance::gui
 		QCheckBox*                highlight_;
 		QCheckBox*                accessibility_;
 		QCheckBox*                known_languages_;
-		// A box for each language, with its code.
-		std::vector<std::pair<QCheckBox*, std::string>> language_boxes_;
-		QComboBox*                                      preferred_;
-		QCheckBox*                                      wheel_;
-		QCheckBox*                                      wheel_lock_;
-		QComboBox*                                      longer_;
-		QComboBox*                                      shorter_;
-		QComboBox*                                      selection_;
-		QPlainTextEdit*                                 ignored_;
-		QPushButton*                                    add_window_;
-		QString                                         last_window_;
-		OcrGroup*                                       ocr_;
-		bool                                            recording_ = false;
-		bool                                            loading_   = false;
+		LanguageGroup*            languages_;
+		QComboBox*                preferred_;
+		QCheckBox*                wheel_;
+		QCheckBox*                wheel_lock_;
+		QComboBox*                longer_;
+		QComboBox*                shorter_;
+		QComboBox*                selection_;
+		QPlainTextEdit*           ignored_;
+		QPushButton*              add_window_;
+		QString                   last_window_;
+		OcrGroup*                 ocr_;
+		bool                      recording_ = false;
+		bool                      loading_   = false;
 	};
 
 } // namespace lexiglance::gui

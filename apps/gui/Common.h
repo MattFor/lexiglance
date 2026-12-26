@@ -18,6 +18,7 @@ namespace lexiglance::gui
 {
 
 	class DaemonClient;
+	class LanguageOverlay;
 	class Settings;
 
 	// Download progress on a bar, the figures written on it so they stay in place while they change; `total` is 0 while
@@ -92,6 +93,8 @@ namespace lexiglance::gui
 		std::function<void( const QString& )> show_page;
 		// Shows a note at the right of the status bar (the dictionaries' summary).
 		std::function<void( const QString& )> show_summary;
+		// Installs, shares and removes languages.
+		LanguageOverlay* languages = nullptr;
 	};
 
 	class Page : public QWidget
@@ -109,7 +112,16 @@ namespace lexiglance::gui
 		// The page became visible.
 		virtual void activated() {}
 
+		// A language was installed, changed or removed.
+		virtual void languagesChanged() {}
+
 	protected:
+		// Null in a test.
+		[[nodiscard]] LanguageOverlay* languages() const
+		{
+			return context_.languages;
+		}
+
 		[[nodiscard]] DaemonClient& client() const
 		{
 			return *context_.client;

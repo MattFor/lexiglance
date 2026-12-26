@@ -457,9 +457,11 @@ namespace lexiglance::lang::addon
 			for ( const std::string_view key : { "name", "author", "version", "homepage" } )
 			{
 				const auto text = root[key].asString();
-				if ( utf8::length( text ) > ( key == "homepage" ? 200 : 60 ) || std::ranges::any_of( utf8::codepoints( text ), []( char32_t c ) { return c < U' ' || c == 0x7F || ( c >= 0x202A && c <= 0x202E ) || ( c >= 0x2066 && c <= 0x2069 ); } ) )
+				// No control characters and nothing that turns the direction of the text around it; the name goes into marked-up text.
+				const auto barred = [&]( char32_t c ) { return c < U' ' || c == 0x7F || ( c >= 0x202A && c <= 0x202E ) || ( c >= 0x2066 && c <= 0x2069 ) || ( key == "name" && ( c == U'<' || c == U'>' || c == U'&' ) ); };
+				if ( utf8::length( text ) > ( key == "homepage" ? 200 : 60 ) || std::ranges::any_of( utf8::codepoints( text ), barred ) )
 				{
-					return fail( R"(its "{}" is too long, or has characters that cannot be shown)", key );
+					return fail( R"(its "{}" is too long, or has characters that it cannot have)", key );
 				}
 			}
 			std::vector<std::string_view> links{ root["homepage"].asString(), root["translation"]["homepage"].asString() };
@@ -670,6 +672,14 @@ namespace lexiglance::lang::addon
 				return failWith( "a file in dictionaries/ is not a Yomitan dictionary", title.error() );
 			}
 			addon.contents_.dictionaries.push_back( *title );
+			// One that comes with it needs no download.
+			for ( const Recommendation& offered : recommendationsOf( root ) )
+			{
+				if ( offered.matches( *title ) )
+				{
+					std::erase_if( addon.contents_.downloads, [&]( const auto& download ) { return download.second == offered.download; } );
+				}
+			}
 		}
 		if ( auto written = writeText( folder / language_name, installed ); !written )
 		{
@@ -814,8 +824,8 @@ namespace lexiglance::lang::addon
 		recogniser        = recogniser && models.recogniser > 0;
 		translation       = translation && models.translation > 0;
 
-		ZipWriter   writer( zip );
-		const auto  folder = paths::translationDir() / language->translationModel().directory();
+		ZipWriter  writer( zip );
+		const auto folder = paths::translationDir() / language->translationModel().directory();
 		// The sizes are written when it is installed; here only that there is a model counts.
 		const std::string file    = withModels( document->root(), recogniser, translation ? models.translation : 0, 0 );
 		Result<>          written = writer.add( language_name, std::as_bytes( std::span( file ) ) );
@@ -836,22 +846,20 @@ namespace lexiglance::lang::addon
 
 	Result<> remove( const OwnLanguage& own )
 	{
-		// A copy: reading the languages again replaces the list this one may be in.
-		const OwnLanguage     gone = own;
 		std::vector<fs::path> models;
-		if ( gone.problem.empty() && !writtenInCode( gone.code ) )
+		if ( own.problem.empty() && !writtenInCode( own.code ) )
 		{
-			if ( const Language* language = findLanguage( gone.code ) )
+			if ( const Language* language = findLanguage( own.code ) )
 			{
 				models = modelPaths( *language );
 			}
 		}
-		if ( plainCode( gone.code ) )
+		if ( plainCode( own.code ) )
 		{
-			models.push_back( bundledRecogniser( gone.code ) );
-			models.push_back( bundledTranslation( gone.code ) );
+			models.push_back( bundledRecogniser( own.code ) );
+			models.push_back( bundledTranslation( own.code ) );
 		}
-		if ( auto removed = removeMapped( gone.file ); !removed )
+		if ( auto removed = removeMapped( own.file ); !removed )
 		{
 			return removed;
 		}

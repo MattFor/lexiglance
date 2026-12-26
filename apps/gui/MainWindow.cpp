@@ -249,7 +249,16 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		layout->addWidget( pages_, 1 );
 		setCentralWidget( central );
 
-		const Context context{ .client = client_, .settings = settings_.get(), .show_page = [this]( const QString& page ) { showPage( page ); }, .show_summary = [this]( const QString& text ) { summary_->setText( text ); } };
+		languages_ = new LanguageOverlay(
+				context(),
+				[this] { languagesChanged(); },
+				[this]( const QString& code ) {
+					showPage( QStringLiteral( "dictionaries" ) );
+					dictionaries_page_->showRecommended( code );
+				},
+				this
+		);
+		const Context context = this->context();
 		addPage( new OverviewPage( context ), QStringLiteral( "Overview" ), QStringLiteral( "dialog-information" ) );
 		dictionaries_page_ = new DictionariesPage( context );
 		search_page_       = new SearchPage( context );
@@ -320,6 +329,11 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 			{
 				updateStatus( params );
 			}
+			else if ( name == "languages.changed" )
+			{
+				lang::reload();
+				languagesChanged();
+			}
 			else if ( name == "capture.result" )
 			{
 				if ( const QString window = qs( params["window"].asString() ); !window.isEmpty() && window != last_window_ )
@@ -364,6 +378,23 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 			} );
 		} );
 		poll->start();
+	}
+
+	Context MainWindow::context()
+	{
+		return { .client = client_, .settings = settings_.get(), .show_page = [this]( const QString& page ) { showPage( page ); }, .show_summary = [this]( const QString& text ) { summary_->setText( text ); }, .languages = languages_ };
+	}
+
+	void MainWindow::languagesChanged()
+	{
+		for ( Page* page : page_list_ )
+		{
+			page->languagesChanged();
+		}
+		if ( setup_ != nullptr )
+		{
+			setup_->fillLanguages();
+		}
 	}
 
 	void MainWindow::addPage( Page* page, const QString& title, const QString& icon )
@@ -508,8 +539,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		present();
 		if ( setup_ == nullptr )
 		{
-			const Context context{ .client = client_, .settings = settings_.get(), .show_page = [this]( const QString& page ) { showPage( page ); }, .show_summary = [this]( const QString& text ) { summary_->setText( text ); } };
-			setup_ = new SetupWizard( context, {}, this );
+			setup_ = new SetupWizard( context(), {}, this );
 		}
 		setup_->open( lock_seconds, reinstall, required );
 	}
@@ -769,10 +799,10 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 				files << url.toLocalFile();
 			}
 		}
-		if ( !files.isEmpty() )
+		// Languages have a card of their own.
+		if ( !files.isEmpty() && dictionaries_page_->importFiles( files ) )
 		{
 			showPage( QStringLiteral( "dictionaries" ) );
-			dictionaries_page_->importFiles( files );
 		}
 	}
 

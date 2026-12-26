@@ -41,6 +41,9 @@ namespace lexiglance::gui
 		// `required`: first-run — no Skip, Escape, or click-outside dismiss until Get started.
 		void open( int lock_seconds = 5, bool reinstall = false, bool required = false );
 
+		// The languages to choose from, as they are now.
+		void fillLanguages();
+
 		bool eventFilter( QObject* watched, QEvent* event ) override;
 
 	protected:
@@ -116,8 +119,11 @@ namespace lexiglance::gui
 		QTextBrowser*         practice_;
 		QLabel*               practice_status_;
 		// The Try it page's word on downloads still running (Continue while it downloads) or failed.
-		QLabel*                  downloads_note_;
-		QPushButton*             done_;
+		QLabel*      downloads_note_;
+		QPushButton* done_;
+		// Which languages setup has dictionaries for, in words, and their boxes.
+		QLabel*                  offered_;
+		QVBoxLayout*             list_layout_;
 		std::vector<QCheckBox*>  language_boxes_;
 		std::vector<std::string> language_codes_;
 		qint64                   unlock_at_ms_ = 0;

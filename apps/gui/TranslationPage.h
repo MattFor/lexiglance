@@ -33,6 +33,7 @@ namespace lexiglance::gui
 
 		void refresh() override;
 		void activated() override;
+		void languagesChanged() override;
 
 	protected:
 		void hideEvent( QHideEvent* event ) override;
@@ -48,6 +49,8 @@ namespace lexiglance::gui
 			std::optional<translate::Precision> precision;
 		};
 
+		// A row, and a choice under Try it, for each language that has a model.
+		void fillLanguages();
 		void store();
 		// The keys that can be held with the trigger, the current one chosen.
 		void                                fillKeys();

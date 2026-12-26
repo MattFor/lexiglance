@@ -627,7 +627,7 @@ namespace
 			const char* origin = "built in";
 			if ( mine != own.end() )
 			{
-				origin = lg::lang::builtIn( language->code() ) ? "own, in place of the built-in one" : "own";
+				origin = lg::lang::builtIn( language->code() ) ? "added, in place of the built-in one" : "added";
 			}
 			std::println( "{:<16} {:<24} {}", language->code(), printable( language->name() ), origin );
 		}

@@ -50,7 +50,16 @@ namespace lexiglance::lang::addon
 
 		constexpr std::string_view wty = "https://github.com/yomidevs/wiktionary-to-yomitan";
 
+		// The models of tessdata_fast that are named by the ISO 639-2 code alone.
+		constexpr std::string_view tesseract_models = " afr amh ara asm aze bel ben bod bos bre bul cat ceb ces chr cos cym dan deu div dzo ell eng enm epo est eus fao fas fil fin fra frm fry gla gle glg grc guj hat heb hin hrv hun hye iku ind isl ita jav jpn kan kat kaz khm kir kmr kor lao lat lav lit ltz mal mar mkd mlt mon mri msa mya nep nld nor oci ori pan pol por pus que ron rus san sin slk slv snd spa sqi srp sun swa swe syr tam tat tel tgk tha tir ton tur uig ukr urd uzb vie yid yor ";
+
 	} // namespace
+
+	std::string_view tesseractName( std::string_view iso639 )
+	{
+		const auto at = iso639.size() == 3 ? tesseract_models.find( iso639 ) : std::string_view::npos;
+		return at != std::string_view::npos && tesseract_models[at - 1] == ' ' && tesseract_models[at + 3] == ' ' ? tesseract_models.substr( at, 3 ) : std::string_view();
+	}
 
 	std::span<const Alphabet> alphabets()
 	{

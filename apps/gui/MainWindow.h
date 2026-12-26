@@ -7,6 +7,7 @@
 #include "DeveloperPage.h"
 #include "DictionariesPage.h"
 #include "HelpOverlay.h"
+#include "LanguageOverlay.h"
 #include "ReportOverlay.h"
 #include "SearchPage.h"
 #include "Settings.h"
@@ -75,6 +76,9 @@ namespace lexiglance::gui
 		void refreshRecent();
 		void updateStatus( const json::Value& status );
 		void applyPalette( bool dark );
+		// The languages were read again, here or by the daemon: every page shows them.
+		void                  languagesChanged();
+		[[nodiscard]] Context context();
 		// The Developer page in the sidebar while developer mode is on; turned on first when it was asked for.
 		void updateDeveloper();
 
@@ -95,6 +99,7 @@ namespace lexiglance::gui
 		QString           last_window_;
 		SearchPage*       search_page_       = nullptr;
 		DictionariesPage* dictionaries_page_ = nullptr;
+		LanguageOverlay*  languages_         = nullptr;
 		HelpOverlay*      help_              = nullptr;
 		ChangesOverlay*   changes_           = nullptr;
 		SetupWizard*      setup_             = nullptr;

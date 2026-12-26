@@ -1,6 +1,7 @@
 #include "ScanningPage.h"
 
 #include "DaemonClient.h"
+#include "LanguageOverlay.h"
 #include "Settings.h"
 
 #include <lexiglance/language/Language.h>
@@ -103,6 +104,10 @@ namespace lexiglance::gui
 		highlight_( new QCheckBox( QStringLiteral( "Highlight the matched text" ) ) ),
 		accessibility_( new QCheckBox( QStringLiteral( "Ask applications to expose their text (accessibility bus)" ) ) ),
 		known_languages_( new QCheckBox( QStringLiteral( "Only look up text in a supported language (no popups for English interface text)" ) ) ),
+		languages_( new LanguageGroup( context, [this] {
+			updateLanguages();
+			settings().commit();
+		} ) ),
 		preferred_( new QComboBox() ),
 		wheel_( new QCheckBox( QStringLiteral( "Scroll wheel selects more or fewer characters while you hold the trigger" ) ) ),
 		wheel_lock_( new QCheckBox( QStringLiteral( "Stop the window underneath from scrolling too (uses a mouse hook some anti-cheats dislike)" ) ) ),
@@ -180,25 +185,9 @@ namespace lexiglance::gui
 		form->addRow( kanji_ );
 		form->addRow( highlight_ );
 		form->addRow( accessibility_ );
-		// Fewer languages to tell apart make lookups and OCR faster.
-		auto* languages_col = new QVBoxLayout();
-		languages_col->setContentsMargins( 0, 0, 0, 0 );
-		languages_col->setSpacing( 4 );
-		auto* languages_row = new QHBoxLayout();
-		for ( const lang::Language* language : lang::languages() )
-		{
-			auto* box = new QCheckBox( qs( language->name() ) );
-			box->setToolTip( QStringLiteral( "Look up words in %1. Turn off languages you don't read to make lookups and OCR faster." ).arg( qs( language->name() ) ) );
-			language_boxes_.emplace_back( box, std::string( language->code() ) );
-			languages_row->addWidget( box );
-		}
-		languages_row->addStretch( 1 );
-		languages_col->addLayout( languages_row );
-		languages_col->addWidget( note( QStringLiteral( "At least one language must stay on." ) ) );
-		form->addRow( QStringLiteral( "Languages" ), languages_col );
 		preferred_->setToolTip( QStringLiteral( "Used when several languages share a script (for example Russian and Ukrainian), and as a fallback." ) );
-		form->addRow( QStringLiteral( "Preferred language" ), preferred_ );
-		form->addRow( known_languages_ );
+		languages_->form()->addRow( QStringLiteral( "Preferred language" ), preferred_ );
+		languages_->form()->addRow( known_languages_ );
 		form->addRow( wheel_ );
 		form->addRow( wheel_lock_ );
 		auto* length_row  = new QWidget();
@@ -259,6 +248,7 @@ namespace lexiglance::gui
 				"--force-renderer-accessibility. Looking up selections works everywhere, including terminals."
 		) ) );
 #endif
+		layout->addWidget( languages_ );
 		layout->addWidget( behaviour_box );
 		layout->addWidget( ocr_ );
 
@@ -341,19 +331,6 @@ namespace lexiglance::gui
 			settings().config().scan.highlight = v;
 			commit();
 		} );
-		for ( const auto& [box, code] : language_boxes_ )
-		{
-			connect( box, &QCheckBox::toggled, this, [this, commit, code]( bool on ) {
-				auto& disabled = settings().config().disabled_languages;
-				std::erase( disabled, code );
-				if ( !on )
-				{
-					disabled.push_back( code );
-				}
-				updateLanguages();
-				commit();
-			} );
-		}
 		connect( preferred_, &QComboBox::currentIndexChanged, this, [this, commit]( int ) {
 			if ( loading_ )
 			{
@@ -512,11 +489,7 @@ namespace lexiglance::gui
 		highlight_->setChecked( scan.highlight );
 		accessibility_->setChecked( scan.accessibility );
 		known_languages_->setChecked( scan.known_languages_only );
-		for ( const auto& [box, code] : language_boxes_ )
-		{
-			const QSignalBlocker blocker( box );
-			box->setChecked( !std::ranges::contains( settings().config().disabled_languages, code ) );
-		}
+		languages_->refresh();
 		const std::string preferred_before = settings().config().language;
 		updateLanguages();
 		wheel_->setChecked( scan.wheel_length );
@@ -545,6 +518,21 @@ namespace lexiglance::gui
 		}
 	}
 
+	void ScanningPage::activated()
+	{
+		// A file put into the folder by hand, or corrected there.
+		if ( lang::reload() && languages() != nullptr )
+		{
+			languages()->reload();
+		}
+	}
+
+	void ScanningPage::languagesChanged()
+	{
+		languages_->rebuild();
+		refresh();
+	}
+
 	void ScanningPage::fillLengthKeys()
 	{
 		const auto& config = settings().config();
@@ -568,21 +556,12 @@ namespace lexiglance::gui
 
 	void ScanningPage::updateLanguages()
 	{
-		const auto on = std::ranges::count_if( language_boxes_, []( const auto& entry ) { return entry.first->isChecked(); } );
-		for ( const auto& [box, code] : language_boxes_ )
-		{
-			box->setEnabled( on > 1 || !box->isChecked() );
-		}
-
 		const QSignalBlocker blocker( preferred_ );
 		const QString        previous = preferred_->currentData().toString();
 		preferred_->clear();
-		for ( const auto& [box, code] : language_boxes_ )
+		for ( const lang::Language* language : lang::enabledLanguages( settings().config().disabled_languages ) )
 		{
-			if ( box->isChecked() )
-			{
-				preferred_->addItem( box->text(), qs( code ) );
-			}
+			preferred_->addItem( qs( language->name() ), qs( language->code() ) );
 		}
 		std::string& preferred = settings().config().language;
 		int          index     = preferred_->findData( qs( preferred ) );

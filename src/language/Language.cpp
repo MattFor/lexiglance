@@ -125,10 +125,6 @@ namespace lexiglance::lang
 					own.problem = document.error().message;
 				}
 			}
-			if ( !own.problem.empty() )
-			{
-				log::warn( "language file {}: {}", file.string(), own.problem );
-			}
 			// Of two files for one language the later is used.
 			for ( OwnLanguage& earlier : registry.own )
 			{
@@ -210,6 +206,14 @@ namespace lexiglance::lang
 		if ( last != nullptr && read->all == last->all && read->own == last->own )
 		{
 			return false;
+		}
+		// Each mistake once, not at every reading.
+		for ( const OwnLanguage& own : read->own )
+		{
+			if ( !own.problem.empty() && !std::ranges::contains( before.own, own ) )
+			{
+				log::warn( "language file {}: {}", own.file.string(), own.problem );
+			}
 		}
 		kept.push_back( std::move( read ) );
 		current.store( kept.back().get(), std::memory_order_release );

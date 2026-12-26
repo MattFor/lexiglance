@@ -1,9 +1,11 @@
 #include "DictionariesPage.h"
 
 #include "DaemonClient.h"
+#include "LanguageOverlay.h"
 #include "Settings.h"
 
 #include <lexiglance/core/Paths.h>
+#include <lexiglance/language/Addon.h>
 #include <lexiglance/language/Language.h>
 
 #include <QComboBox>
@@ -477,9 +479,10 @@ namespace lexiglance::gui
 		progress_->setValue( value );
 	}
 
-	void DictionariesPage::importFiles( const QStringList& files )
+	bool DictionariesPage::importFiles( const QStringList& files )
 	{
 		QStringList paths;
+		QStringList added_languages;
 		for ( const QString& file : files )
 		{
 			const auto zips = QFileInfo( file ).isDir() && !QFileInfo::exists( file + QStringLiteral( "/index.json" ) ) ? QDir( file ).entryInfoList( { QStringLiteral( "*.zip" ) }, QDir::Files, QDir::Name ) : QFileInfoList();
@@ -492,6 +495,13 @@ namespace lexiglance::gui
 				paths << zip.filePath();
 			}
 		}
+		// A language somebody shared is a zip as well: what is in it tells.
+		if ( languages() != nullptr )
+		{
+			const auto language = [&]( const QString& file ) { return QFileInfo( file ).isFile() && lang::addon::holdsLanguage( std::filesystem::path( file.toStdU16String() ) ); };
+			std::ranges::copy_if( paths, std::back_inserter( added_languages ), language );
+			paths.removeIf( [&]( const QString& file ) { return added_languages.contains( file ); } );
+		}
 		for ( const QString& file : paths )
 		{
 			json::Writer params;
@@ -503,6 +513,11 @@ namespace lexiglance::gui
 				}
 			} );
 		}
+		if ( !added_languages.isEmpty() )
+		{
+			languages()->install( added_languages );
+		}
+		return !paths.isEmpty();
 	}
 
 	void DictionariesPage::move( int delta )
@@ -663,7 +678,7 @@ namespace lexiglance::gui
 		);
 	}
 
-	void DictionariesPage::showRecommended()
+	void DictionariesPage::showRecommended( const QString& code )
 	{
 		QDialog dialog( this );
 		dialog.setWindowTitle( QStringLiteral( "Recommended dictionaries" ) );
@@ -705,7 +720,7 @@ namespace lexiglance::gui
 				item->setText( 0, done ? r.name + QStringLiteral( "  ✓" ) : r.name );
 				item->setText( 1, r.category );
 				item->setText( 2, r.description );
-				item->setToolTip( 2, r.description + "\n\n" + r.homepage );
+				item->setToolTip( 2, plain( r.description + "\n\n" + r.homepage ) );
 				item->setCheckState( 0, done ? Qt::Unchecked : Qt::Checked );
 				if ( done )
 				{
@@ -726,6 +741,10 @@ namespace lexiglance::gui
 				start = candidate;
 				break;
 			}
+		}
+		if ( const int asked = language->findData( code ); !code.isEmpty() && asked >= 0 )
+		{
+			start = asked;
 		}
 		language->setCurrentIndex( start );
 		fill();

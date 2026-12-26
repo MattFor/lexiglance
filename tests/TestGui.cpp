@@ -5,6 +5,8 @@
 #include "DaemonClient.h"
 #include "DictionariesPage.h"
 #include "Downloader.h"
+#include "LanguageGroup.h"
+#include "LanguageOverlay.h"
 #include "OcrInstall.h"
 #include "Settings.h"
 #include "VcRedist.h"
@@ -25,6 +27,7 @@
 #include <QProcess>
 #include <QTextDocument>
 
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <memory>
@@ -284,6 +287,101 @@ namespace
 		elsewhere.translation.server.url = "http://evil.example/";
 		test::expect( gui::importedSettings( elsewhere, here ).anki.key.empty() && gui::importedSettings( elsewhere, here ).translation.server.key.empty() );
 	} );
+	QPushButton* button( const QWidget& in, const QString& text )
+	{
+		const auto all = in.findChildren<QPushButton*>();
+		const auto it  = std::ranges::find_if( all, [&]( const QPushButton* one ) { return one->text() == text && !one->isHidden(); } );
+		return it != all.end() ? *it : nullptr;
+	}
+
+	void addedLanguage()
+	{
+		const Application application;
+		const auto        folder = test::scratch( "gui-language" );
+		const auto        write  = []( const std::filesystem::path& path, const char* text ) {
+			std::filesystem::create_directories( path.parent_path() );
+			QFile file( gui::qs( path.string() ) );
+			test::expect( file.open( QIODevice::WriteOnly ) && file.write( text ) > 0 );
+		};
+		write( folder / "es.json", R"({"code":"es","name":"Spanish","author":"<b>Evil</b>","script":["0041-005A","0061-007A"]})" );
+		write( lg::paths::dataDir() / "languages" / "xx.json", R"({"code":"xx","name":"Broken"})" );
+		lg::lang::reload();
+
+		gui::DaemonClient    client;
+		gui::Settings        settings( client );
+		QWidget              window;
+		int                  changes = 0;
+		gui::Context         context{ .client = &client, .settings = &settings, .show_page = {}, .show_summary = {} };
+		gui::LanguageGroup*  group = nullptr;
+		gui::LanguageOverlay overlay(
+				context,
+				[&] {
+					++changes;
+					group->rebuild();
+				},
+				[]( const QString& ) {},
+				&window
+		);
+		context.languages = &overlay;
+		group             = new gui::LanguageGroup( context, [] {}, &window );
+		gui::DictionariesPage page( context );
+		window.resize( 900, 700 );
+		window.show();
+
+		const auto* list = group->findChild<QTreeWidget*>();
+		const auto  row  = [&]( const QString& name ) {
+			const auto found = list->findItems( name, Qt::MatchExactly );
+			return found.isEmpty() ? nullptr : found.front();
+		};
+		// The file with a mistake says what it is.
+		test::expect( row( QStringLiteral( "xx.json" ) ) != nullptr && row( QStringLiteral( "xx.json" ) )->text( 1 ).contains( QStringLiteral( "script" ) ) );
+
+		// Dropped with the dictionaries, it goes to its card and nothing is imported; nothing is installed before the click.
+		QPushButton* install = nullptr;
+		test::expect( !page.importFiles( { gui::qs( ( folder / "es.json" ).string() ) } ) );
+		test::expect( waitFor( [&] { return overlay.isVisible() && button( overlay, QStringLiteral( "Install" ) ) != nullptr; } ) );
+		// Put away unanswered, it can be opened again.
+		overlay.hide();
+		page.importFiles( { gui::qs( ( folder / "es.json" ).string() ) } );
+		if ( !test::expect( waitFor( [&] { return overlay.isVisible() && ( install = button( overlay, QStringLiteral( "Install" ) ) ) != nullptr; } ) ) )
+		{
+			return;
+		}
+		test::expect( overlay.findChild<QTextBrowser*>()->toPlainText().contains( QStringLiteral( "<b>Evil</b>" ) ) );
+		test::expect( lg::lang::findLanguage( "es" ) == nullptr && changes == 0 );
+		install->click();
+		test::expect( waitFor( [&] { return changes > 0; } ) );
+		if ( !test::expect( row( QStringLiteral( "Spanish" ) ) != nullptr ) )
+		{
+			return;
+		}
+		test::expect( row( QStringLiteral( "Spanish" ) )->text( 1 ) == QStringLiteral( "Added" ) && row( QStringLiteral( "Spanish" ) )->checkState( 0 ) == Qt::Checked );
+
+		// Removed again from the list.
+		group->findChild<QTreeWidget*>()->setCurrentItem( row( QStringLiteral( "Spanish" ) ) );
+		button( *group, QStringLiteral( "Remove..." ) )->click();
+		QPushButton* remove = nullptr;
+		if ( test::expect( waitFor( [&] { return ( remove = button( overlay, QStringLiteral( "Remove" ) ) ) != nullptr; } ) ) )
+		{
+			remove->click();
+		}
+		test::expect( row( QStringLiteral( "Spanish" ) ) == nullptr && lg::lang::findLanguage( "es" ) == nullptr );
+
+		// The last language that is on stays on.
+		for ( int i = 0; i < list->topLevelItemCount(); ++i )
+		{
+			if ( list->topLevelItem( i )->text( 0 ) != QStringLiteral( "xx.json" ) )
+			{
+				list->topLevelItem( i )->setCheckState( 0, Qt::Unchecked );
+			}
+		}
+		test::expectEqual( lg::lang::enabledLanguages( settings.config().disabled_languages ).size(), std::size_t( 1 ) );
+
+		std::filesystem::remove_all( lg::paths::dataDir() / "languages" );
+		lg::lang::reload();
+	}
+
+	const test::Registrar added_language( "gui: a language is installed from its card, listed, and removed", &addedLanguage );
 
 	// An archive with the names of the real one, holding something else.
 	void forgedRuntime()

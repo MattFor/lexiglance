@@ -45,8 +45,16 @@ namespace lexiglance::gui
 		void refresh() override;
 		void activated() override;
 
-		// Yomitan dictionaries (zips or unpacked folders), and each zip in a folder of them.
-		void importFiles( const QStringList& files );
+		// Yomitan dictionaries (zips or unpacked folders), and each zip in a folder of them. Languages among them go to
+		// their own card; false when there was nothing else.
+		bool importFiles( const QStringList& files );
+		// The dictionaries offered for a language, or for the first that has none yet.
+		void showRecommended( const QString& code = {} );
+
+		void languagesChanged() override
+		{
+			refresh();
+		}
 
 	private:
 		struct Download
@@ -59,7 +67,6 @@ namespace lexiglance::gui
 		void reload();
 		void rebuildTable();
 		void updateSummary();
-		void showRecommended();
 		void checkUpdates();
 		void enqueueDownload( Download download );
 		void startNextDownload();

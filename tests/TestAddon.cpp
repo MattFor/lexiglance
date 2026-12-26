@@ -103,8 +103,8 @@ namespace
 
 	constexpr std::string_view spanish    = R"({"code":"es","name":"Spanish","author":"Ana","version":"1.0","script":["0041-005A","0061-007A","00C0-00FF"],"folds":{"é":"e"},"ocr":{"tesseract":"spa"}})";
 	constexpr std::string_view recogniser = "\x08\x07 weights \x0A\x09"
-	                                        "character\x12\x03"
-	                                        "a\nb";
+											"character\x12\x03"
+											"a\nb";
 	constexpr std::string_view weights    = "\x08\x07 weights";
 
 	const test::Registrar reading_again( "languages are read again without a restart", [] {
@@ -156,19 +156,19 @@ namespace
 	const test::Registrar add_on_round( "a language add-on is installed, shared and removed", [] {
 		const Home home( "language-addon" );
 		const auto file = zip( home.folder / "spanish.zip", {
-																 { "spanish-main/", "" },
-																 { "spanish-main/language.json", spanish },
-																 { "spanish-main/recogniser.onnx", recogniser },
-																 { "spanish-main/translation/config.json", "{}" },
-																 { "spanish-main/translation/tokenizer.json", "{}" },
-																 { "spanish-main/translation/encoder_model_quantized.onnx", weights },
-																 { "spanish-main/translation/decoder_model_merged_quantized.onnx", weights },
-																 { "spanish-main/dictionaries/../../../evil.zip", "x" },
-																 { "spanish-main/dictionaries/words.zip", read( test::fixtureZip() ) },
-																 { "spanish-main/README.md", "hello" },
-																 { "__MACOSX/spanish-main/._language.json", "x" },
-																 { "../../escape.json", "x" },
-														 } );
+																	{ "spanish-main/", "" },
+																	{ "spanish-main/language.json", spanish },
+																	{ "spanish-main/recogniser.onnx", recogniser },
+																	{ "spanish-main/translation/config.json", "{}" },
+																	{ "spanish-main/translation/tokenizer.json", "{}" },
+																	{ "spanish-main/translation/encoder_model_quantized.onnx", weights },
+																	{ "spanish-main/translation/decoder_model_merged_quantized.onnx", weights },
+																	{ "spanish-main/dictionaries/../../../evil.zip", "x" },
+																	{ "spanish-main/dictionaries/words.zip", read( test::fixtureZip() ) },
+																	{ "spanish-main/README.md", "hello" },
+																	{ "__MACOSX/spanish-main/._language.json", "x" },
+																	{ "../../escape.json", "x" },
+															} );
 		test::expect( addon::holdsLanguage( file ) && !addon::holdsLanguage( test::fixtureZip() ) );
 		{
 			auto opened = addon::Addon::open( file );
@@ -270,7 +270,7 @@ namespace
 		const Home home( "language-addon-refused" );
 		const auto file = home.folder / "x.zip";
 		const auto json = [&]( std::string_view text ) { return problem( write( home.folder / "x.json", text ) ); };
-		test::expect( problem( home.folder / "missing.zip" ) != "" && json( "[]" ) != "" && json( "{" ) != "" );
+		test::expect( !problem( home.folder / "missing.zip" ).empty() && !json( "[]" ).empty() && !json( "{" ).empty() );
 		test::expect( problem( zip( file, { { "a/b/language.json", spanish } } ) ).contains( "there is no language.json" ) );
 		test::expect( problem( zip( file, { { "language.json", spanish }, { "language.json", spanish } } ) ).contains( "twice" ) );
 		test::expect( json( std::string( 2U << 20U, ' ' ) ).contains( "too large" ) );
@@ -280,6 +280,7 @@ namespace
 		}
 		test::expect( json( R"({"code":"es"})" ).contains( "script" ) );
 		test::expect( json( R"({"code":"es","name":"a\nb","script":["0061"]})" ).contains( "name" ) );
+		test::expect( json( R"({"code":"es","name":"<b>a</b>","script":["0061"]})" ).contains( "name" ) );
 		test::expect( json( R"({"code":"es","script":["0061"],"dictionaries":[{"download":"file:///etc/passwd"}]})" ).contains( "https" ) );
 		test::expect( json( R"({"code":"es","script":["0061"],"homepage":"http://example.org"})" ).contains( "https" ) );
 		test::expect( problem( zip( file, { { "language.json", spanish }, { "recogniser.onnx", "MZ" } } ) ).contains( "not an ONNX model" ) );
@@ -317,6 +318,8 @@ namespace
 		test::expectEqual( lg::dict::searchKey( "كِتَاب" ), std::string( "كتاب" ) );
 		test::expect( arabic->recommendedDictionaries().front().matches( "wty-ar-en" ) );
 
+		test::expect( addon::tesseractName( "spa" ) == "spa" && addon::tesseractName( "yor" ) == "yor" && addon::tesseractName( "afr" ) == "afr" );
+		test::expect( addon::tesseractName( "zzz" ).empty() && addon::tesseractName( "" ).empty() && addon::tesseractName( "r a" ).empty() );
 		test::expectEqual( addon::codeFor( "Toki Pona" ), std::string( "toki-pona" ) );
 		test::expectEqual( addon::codeFor( "Ancient (Attic) Greek dialect" ), std::string( "ancient-attic-gr" ) );
 		test::expectEqual( addon::codeFor( "Русский" ), std::string() );
@@ -325,12 +328,12 @@ namespace
 	const test::Registrar zip_streaming( "zip entries unpack to disk piece by piece", [] {
 		const auto folder = test::scratch( "zip-extract" );
 		const auto big    = [] {
-            std::string text( 3'500'000, 'x' );
-            for ( std::size_t i = 0; i < text.size(); i += 7 )
-            {
-                text[i] = static_cast<char>( i * 31 );
-            }
-            return text;
+			std::string text( 3'500'000, 'x' );
+			for ( std::size_t i = 0; i < text.size(); i += 7 )
+			{
+				text[i] = static_cast<char>( i * 31 );
+			}
+			return text;
 		}();
 		write( folder / "big.bin", big );
 		write( folder / "empty.bin", "" );

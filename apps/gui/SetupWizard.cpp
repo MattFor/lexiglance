@@ -82,7 +82,12 @@ namespace lexiglance::gui
 		}
 
 		// A line of the welcome: an icon, what Lexiglance does in bold, and a sentence about it.
-		QWidget* feature( const QString& icon, const QString& title, const QString& text )
+		QString featureText( const QString& title, const QString& text )
+		{
+			return QStringLiteral( "<b>%1</b><br>%2" ).arg( title.toHtmlEscaped(), text.toHtmlEscaped() );
+		}
+
+		QWidget* feature( const QString& icon, QLabel* words )
 		{
 			auto* row    = new QWidget();
 			auto* layout = new QHBoxLayout( row );
@@ -93,7 +98,6 @@ namespace lexiglance::gui
 			picture->setAlignment( Qt::AlignTop | Qt::AlignHCenter );
 			picture->setFixedWidth( 30 );
 			layout->addWidget( picture );
-			auto* words = new QLabel( QStringLiteral( "<b>%1</b><br>%2" ).arg( title.toHtmlEscaped(), text.toHtmlEscaped() ) );
 			words->setTextFormat( Qt::RichText );
 			words->setWordWrap( true );
 			layout->addWidget( words, 1 );
@@ -240,7 +244,9 @@ namespace lexiglance::gui
 		practice_( new QTextBrowser() ),
 		practice_status_( new QLabel() ),
 		downloads_note_( new QLabel() ),
-		done_( new QPushButton( QStringLiteral( "Get started" ) ) )
+		done_( new QPushButton( QStringLiteral( "Get started" ) ) ),
+		offered_( new QLabel() ),
+		list_layout_( new QVBoxLayout() )
 	{
 		hide();
 		setFocusPolicy( Qt::StrongFocus );
@@ -278,21 +284,13 @@ namespace lexiglance::gui
 		blurb->setWordWrap( true );
 		welcome_layout->addWidget( blurb );
 
-		QStringList offered;
-		for ( const lang::Language* language : lang::languages() )
-		{
-			if ( !language->recommendedDictionaries().empty() )
-			{
-				offered << qs( language->name() );
-			}
-		}
 		auto* features = new QVBoxLayout();
 		features->setContentsMargins( 20, 14, 20, 4 );
 		features->setSpacing( 12 );
-		features->addWidget( feature( QStringLiteral( "edit-find" ), QStringLiteral( "Point at a word" ), QStringLiteral( "Hold a key over text anywhere: a browser, a chat, a game, a video. A popup shows what it means." ) ) );
-		features->addWidget( feature( QStringLiteral( "preferences-desktop-locale" ), QStringLiteral( "Whole sentences in English" ), QStringLiteral( "Hold one more key and the sentence is translated, right on this computer." ) ) );
-		features->addWidget( feature( QStringLiteral( "accessories-dictionary" ), QStringLiteral( "Dictionaries ready to use" ), QStringLiteral( "For %1. Setup downloads them for you in the next step." ).arg( listed( offered ) ) ) );
-		features->addWidget( feature( QStringLiteral( "document-send" ), QStringLiteral( "Keep what you learn" ), QStringLiteral( "Send words to Anki along with the sentence they came from." ) ) );
+		features->addWidget( feature( QStringLiteral( "edit-find" ), new QLabel( featureText( QStringLiteral( "Point at a word" ), QStringLiteral( "Hold a key over text anywhere: a browser, a chat, a game, a video. A popup shows what it means." ) ) ) ) );
+		features->addWidget( feature( QStringLiteral( "preferences-desktop-locale" ), new QLabel( featureText( QStringLiteral( "Whole sentences in English" ), QStringLiteral( "Hold one more key and the sentence is translated, right on this computer." ) ) ) ) );
+		features->addWidget( feature( QStringLiteral( "accessories-dictionary" ), offered_ ) );
+		features->addWidget( feature( QStringLiteral( "document-send" ), new QLabel( featureText( QStringLiteral( "Keep what you learn" ), QStringLiteral( "Send words to Anki along with the sentence they came from." ) ) ) ) );
 		welcome_layout->addLayout( features );
 
 		welcome_layout->addStretch( 1 );
@@ -324,27 +322,10 @@ namespace lexiglance::gui
 		auto* list_host = new QWidget();
 		list_host->setObjectName( QStringLiteral( "setupLanguages" ) );
 		scroll->setStyleSheet( QStringLiteral( "QScrollArea, QScrollArea > QWidget, QWidget#setupLanguages { background: transparent; }" ) );
-		auto* list_layout = new QVBoxLayout( list_host );
-		list_layout->setContentsMargins( 0, 10, 0, 10 );
-		list_layout->setSpacing( 10 );
-		for ( const lang::Language* language : lang::languages() )
-		{
-			if ( language->recommendedDictionaries().empty() )
-			{
-				continue;
-			}
-			auto* row    = new QHBoxLayout();
-			auto* box    = new QCheckBox( qs( language->name() ) );
-			auto* sample = new QLabel( sampleOf( *language ) );
-			sample->setEnabled( false );
-			box->setMinimumWidth( 120 );
-			row->addWidget( box );
-			row->addWidget( sample, 1 );
-			language_boxes_.push_back( box );
-			language_codes_.emplace_back( language->code() );
-			list_layout->addLayout( row );
-		}
-		list_layout->addStretch( 1 );
+		list_host->setLayout( list_layout_ );
+		list_layout_->setContentsMargins( 0, 10, 0, 10 );
+		list_layout_->setSpacing( 10 );
+		fillLanguages();
 		scroll->setWidget( list_host );
 		languages_layout->addWidget( scroll, 1 );
 		ocr_box_->setChecked( true );
@@ -488,24 +469,6 @@ namespace lexiglance::gui
 		} );
 		connect( done_, &QPushButton::clicked, this, [this] { complete(); } );
 
-		for ( QCheckBox* box : language_boxes_ )
-		{
-			connect( box, &QCheckBox::toggled, this, [this]( bool on ) {
-				updateTranslationBox();
-				updatePractice();
-				if ( on )
-				{
-					return;
-				}
-				if ( std::ranges::none_of( language_boxes_, []( QCheckBox* other ) { return other->isChecked(); } ) )
-				{
-					QObject::sender()->blockSignals( true );
-					qobject_cast<QCheckBox*>( QObject::sender() )->setChecked( true );
-					QObject::sender()->blockSignals( false );
-				}
-			} );
-		}
-
 		// The sentence to try answers the keys: what the daemon did with them shows under it.
 		context_.client->onEvent( [this]( std::string_view name, const json::Value& params ) {
 			// A dictionary is in place once the daemon has imported it, not when it queued the job.
@@ -551,6 +514,64 @@ namespace lexiglance::gui
 
 		parent->installEventFilter( this );
 		practice_->installEventFilter( this );
+	}
+
+	void SetupWizard::fillLanguages()
+	{
+		QStringList on;
+		for ( std::size_t i = 0; i < language_boxes_.size(); ++i )
+		{
+			if ( language_boxes_[i]->isChecked() )
+			{
+				on << qs( language_codes_[i] );
+			}
+		}
+		language_boxes_.clear();
+		language_codes_.clear();
+		while ( QLayoutItem* item = list_layout_->takeAt( 0 ) )
+		{
+			if ( item->widget() != nullptr )
+			{
+				item->widget()->deleteLater();
+			}
+			delete item;
+		}
+		QStringList offered;
+		for ( const lang::Language* language : lang::languages() )
+		{
+			if ( language->recommendedDictionaries().empty() )
+			{
+				continue;
+			}
+			offered << qs( language->name() );
+			auto* row    = new QWidget();
+			auto* across = new QHBoxLayout( row );
+			across->setContentsMargins( 0, 0, 0, 0 );
+			auto* box    = new QCheckBox( qs( language->name() ) );
+			auto* sample = new QLabel( sampleOf( *language ) );
+			sample->setTextFormat( Qt::PlainText );
+			// Beside the name, whichever way the script runs.
+			sample->setAlignment( Qt::AlignLeft | Qt::AlignAbsolute | Qt::AlignVCenter );
+			sample->setEnabled( false );
+			box->setMinimumWidth( 120 );
+			box->setChecked( on.contains( qs( language->code() ) ) );
+			across->addWidget( box );
+			across->addWidget( sample, 1 );
+			language_boxes_.push_back( box );
+			language_codes_.emplace_back( language->code() );
+			list_layout_->addWidget( row );
+			connect( box, &QCheckBox::toggled, this, [this, box]( bool ticked ) {
+				updateTranslationBox();
+				updatePractice();
+				if ( !ticked && std::ranges::none_of( language_boxes_, []( QCheckBox* other ) { return other->isChecked(); } ) )
+				{
+					const QSignalBlocker blocker( box );
+					box->setChecked( true );
+				}
+			} );
+		}
+		list_layout_->addStretch( 1 );
+		offered_->setText( featureText( QStringLiteral( "Dictionaries ready to use" ), QStringLiteral( "For %1. Setup downloads them for you in the next step." ).arg( listed( offered ) ) ) );
 	}
 
 	void SetupWizard::open( int lock_seconds, bool reinstall, bool required )
