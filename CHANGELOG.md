@@ -16,7 +16,9 @@
 - German and Polish words are also found when they are typed without their special letters (`schoen`, `ksiazka`).
 - Language files can set `spellings`.
 - **Translation -> What translates**: sentences can be translated by a language model instead of the small models.
-  Lexiglance downloads and runs one on this computer, or runs any GGUF file.
+  Lexiglance downloads and runs one of two on this computer: Rikai 0.8B for Japanese, or Hy-MT3 1.8B for six languages.
+  In a test on casual Japanese, 8 to 9 % of their translations were wrong, against 22 to 29 % with the small models
+  ([docs/translation.md](docs/translation.md)). Any other GGUF file works too.
 - The same setting takes a server: Ollama, LM Studio, llama.cpp or an online service with an OpenAI-compatible
   address. The text to translate is sent to that address and nowhere else. The small models step in when it does not
   answer.
