@@ -20,6 +20,8 @@
 
 - A new version is found when the settings open, every hour, and soon after a check that failed. Before, a check could
   be six hours away, and the time a computer slept did not count.
+- On Linux, the memory of the translation models is free again ten minutes after the last translation. Before,
+  Lexiglance kept up to 800 MB of it until it was restarted.
 - Japanese lookup now combines a separate dakuten with ワ, ヰ, ヱ, ヲ and the kana iteration marks ゝ and ヽ.
 
 ## [1.6.3] - 15:23 CET 22-12-2026

@@ -13,6 +13,10 @@
 #include <format>
 #include <future>
 
+#ifdef __GLIBC__
+	#include <malloc.h>
+#endif
+
 namespace lexiglance::daemon
 {
 
@@ -402,6 +406,10 @@ namespace lexiglance::daemon
 				log::debug( "translation: models unloaded" );
 				models_.clear();
 				chat_.unload();
+#ifdef __GLIBC__
+				// glibc keeps what was freed in a pool for each thread: most of a gigabyte, for days.
+				::malloc_trim( 0 );
+#endif
 			}
 			if ( job )
 			{
