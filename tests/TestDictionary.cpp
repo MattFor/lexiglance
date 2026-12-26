@@ -1,5 +1,6 @@
 #include "Test.h"
 
+#include <lexiglance/core/Zip.h>
 #include <lexiglance/dictionary/Dictionary.h>
 #include <lexiglance/dictionary/DictionaryStore.h>
 #include <lexiglance/dictionary/Importer.h>
@@ -7,7 +8,10 @@
 #include <lexiglance/dictionary/WordRules.h>
 
 #include <algorithm>
+#include <format>
 #include <fstream>
+#include <span>
+#include <utility>
 
 namespace
 {
@@ -149,6 +153,40 @@ namespace
 		std::ofstream( directory / "index.json" ) << R"({"title":"rows","format":3,"revision":"1"})";
 		std::ofstream( directory / "term_bank_1.json" ) << R"([["[[","","","",0,["\"[a"],1,""],["b]","","","",0,["b"],1,""],["c","","","",0,["c"],1,""]])";
 		test::expect( refused( directory, 2 ) && refused( directory, 5 ) && !refused( directory, 6 ) );
+	} );
+
+	const test::Registrar repeated_bank( "reads a bank named twice in an archive once", [] {
+		const auto    path = test::scratch( "repeated-bank" ) / "twice.zip";
+		lg::ZipWriter zip( path );
+		const auto    add = [&]( std::string_view name, std::string_view text ) { test::expect( zip.add( name, std::as_bytes( std::span( text ) ) ).has_value() ); };
+		add( "index.json", R"({"title":"twice","format":3,"revision":"1"})" );
+		add( "term_bank_1.json", R"([["a","","","",0,["a"],1,""]])" );
+		add( "term_bank_1.json", R"([["b","","","",0,["b"],1,""]])" );
+		test::expect( zip.close().has_value() );
+		const auto summary = lg::dict::compile( path, path.parent_path() / "out.lgd" );
+		test::expect( summary.has_value() && summary->terms == 1 );
+	} );
+
+	const test::Registrar kept_text( "keeps no more text in memory for an import than allowed", [] {
+		const auto directory = test::scratch( "kept-text" );
+		std::ofstream( directory / "index.json" ) << R"({"title":"kept","format":3,"revision":"1"})";
+		std::ofstream( directory / "tag_bank_1.json" ) << R"([["n","partOfSpeech",0,"noun",0]])";
+		std::ofstream( directory / "term_bank_1.json" ) << R"([["same","x","","",0,["1"],1,""],["same","y","","",0,["2"],2,""]])";
+		const auto imported = [&]( std::size_t most ) {
+			const auto file = directory / std::format( "{}.lgd", most );
+			test::expect( lg::dict::compile( directory, file, { .max_kept_text = most } ).has_value() );
+			return lg::dict::Dictionary::open( file );
+		};
+		const auto shared   = imported( lg::dict::ImportOptions{}.max_kept_text );
+		const auto repeated = imported( 0 );
+		if ( !test::expect( shared.has_value() && repeated.has_value() ) )
+		{
+			return;
+		}
+		const auto offsets = []( const lg::dict::Dictionary& d ) { return std::pair( d.terms()[0].expression.offset, d.terms()[1].expression.offset ); };
+		test::expect( offsets( **shared ).first == offsets( **shared ).second && ( *shared )->findTag( "n" ) != nullptr );
+		test::expect( offsets( **repeated ).first != offsets( **repeated ).second && ( *repeated )->findTag( "n" ) == nullptr );
+		test::expect( containsTerm( **repeated, "same", "same" ) && ( *repeated )->findTerms( "same" ).size() == 2 );
 	} );
 
 	const test::Registrar structured_content( "structured content rendering", [] {

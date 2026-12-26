@@ -66,6 +66,10 @@ namespace lexiglance::dict
 						out.push_back( entry.name.substr( prefix_.size() ) );
 					}
 				}
+				// read() takes the first entry of a name, so a name listed a thousand times would read it a thousand times.
+				std::ranges::sort( out );
+				const auto repeated = std::ranges::unique( out );
+				out.erase( repeated.begin(), repeated.end() );
 				return out;
 			}
 
@@ -676,8 +680,9 @@ namespace lexiglance::dict
 		class PoolWriter
 		{
 		public:
-			explicit PoolWriter( std::ofstream& out ) :
-				out_( &out )
+			PoolWriter( std::ofstream& out, std::size_t max_kept ) :
+				out_( &out ),
+				max_kept_( max_kept )
 			{
 			}
 
@@ -707,8 +712,9 @@ namespace lexiglance::dict
 				{
 					flush();
 				}
-				if ( dedupe )
+				if ( const auto kept = kept_ + text.size() + sizeof( decltype( seen_ )::value_type ); dedupe && kept <= max_kept_ )
 				{
+					kept_ = kept;
 					seen_.emplace( std::string( text ), ref );
 				}
 				return ref;
@@ -734,8 +740,10 @@ namespace lexiglance::dict
 			static constexpr std::size_t flush_threshold = 8U << 20U;
 
 			std::ofstream*                                                       out_;
+			std::size_t                                                          max_kept_;
 			std::string                                                          buffer_;
 			std::uint64_t                                                        size_     = 0;
+			std::size_t                                                          kept_     = 0;
 			bool                                                                 overflow_ = false;
 			std::unordered_map<std::string, StrRef, StringHash, std::equal_to<>> seen_;
 		};
@@ -790,14 +798,21 @@ namespace lexiglance::dict
 		class Compiler
 		{
 		public:
-			explicit Compiler( std::ofstream& out ) :
+			Compiler( std::ofstream& out, std::size_t max_kept_text ) :
 				out_( &out ),
-				pool_( out )
+				pool_( out, max_kept_text ),
+				max_tag_text_( max_kept_text )
 			{
 			}
 
 			void addTag( std::string_view name, std::string_view category, std::string_view notes, std::int32_t order, std::int32_t score )
 			{
+				tag_text_ += name.size();
+				if ( tag_text_ > max_tag_text_ )
+				{
+					++skipped_;
+					return;
+				}
 				tag_names_.emplace_back( name );
 				tags_.push_back( { .name = pool_.add( name, true ), .category = pool_.add( category, true ), .notes = pool_.add( notes, true ), .order = order, .score = score } );
 			}
@@ -1033,6 +1048,8 @@ namespace lexiglance::dict
 			std::vector<KanjiRecord> kanji_;
 			std::vector<TagRecord>   tags_;
 			std::vector<std::string> tag_names_;
+			std::size_t              max_tag_text_;
+			std::size_t              tag_text_ = 0;
 			std::vector<StrRef>      string_lists_;
 			std::uint64_t            images_  = 0;
 			std::uint64_t            skipped_ = 0;
@@ -1191,7 +1208,7 @@ namespace lexiglance::dict
 		const Header placeholder{};
 		out.write( reinterpret_cast<const char*>( &placeholder ), sizeof( placeholder ) );
 
-		Compiler compiler( out );
+		Compiler compiler( out, options.max_kept_text );
 		for ( const json::Member& tag : info["tagMeta"].members() )
 		{
 			compiler.addTag(

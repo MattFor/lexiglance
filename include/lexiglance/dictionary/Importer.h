@@ -25,7 +25,10 @@ namespace lexiglance::dict
 		unsigned threads    = 0;
 		bool     background = true;
 		// Four times the largest real dictionary; all are kept in memory while it is compiled.
-		std::uint64_t                                max_records = 30'000'000;
+		std::uint64_t max_records = 30'000'000;
+		// Bytes of text kept in memory to store a repeated string once, and as many of tag names; past it repeats are
+		// stored again and tags left out. A few MB of archive can unpack to thousands of times that in long strings.
+		std::size_t                                  max_kept_text = 512U << 20U;
 		std::stop_token                              stop;
 		std::function<void( const ImportProgress& )> on_progress;
 	};
