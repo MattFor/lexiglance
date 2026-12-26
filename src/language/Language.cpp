@@ -115,7 +115,12 @@ namespace lexiglance::lang
 					own.author              = root["author"].asString();
 					own.version             = root["version"].asString();
 					own.homepage            = root["homepage"].asString();
-					if ( const auto added = addFile( registry, root, std::move( text ) ); !added )
+					if ( const auto added = addFile( registry, root, std::move( text ) ); added )
+					{
+						// Adding it was choosing it.
+						registry.find( own.code )->language->setOffUntilChosen( false );
+					}
+					else
 					{
 						own.problem = added.error().message;
 					}

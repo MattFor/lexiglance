@@ -127,8 +127,10 @@ namespace
 		test::expectEqual( lg::dict::searchKey( "café" ), std::string( "cafe" ) );
 		test::expect( !lg::lang::reload() );
 
-		write( file, R"({"code":"es","name":"Castilian","script":["0061-007A"]})" );
+		write( file, R"({"code":"es","name":"Castilian","script":["0061-007A"],"off_until_chosen":true})" );
 		test::expect( lg::lang::reload() );
+		// Adding it was choosing it.
+		test::expect( !language( "es" )->offUntilChosen() );
 		test::expect( language( "es" )->name() == "Castilian" && added->name() == "Spanish" );
 
 		// A mistake is told, and the language is gone until it is right again.
