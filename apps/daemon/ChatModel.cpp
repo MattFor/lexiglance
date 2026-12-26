@@ -23,6 +23,9 @@ namespace lexiglance::daemon
 		constexpr auto start_time  = std::chrono::seconds( 90 );
 		constexpr auto answer_time = std::chrono::seconds( 60 );
 		constexpr auto retry_after = std::chrono::seconds( 30 );
+		constexpr auto wake_time   = std::chrono::minutes( 5 );
+		// Ollama drops a model five minutes after its last answer.
+		constexpr auto asleep_after = std::chrono::minutes( 4 );
 
 		bool there( const std::filesystem::path& path )
 		{
@@ -67,7 +70,9 @@ namespace lexiglance::daemon
 		}
 		settings_ = settings;
 		plain_    = false;
+		waker_    = {};
 		retry_.reset();
+		answered_.reset();
 	}
 
 	bool ChatModel::loaded() noexcept
@@ -157,8 +162,33 @@ namespace lexiglance::daemon
 		return std::format( "http://127.0.0.1:{}/v1/chat/completions", port_ );
 	}
 
+	void ChatModel::wake( const std::string& address )
+	{
+		// https is a service on the internet, which has nothing to load and may charge for the question.
+		if ( waking_ || !address.starts_with( "http://" ) || ( answered_ && std::chrono::steady_clock::now() - *answered_ < asleep_after ) )
+		{
+			return;
+		}
+		waking_ = true;
+		waker_  = std::jthread( [this, address, body = translate::chatRequest( settings_.server.model, { .system = {}, .user = "Hi" }, {}, {} ), key = settings_.server.key]( const std::stop_token& stop ) {
+			if ( const auto answer = net::fetch( { .url = address, .body = body, .timeout = wake_time, .bearer = key, .given_up = [&stop] { return stop.stop_requested(); } } ); !answer )
+			{
+				log::debug( "translation: the server did not load its model: {}", answer.error().message );
+			}
+			waking_ = false;
+		} );
+	}
+
 	void ChatModel::warm()
 	{
+		if ( settings_.engine == "server" )
+		{
+			if ( const auto to = address( {} ) )
+			{
+				wake( *to );
+			}
+			return;
+		}
 		if ( settings_.engine == "file" && !child_.running() )
 		{
 			if ( auto started = start(); !started )
@@ -185,6 +215,17 @@ namespace lexiglance::daemon
 		if ( !to )
 		{
 			return abandoned( given_up ) ? std::unexpected( to.error() ) : refused( to.error().message );
+		}
+		if ( server )
+		{
+			wake( *to );
+			for ( const auto until = std::chrono::steady_clock::now() + answer_time; waking_; std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) ) )
+			{
+				if ( abandoned( given_up ) || std::chrono::steady_clock::now() > until )
+				{
+					return fail( "{} is still loading its model", settings_.server.url );
+				}
+			}
 		}
 		const auto* known  = server ? nullptr : translate::localModel( settings_.file );
 		const auto  prompt = known != nullptr && settings_.prompt.empty() ? translate::Prompt{ .system = std::string( known->system ), .user = std::string( known->user ) } : translate::promptFrom( settings_.prompt );
@@ -214,6 +255,7 @@ namespace lexiglance::daemon
 			{
 				return fail( "the model gave an empty answer" );
 			}
+			answered_ = std::chrono::steady_clock::now();
 			return answer;
 		}
 	}

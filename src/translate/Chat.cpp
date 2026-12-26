@@ -165,6 +165,9 @@ namespace lexiglance::translate
 			out.field( "temperature", 0 );
 			// Room for a model that thinks first; ends one that repeats itself.
 			out.field( "max_tokens", 1024 + ( utf8::length( text ) * 4 ) );
+			// Asked not to think: as OpenAI and Ollama take it, and as llama.cpp, LM Studio and vLLM do.
+			out.field( "reasoning_effort", "none" );
+			out.key( "chat_template_kwargs" ).beginObject().field( "enable_thinking", false ).endObject();
 		}
 		out.endObject();
 		return out.take();

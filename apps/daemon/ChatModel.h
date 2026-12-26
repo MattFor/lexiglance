@@ -7,12 +7,14 @@
 #include <lexiglance/language/Language.h>
 #include <lexiglance/translate/Chat.h>
 
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 
 namespace lexiglance::daemon
 {
@@ -36,7 +38,7 @@ namespace lexiglance::daemon
 
 		[[nodiscard]] Result<std::string> translate( const lang::Language& language, std::string_view text, const GivenUp& given_up );
 
-		// Starts the model file loading, so that a translation about to be asked for waits less.
+		// Starts the model loading, so that a translation about to be asked for waits less.
 		void warm();
 
 		// Whether a model of Lexiglance's own runs, and ends it: it holds gigabytes.
@@ -47,6 +49,9 @@ namespace lexiglance::daemon
 		// Where to send requests. Starts the model file's server and waits until its model is loaded.
 		Result<std::string> address( const GivenUp& given_up );
 		Result<>            start();
+		// Has a server on this computer or network load its model, which it drops when nobody asked for a while. On a
+		// thread of its own: one that loads for a request stops when that request is given up, so it would never finish.
+		void wake( const std::string& address );
 
 		config::TranslationSettings settings_;
 		// The server takes only the model and the messages.
@@ -59,6 +64,10 @@ namespace lexiglance::daemon
 		int            port_  = 0;
 		bool           ready_ = false;
 		std::string    key_;
+
+		std::optional<std::chrono::steady_clock::time_point> answered_;
+		std::atomic<bool>                                    waking_ = false;
+		std::jthread                                         waker_;
 	};
 
 	// The models a server offers, by the names it takes ("translation.server_models").

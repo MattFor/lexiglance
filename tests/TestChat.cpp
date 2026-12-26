@@ -28,6 +28,7 @@ namespace
 		// Braces in the text are the text's.
 		test::expectEqual( root["messages"][1]["content"].asString(), std::string_view( "「{language}」\n\"そうや\"" ) );
 		test::expect( root["max_tokens"].isNumber() );
+		test::expectEqual( root["reasoning_effort"].asString(), std::string_view( "none" ) );
 		// What a service that refuses such options is sent instead.
 		test::expect( !tr::chatRequest( "", tr::defaultPrompt(), "Japanese", "草", true ).contains( "max_tokens" ) );
 
