@@ -153,9 +153,9 @@ more, `--beside` among it: pointing next to the text, where nothing may be read.
 
 A change to what the sentence key translates (`src/translate`, which sentence is taken in `apps/daemon` and
 `src/platform/ocr`, the choice of its language in `src/language`) is measured the same way. The benchmark has lines of
-game chat with its slang, of visual novels and of game interfaces in Russian, Ukrainian, Japanese, Korean and Greek,
-each with its English. It translates every line as written and as the sentence key takes it off a picture of a game,
-and scores both against the English (chrF++):
+game chat with its slang, of visual novels and of game interfaces in Russian, Ukrainian, Japanese, Korean, Greek,
+German and Polish, each with its English. It translates every line as written and as the sentence key takes it off a
+picture of a game, and scores both against the English (chrF++):
 
 ```sh
 bash tools/translate-bench/run.sh build/release before

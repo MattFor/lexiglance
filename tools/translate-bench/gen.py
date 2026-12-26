@@ -25,6 +25,8 @@ NICKS = {
 	"ja": ["たろう", "Sakura", "ねこ丸", "xXShadowXx"],
 	"ko": ["민수", "Striker", "xXShadowXx"],
 	"el": ["Νίκος", "aimb0y", "xXShadowXx"],
+	"de": ["h3adshot", "Jürgen", "xXShadowXx", "Brot_mit_Käse"],
+	"pl": ["n0Sc0pe", "Paweł", "xXShadowXx", "Wielki_Żubr"],
 }
 # What stands before the name: to everyone, or to the team with the place on the map. A dot in the player's colour
 # follows the channel; the name has the team's colour.
@@ -32,13 +34,15 @@ CHANNELS = ["[ALL]", "[T]", "[CT]"]
 PLACES = ["Mid", "Side Hall", "T Start", "Long A", "B Site"]
 DOTS = [(240, 140, 50), (200, 90, 220), (120, 190, 255), (240, 220, 60), (90, 200, 120)]
 TEAMS = [(234, 220, 140), (150, 185, 255)]
-SPEAKER = {"ru": "Алиса", "uk": "Оксана", "ja": "先輩", "ko": "민수", "el": "Ελένη"}
+SPEAKER = {"ru": "Алиса", "uk": "Оксана", "ja": "先輩", "ko": "민수", "el": "Ελένη", "de": "Käthe", "pl": "Zośka"}
 DIALOG = {
 	"ru": ("Система", "Да", "Нет"),
 	"uk": ("Система", "Так", "Ні"),
 	"ja": ("システム", "はい", "いいえ"),
 	"ko": ("시스템", "예", "아니요"),
 	"el": ("Σύστημα", "Ναι", "Όχι"),
+	"de": ("System", "Ja", "Nein"),
+	"pl": ("System", "Tak", "Nie"),
 }
 
 

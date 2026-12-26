@@ -17,7 +17,7 @@
 #                         CC-BY-SA-4.0, by Meta), scored beside the lines here as <language>-flores; it is downloaded
 #                         (25 MB) into the work directory, never into the repository
 #   TRANSLATE_BENCH_DIR=build/translate-bench    where the pictures, the models and the results are kept
-# It translates with the models installed for this user and downloads those that are not (120 to 370 MB each), with
+# It translates with the models installed for this user and downloads those that are not (110 to 370 MB each), with
 # each model's source.spm, and reads with the PaddleOCR installed for this user as tools/ocr-bench does. Needs Python
 # with Pillow and NumPy, fontconfig with Noto Sans and Noto Sans CJK, and curl. A minute or two.
 set -euo pipefail
@@ -26,7 +26,7 @@ repository="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 build="${1:?usage: run.sh <build directory> <label> [earlier label]}"
 label="${2:?usage: run.sh <build directory> <label> [earlier label]}"
 earlier="${3:-}"
-languages="${LANGUAGES:-ja,ru,uk,ko,el}"
+languages="${LANGUAGES:-ja,ru,uk,ko,el,de,pl}"
 precision="${PRECISION:-compact}"
 threads="${THREADS:-4}"
 work="${TRANSLATE_BENCH_DIR:-$repository/build/translate-bench}"
@@ -109,6 +109,8 @@ if [ "${FLORES:-0}" -gt 0 ]; then
         uk) flores=ukr_Cyrl ;;
         ko) flores=kor_Hang ;;
         el) flores=ell_Grek ;;
+        de) flores=deu_Latn ;;
+        pl) flores=pol_Latn ;;
         *) continue ;;
         esac
         devtest=flores200_dataset/devtest
