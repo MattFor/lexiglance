@@ -85,4 +85,20 @@ namespace
 		test::expectEqual( daemon::audioUrl( "http://localhost/{language}/{term}", "стол", "", russian ), std::string( "http://localhost/ru/%D1%81%D1%82%D0%BE%D0%BB" ) );
 	} );
 
+	const test::Registrar audio_bytes( "only what starts like a sound file is played", [] {
+		using namespace std::string_view_literals;
+		const auto audio = []( std::string_view start ) { return daemon::isAudio( std::string( start ).append( 300, '\0' ) ); };
+		// The second is how JapanesePod101's clips start, the third and fourth raw AAC.
+		for ( const std::string_view start : { "\xFF\xFB\x90"sv, "\xFF\xF3\x84"sv, "\xFF\xF1\x50"sv, "\xFF\xF9\x50"sv, "ID3\x04"sv, "OggS\0\x02"sv, "fLaC\0"sv, "RIFF\x24\x08\0\0WAVEfmt "sv, "\0\0\0\040ftypM4A "sv, "\x1A\x45\xDF\xA3\x9F"sv } )
+		{
+			test::expect( audio( start ) );
+		}
+		// Playlists, a web page, UTF-16 text, an AVI and a picture.
+		for ( const std::string_view start : { "#EXTM3U\n"sv, "[playlist]\n"sv, "<!DOCTYPE html>"sv, "\xFF\xFE#\0E\0"sv, "RIFF\x24\x08\0\0AVI LIST"sv, "\xFF\xD8\xFF\xE0"sv, ""sv } )
+		{
+			test::expect( !audio( start ) );
+		}
+		test::expect( !daemon::isAudio( "" ) && !daemon::isAudio( "RIFF" ) );
+	} );
+
 } // namespace

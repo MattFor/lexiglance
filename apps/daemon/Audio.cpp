@@ -297,6 +297,18 @@ namespace lexiglance::daemon
 
 	} // namespace
 
+	bool isAudio( std::string_view data )
+	{
+		if ( data.size() < 12 )
+		{
+			return false;
+		}
+		// The first frame of an MP3 (11 bits set, layer III) or of raw AAC (12 bits set, layer 0).
+		const auto second = static_cast<unsigned char>( data[1] );
+		const bool frame  = data[0] == '\xFF' && ( ( second & 0xE6U ) == 0xE2U || ( second & 0xF6U ) == 0xF0U );
+		return frame || data.starts_with( "ID3" ) || data.starts_with( "OggS" ) || data.starts_with( "fLaC" ) || data.starts_with( "\x1A\x45\xDF\xA3" ) || data.substr( 4 ).starts_with( "ftyp" ) || ( data.starts_with( "RIFF" ) && data.substr( 8 ).starts_with( "WAVE" ) );
+	}
+
 	std::string audioPlayer()
 	{
 		for ( const Candidate& candidate : candidates )
@@ -381,7 +393,8 @@ namespace lexiglance::daemon
 				error = response.error().message;
 				continue;
 			}
-			if ( response->status != 200 || response->body.size() < 256 || response->content_type.starts_with( "text/" ) )
+			// Players open far more than sound, playlists that lead to other files too: they get nothing else from a server.
+			if ( response->status != 200 || response->body.size() < 256 || !isAudio( response->body ) )
 			{
 				continue;
 			}

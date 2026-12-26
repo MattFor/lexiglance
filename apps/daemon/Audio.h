@@ -23,6 +23,9 @@ namespace lexiglance::daemon
 	// {language}. Empty when the source has no words of the language.
 	[[nodiscard]] std::string audioUrl( std::string_view source, std::string_view expression, std::string_view reading, const lang::Language* language );
 
+	// Whether `data` starts like a sound file: MP3, AAC, Ogg, WAV, FLAC, MP4 (M4A) or WebM.
+	[[nodiscard]] bool isAudio( std::string_view data );
+
 	// The name of the external player pronunciations play with ("ffplay", "pw-play", ...); empty when none is installed.
 	[[nodiscard]] std::string audioPlayer();
 
