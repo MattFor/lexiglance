@@ -4,6 +4,7 @@
 #include <lexiglance/core/Error.h>
 #include <lexiglance/language/Language.h>
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -15,6 +16,9 @@ namespace lexiglance::json
 // Languages defined by their files (docs/languages.md).
 namespace lexiglance::lang
 {
+
+	// The largest a language file may be: they are a few KB, their rules included.
+	inline constexpr std::uintmax_t max_language_file = 1U << 20U;
 
 	[[nodiscard]] Result<std::unique_ptr<Language>> defineLanguage( const json::Value& root );
 

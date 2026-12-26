@@ -18,6 +18,7 @@ add_executable(
     lexiglance_tests
     Test.cpp
     TestChat.cpp
+    TestAddon.cpp
     TestClassify.cpp
     TestCore.cpp
     TestDictionary.cpp

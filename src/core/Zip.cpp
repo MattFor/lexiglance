@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <climits>
 #include <fstream>
-#include <iterator>
 #include <span>
 
 #include <zlib.h>
@@ -247,17 +246,13 @@ namespace lexiglance
 		return it != entries_.end() ? &*it : nullptr;
 	}
 
-	Result<std::string> ZipArchive::read( const Entry& entry ) const
+	Result<std::string_view> ZipArchive::packed( const Entry& entry ) const
 	{
 		const Reader reader( file_.view() );
 
 		if ( ( entry.flags & 0x1U ) != 0 )
 		{
 			return fail( "{}: encrypted entries are not supported", entry.name );
-		}
-		if ( std::max( entry.size, entry.compressed_size ) > max_entry_size )
-		{
-			return fail( "{}: entry too large", entry.name );
 		}
 		if ( !reader.has( entry.header_offset, 30 ) || reader.read<std::uint32_t>( entry.header_offset ) != local_header_signature )
 		{
@@ -276,30 +271,42 @@ namespace lexiglance
 		{
 			return fail( "{}: declared size impossible for its compressed size", entry.name );
 		}
-
-		const auto  input = reader.slice( data, entry.compressed_size );
-		std::string output;
-		switch ( entry.method )
+		if ( entry.method == 0 && entry.compressed_size != entry.size )
 		{
-			case 0:
-				if ( entry.compressed_size != entry.size )
-				{
-					return fail( "{}: stored entry sizes disagree", entry.name );
-				}
-				output = std::string( input );
-				break;
-			case 8:
+			return fail( "{}: stored entry sizes disagree", entry.name );
+		}
+		if ( entry.method != 0 && entry.method != 8 )
+		{
+			return fail( "{}: unsupported compression method {}", entry.name, entry.method );
+		}
+		return reader.slice( data, entry.compressed_size );
+	}
+
+	Result<std::string> ZipArchive::read( const Entry& entry ) const
+	{
+		if ( std::max( entry.size, entry.compressed_size ) > max_entry_size )
+		{
+			return fail( "{}: entry too large", entry.name );
+		}
+		const auto input = packed( entry );
+		if ( !input )
+		{
+			return std::unexpected( input.error() );
+		}
+
+		std::string output;
+		if ( entry.method == 0 )
+		{
+			output = std::string( *input );
+		}
+		else
+		{
+			auto inflated = inflateRaw( *input, entry.size );
+			if ( !inflated )
 			{
-				auto inflated = inflateRaw( input, entry.size );
-				if ( !inflated )
-				{
-					return failWith( entry.name, inflated.error() );
-				}
-				output = std::move( *inflated );
-				break;
+				return failWith( entry.name, inflated.error() );
 			}
-			default:
-				return fail( "{}: unsupported compression method {}", entry.name, entry.method );
+			output = std::move( *inflated );
 		}
 
 		const auto checksum = crc32_z( 0, reinterpret_cast<const Bytef*>( output.data() ), output.size() );
@@ -308,6 +315,75 @@ namespace lexiglance
 			return fail( "{}: checksum mismatch", entry.name );
 		}
 		return output;
+	}
+
+	Result<> ZipArchive::extract( const Entry& entry, const std::filesystem::path& path ) const
+	{
+		const auto input = packed( entry );
+		if ( !input )
+		{
+			return std::unexpected( input.error() );
+		}
+		std::ofstream out( path, std::ios::binary | std::ios::trunc );
+		std::uint64_t written  = 0;
+		uLong         checksum = 0;
+		// False once there is more than the entry says it holds, or the disk is full.
+		const auto keep = [&]( std::string_view piece ) {
+			written += piece.size();
+			checksum = crc32_z( checksum, reinterpret_cast<const Bytef*>( piece.data() ), piece.size() );
+			out.write( piece.data(), static_cast<std::streamsize>( piece.size() ) );
+			return written <= entry.size && out.good();
+		};
+		constexpr std::size_t piece_size = 1U << 20U;
+		if ( entry.method == 0 )
+		{
+			for ( std::size_t pos = 0; pos < input->size() && keep( input->substr( pos, piece_size ) ); pos += piece_size )
+			{
+			}
+		}
+		else
+		{
+			std::string piece( piece_size, '\0' );
+			z_stream    stream{};
+			if ( inflateInit2( &stream, -MAX_WBITS ) != Z_OK )
+			{
+				return fail( "cannot initialise zlib" );
+			}
+			std::size_t pos    = 0;
+			int         status = Z_OK;
+			while ( status == Z_OK )
+			{
+				if ( stream.avail_in == 0 && pos < input->size() )
+				{
+					const auto chunk = std::min<std::size_t>( input->size() - pos, UINT_MAX );
+					stream.next_in   = reinterpret_cast<const Bytef*>( input->data() + pos );
+					stream.avail_in  = static_cast<uInt>( chunk );
+					pos += chunk;
+				}
+				stream.next_out  = reinterpret_cast<Bytef*>( piece.data() );
+				stream.avail_out = static_cast<uInt>( piece.size() );
+				status           = inflate( &stream, Z_NO_FLUSH );
+				if ( !keep( std::string_view( piece ).substr( 0, piece.size() - stream.avail_out ) ) )
+				{
+					break;
+				}
+			}
+			inflateEnd( &stream );
+			if ( status != Z_STREAM_END && out )
+			{
+				return fail( "{}: corrupt deflate stream", entry.name );
+			}
+		}
+		out.close();
+		if ( !out )
+		{
+			return fail( "cannot write {}", path.string() );
+		}
+		if ( written != entry.size || checksum != entry.crc32 )
+		{
+			return fail( "{}: checksum mismatch", entry.name );
+		}
+		return {};
 	}
 
 	namespace
@@ -330,56 +406,84 @@ namespace lexiglance
 	} // namespace
 
 	ZipWriter::ZipWriter( std::filesystem::path path ) :
-		path_( std::move( path ) )
+		path_( std::move( path ) ),
+		partial_( path_ )
 	{
 		std::error_code ec;
 		std::filesystem::create_directories( path_.parent_path(), ec );
+		partial_ += ".part";
+		out_.open( partial_, std::ios::binary | std::ios::trunc );
 	}
 
-	ZipWriter::~ZipWriter() = default;
+	ZipWriter::~ZipWriter()
+	{
+		if ( !closed_ )
+		{
+			out_.close();
+			std::error_code ec;
+			std::filesystem::remove( partial_, ec );
+		}
+	}
 
-	Result<> ZipWriter::add( std::string_view name, std::span<const std::byte> data )
+	Result<> ZipWriter::begin( std::string_view name, std::uint32_t crc32, std::uint64_t size )
 	{
 		if ( closed_ )
 		{
 			return fail( "zip writer is closed" );
 		}
-		if ( name.empty() || name.size() > 0xFFFF || data.size() > 0xFFFFFFFFu )
+		if ( name.empty() || name.size() > 0xFFFF || size > 0xFFFFFFFFu || written_ > 0xFFFFFFFFu )
 		{
 			return fail( "zip entry name or size is out of range" );
 		}
-		Item item;
-		item.name                = std::string( name );
-		item.size                = static_cast<std::uint32_t>( data.size() );
-		item.crc32               = static_cast<std::uint32_t>( crc32_z( 0, reinterpret_cast<const Bytef*>( data.data() ), data.size() ) );
-		item.local_header_offset = static_cast<std::uint32_t>( buffer_.size() );
+		const Item item{ .name = std::string( name ), .crc32 = crc32, .size = static_cast<std::uint32_t>( size ), .local_header_offset = static_cast<std::uint32_t>( written_ ) };
 
-		appendLe( buffer_, local_header_signature );
-		appendLe( buffer_, std::uint16_t{ 20 } );
-		appendLe( buffer_, std::uint16_t{ 0 } );
-		appendLe( buffer_, std::uint16_t{ 0 } );
-		appendLe( buffer_, std::uint16_t{ 0 } );
-		appendLe( buffer_, std::uint16_t{ 0 } );
-		appendLe( buffer_, item.crc32 );
-		appendLe( buffer_, item.size );
-		appendLe( buffer_, item.size );
-		appendLe( buffer_, static_cast<std::uint16_t>( item.name.size() ) );
-		appendLe( buffer_, std::uint16_t{ 0 } );
-		buffer_.append( item.name );
-		buffer_.append( reinterpret_cast<const char*>( data.data() ), data.size() );
-		items_.push_back( std::move( item ) );
+		std::string header;
+		appendLe( header, local_header_signature );
+		appendLe( header, std::uint16_t{ 20 } );
+		appendLe( header, std::uint16_t{ 0 } );
+		appendLe( header, std::uint16_t{ 0 } );
+		appendLe( header, std::uint16_t{ 0 } );
+		appendLe( header, std::uint16_t{ 0 } );
+		appendLe( header, item.crc32 );
+		appendLe( header, item.size );
+		appendLe( header, item.size );
+		appendLe( header, static_cast<std::uint16_t>( item.name.size() ) );
+		appendLe( header, std::uint16_t{ 0 } );
+		header.append( item.name );
+		out_.write( header.data(), static_cast<std::streamsize>( header.size() ) );
+		written_ += header.size() + size;
+		items_.push_back( item );
+		return {};
+	}
+
+	Result<> ZipWriter::add( std::string_view name, std::span<const std::byte> data )
+	{
+		if ( auto begun = begin( name, static_cast<std::uint32_t>( crc32_z( 0, reinterpret_cast<const Bytef*>( data.data() ), data.size() ) ), data.size() ); !begun )
+		{
+			return begun;
+		}
+		out_.write( reinterpret_cast<const char*>( data.data() ), static_cast<std::streamsize>( data.size() ) );
 		return {};
 	}
 
 	Result<> ZipWriter::addFile( std::string_view name, const std::filesystem::path& file )
 	{
-		std::ifstream in( file, std::ios::binary );
-		if ( !in )
+		std::error_code ec;
+		if ( !std::filesystem::is_regular_file( file, ec ) )
 		{
 			return fail( "cannot read {}", file.string() );
 		}
-		std::string data( ( std::istreambuf_iterator<char>( in ) ), std::istreambuf_iterator<char>() );
-		return add( name, std::as_bytes( std::span( data.data(), data.size() ) ) );
+		// An empty file cannot be mapped.
+		if ( std::filesystem::file_size( file, ec ) == 0 )
+		{
+			return add( name, {} );
+		}
+		const auto mapped = MappedFile::open( file );
+		if ( !mapped )
+		{
+			return std::unexpected( mapped.error() );
+		}
+		return add( name, std::as_bytes( std::span( mapped->data(), mapped->size() ) ) );
 	}
 
 	Result<> ZipWriter::close()
@@ -388,45 +492,53 @@ namespace lexiglance
 		{
 			return {};
 		}
-		closed_                   = true;
-		const auto central_offset = static_cast<std::uint32_t>( buffer_.size() );
+		if ( written_ > 0xFFFFFFFFu )
+		{
+			return fail( "{} would be larger than 4 GiB", path_.string() );
+		}
+		closed_ = true;
+		std::string central;
 		for ( const Item& item : items_ )
 		{
-			appendLe( buffer_, central_header_signature );
-			appendLe( buffer_, std::uint16_t{ 20 } );
-			appendLe( buffer_, std::uint16_t{ 20 } );
-			appendLe( buffer_, std::uint16_t{ 0 } );
-			appendLe( buffer_, std::uint16_t{ 0 } );
-			appendLe( buffer_, std::uint16_t{ 0 } );
-			appendLe( buffer_, std::uint16_t{ 0 } );
-			appendLe( buffer_, item.crc32 );
-			appendLe( buffer_, item.size );
-			appendLe( buffer_, item.size );
-			appendLe( buffer_, static_cast<std::uint16_t>( item.name.size() ) );
-			appendLe( buffer_, std::uint16_t{ 0 } );
-			appendLe( buffer_, std::uint16_t{ 0 } );
-			appendLe( buffer_, std::uint16_t{ 0 } );
-			appendLe( buffer_, std::uint16_t{ 0 } );
-			appendLe( buffer_, std::uint32_t{ 0 } );
-			appendLe( buffer_, item.local_header_offset );
-			buffer_.append( item.name );
+			appendLe( central, central_header_signature );
+			appendLe( central, std::uint16_t{ 20 } );
+			appendLe( central, std::uint16_t{ 20 } );
+			appendLe( central, std::uint16_t{ 0 } );
+			appendLe( central, std::uint16_t{ 0 } );
+			appendLe( central, std::uint16_t{ 0 } );
+			appendLe( central, std::uint16_t{ 0 } );
+			appendLe( central, item.crc32 );
+			appendLe( central, item.size );
+			appendLe( central, item.size );
+			appendLe( central, static_cast<std::uint16_t>( item.name.size() ) );
+			appendLe( central, std::uint16_t{ 0 } );
+			appendLe( central, std::uint16_t{ 0 } );
+			appendLe( central, std::uint16_t{ 0 } );
+			appendLe( central, std::uint16_t{ 0 } );
+			appendLe( central, std::uint32_t{ 0 } );
+			appendLe( central, item.local_header_offset );
+			central.append( item.name );
 		}
-		const auto central_size = static_cast<std::uint32_t>( buffer_.size() ) - central_offset;
-		appendLe( buffer_, end_of_directory_signature );
-		appendLe( buffer_, std::uint16_t{ 0 } );
-		appendLe( buffer_, std::uint16_t{ 0 } );
-		appendLe( buffer_, static_cast<std::uint16_t>( items_.size() ) );
-		appendLe( buffer_, static_cast<std::uint16_t>( items_.size() ) );
-		appendLe( buffer_, central_size );
-		appendLe( buffer_, central_offset );
-		appendLe( buffer_, std::uint16_t{ 0 } );
+		const auto central_size = static_cast<std::uint32_t>( central.size() );
+		appendLe( central, end_of_directory_signature );
+		appendLe( central, std::uint16_t{ 0 } );
+		appendLe( central, std::uint16_t{ 0 } );
+		appendLe( central, static_cast<std::uint16_t>( items_.size() ) );
+		appendLe( central, static_cast<std::uint16_t>( items_.size() ) );
+		appendLe( central, central_size );
+		appendLe( central, static_cast<std::uint32_t>( written_ ) );
+		appendLe( central, std::uint16_t{ 0 } );
 
-		std::ofstream out( path_, std::ios::binary | std::ios::trunc );
-		out.write( buffer_.data(), static_cast<std::streamsize>( buffer_.size() ) );
-		out.close();
-		buffer_.clear();
-		if ( !out )
+		out_.write( central.data(), static_cast<std::streamsize>( central.size() ) );
+		out_.close();
+		std::error_code ec;
+		if ( out_ )
 		{
+			std::filesystem::rename( partial_, path_, ec );
+		}
+		if ( !out_ || ec )
+		{
+			std::filesystem::remove( partial_, ec );
 			return fail( "cannot write {}", path_.string() );
 		}
 		return {};

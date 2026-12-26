@@ -91,13 +91,14 @@ namespace lexiglance::dict
 		// English, romaji and many languages are written in.
 		std::string headwordLanguage( const std::vector<std::string_view>& headwords )
 		{
-			std::vector<std::size_t> votes( lang::languages().size() );
+			const auto               languages = lang::languages();
+			std::vector<std::size_t> votes( languages.size() );
 			for ( const std::string_view headword : headwords )
 			{
 				const char32_t c = utf8::first( headword );
 				for ( std::size_t i = 0; i < votes.size(); ++i )
 				{
-					if ( lang::languages()[i]->isScriptCharacter( c ) && !lang::languages()[i]->latin() )
+					if ( languages[i]->isScriptCharacter( c ) && !languages[i]->latin() )
 					{
 						++votes[i];
 						break;
@@ -105,7 +106,7 @@ namespace lexiglance::dict
 				}
 			}
 			const auto best = std::ranges::max_element( votes );
-			return best == votes.end() || *best * 2 <= headwords.size() ? std::string() : std::string( lang::languages()[static_cast<std::size_t>( best - votes.begin() )]->code() );
+			return best == votes.end() || *best * 2 <= headwords.size() ? std::string() : std::string( languages[static_cast<std::size_t>( best - votes.begin() )]->code() );
 		}
 
 		// Sorting ranks: the kind first; among word dictionaries the well-known ones.

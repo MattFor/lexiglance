@@ -505,7 +505,13 @@ namespace lexiglance::lookup
 			{
 				const dict::Dictionary& other = *set[index].dictionary;
 				const auto              terms = other.terms();
-				for ( const std::uint32_t term_index : other.findTerms( key.empty() ? std::string_view( form.lemma ) : std::string_view( key ) ) )
+				auto                    found_terms = other.findTerms( key.empty() ? std::string_view( form.lemma ) : std::string_view( key ) );
+				// A dictionary imported before the language that folds these letters has them only as they are written.
+				if ( found_terms.empty() )
+				{
+					found_terms = other.findTerms( form.lemma );
+				}
+				for ( const std::uint32_t term_index : found_terms )
 				{
 					if ( term_index >= terms.size() )
 					{

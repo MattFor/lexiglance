@@ -2170,6 +2170,33 @@ namespace lexiglance::daemon
 			return "{}";
 		} );
 
+		// A language was installed, changed or removed. Its models may have changed while its file did not, so everything
+		// made for a language is made again.
+		ipc_.on( "languages.reload", [this]( const json::Value& ) -> Result<std::string> {
+			lang::reload();
+			++capture_resets_;
+			translation_->reload();
+			reloadDictionaries();
+			ipc_.broadcast( "languages.changed", "{}" );
+			ipc_.broadcast( "dictionaries.changed", "{}" );
+			json::Writer out;
+			out.beginObject().key( "languages" ).beginArray();
+			for ( const lang::Language* language : lang::languages() )
+			{
+				out.beginObject().field( "code", language->code() ).field( "name", language->name() ).endObject();
+			}
+			out.endArray().key( "problems" ).beginArray();
+			for ( const lang::OwnLanguage& own : lang::ownLanguages() )
+			{
+				if ( !own.problem.empty() )
+				{
+					out.beginObject().field( "file", own.file.string() ).field( "problem", own.problem ).endObject();
+				}
+			}
+			out.endArray().endObject();
+			return out.take();
+		} );
+
 		registerLookupHandlers();
 		registerTranslationHandlers();
 		registerDeveloperHandlers();

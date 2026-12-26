@@ -17,8 +17,12 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <format>
 #include <fstream>
 #include <iterator>
+#include <mutex>
+#include <ranges>
 #include <sstream>
 #include <tuple>
 #include <utility>
@@ -29,61 +33,128 @@ namespace lexiglance::lang
 	namespace
 	{
 
+		struct Entry
+		{
+			std::shared_ptr<Language> language;
+			// The file it comes from, to tell whether it changed.
+			std::string text;
+		};
+
 		struct Registry
 		{
-			std::vector<std::unique_ptr<Language>> owned;
+			std::vector<Entry> entries;
 			// How many come as code (Japanese and Russian): their files only add dictionaries.
-			std::size_t                  coded = 0;
+			std::size_t coded = 0;
+			// How many come with Lexiglance, those included; a file of the user's keeps the place of the one it replaces.
+			std::size_t                  builtin = 0;
 			std::vector<const Language*> all;
+			std::vector<OwnLanguage>     own;
+
+			[[nodiscard]] auto find( std::string_view code )
+			{
+				return std::ranges::find_if( entries, [&]( const Entry& entry ) { return entry.language->code() == code; } );
+			}
 		};
 
 		// A language file: the definition of a language, or the dictionaries of one that comes as code. A file for a
 		// language already there replaces it, so the user's files can change the built-in ones.
-		void addFile( Registry& registry, std::string text, std::string_view origin )
+		Result<> addFile( Registry& registry, const json::Value& root, std::string text )
 		{
-			auto document = json::Document::parse( std::move( text ) );
-			if ( !document )
+			const auto it = registry.find( root["code"].asString() );
+			if ( it != registry.entries.end() && std::cmp_less( it - registry.entries.begin(), registry.coded ) )
 			{
-				log::warn( "language file {}: {}", origin, document.error().message );
-				return;
-			}
-			const json::Value& root = document->root();
-			const auto         code = root["code"].asString();
-			const auto         it   = std::ranges::find_if( registry.owned, [&]( const auto& language ) { return language->code() == code; } );
-			if ( it != registry.owned.end() && std::cmp_less( it - registry.owned.begin(), registry.coded ) )
-			{
-				( *it )->recommend( recommendationsOf( root ) );
-				( *it )->setTranslationModel( translationModelOf( root ) );
-				( *it )->setDistinctiveLetters( distinctiveLettersOf( root ) );
-				( *it )->setDistinctiveWords( distinctiveWordsOf( root ) );
-				return;
+				it->language->recommend( recommendationsOf( root ) );
+				it->language->setTranslationModel( translationModelOf( root ) );
+				it->language->setDistinctiveLetters( distinctiveLettersOf( root ) );
+				it->language->setDistinctiveWords( distinctiveWordsOf( root ) );
+				it->text = std::move( text );
+				return {};
 			}
 			auto defined = defineLanguage( root );
 			if ( !defined )
 			{
-				log::warn( "language file {}: {}", origin, defined.error().message );
-				return;
+				return std::unexpected( defined.error() );
 			}
-			if ( it != registry.owned.end() )
+			Entry entry{ .language = std::move( *defined ), .text = std::move( text ) };
+			if ( it != registry.entries.end() )
 			{
-				*it = std::move( *defined );
+				*it = std::move( entry );
 			}
 			else
 			{
-				registry.owned.push_back( std::move( *defined ) );
+				registry.entries.push_back( std::move( entry ) );
 			}
+			return {};
 		}
 
-		Registry load()
+		// A file of the user's: used, or kept with what is wrong with it.
+		void addOwnFile( Registry& registry, const std::filesystem::path& file )
 		{
-			Registry registry;
-			registry.owned.push_back( std::make_unique<ja::Japanese>() );
-			registry.owned.push_back( std::make_unique<ru::Russian>() );
-			registry.coded = registry.owned.size();
+			OwnLanguage own{ .file = file };
+			// A language file is a few KB; one of megabytes is something else.
+			std::error_code ec;
+			std::string     text;
+			if ( std::filesystem::file_size( file, ec ) <= max_language_file )
+			{
+				const std::ifstream in( file, std::ios::binary );
+				std::ostringstream  read;
+				read << in.rdbuf();
+				text = read.str();
+			}
+			else
+			{
+				own.problem = ec ? std::format( "it cannot be read ({})", ec.message() ) : std::string( "it is too large for a language file" );
+			}
+			if ( own.problem.empty() )
+			{
+				if ( const auto document = json::Document::parse( text ) )
+				{
+					const json::Value& root = document->root();
+					own.code                = root["code"].asString();
+					own.name                = root["name"].asString( own.code );
+					own.author              = root["author"].asString();
+					own.version             = root["version"].asString();
+					own.homepage            = root["homepage"].asString();
+					if ( const auto added = addFile( registry, root, std::move( text ) ); !added )
+					{
+						own.problem = added.error().message;
+					}
+				}
+				else
+				{
+					own.problem = document.error().message;
+				}
+			}
+			if ( !own.problem.empty() )
+			{
+				log::warn( "language file {}: {}", file.string(), own.problem );
+			}
+			// Of two files for one language the later is used.
+			for ( OwnLanguage& earlier : registry.own )
+			{
+				if ( own.problem.empty() && earlier.problem.empty() && earlier.code == own.code )
+				{
+					earlier.problem = std::format( "{} is for the same language and is used instead", file.filename().string() );
+				}
+			}
+			registry.own.push_back( std::move( own ) );
+		}
+
+		std::unique_ptr<Registry> load()
+		{
+			auto registry = std::make_unique<Registry>();
+			registry->entries.push_back( { .language = std::make_shared<ja::Japanese>(), .text = {} } );
+			registry->entries.push_back( { .language = std::make_shared<ru::Russian>(), .text = {} } );
+			registry->coded = registry->entries.size();
 			for ( const std::string_view text : builtin_languages )
 			{
-				addFile( registry, std::string( text ), "(built in)" );
+				const auto document = json::Document::parse( std::string( text ) );
+				if ( const auto added = document ? addFile( *registry, document->root(), std::string( text ) ) : std::unexpected( document.error() ); !added )
+				{
+					log::warn( "built-in language file: {}", added.error().message );
+				}
 			}
+			registry->builtin = registry->entries.size();
 
 			std::vector<std::filesystem::path> files;
 			std::error_code                    ec;
@@ -97,25 +168,72 @@ namespace lexiglance::lang
 			std::ranges::sort( files );
 			for ( const auto& file : files )
 			{
-				const std::ifstream in( file, std::ios::binary );
-				std::ostringstream  text;
-				text << in.rdbuf();
-				addFile( registry, text.str(), file.string() );
-			}
-
-			for ( const auto& language : registry.owned )
-			{
-				registry.all.push_back( language.get() );
+				addOwnFile( *registry, file );
 			}
 			return registry;
 		}
 
+		// The languages as last read; every earlier reading stays until the program ends, as pointers into them are held
+		// all over it.
+		constinit std::atomic<const Registry*> current = nullptr;
+
+		const Registry& registry()
+		{
+			if ( const Registry* read = current.load( std::memory_order_acquire ) )
+			{
+				return *read;
+			}
+			reload();
+			return *current.load( std::memory_order_acquire );
+		}
+
 	} // namespace
+
+	bool reload()
+	{
+		static std::mutex                                   mutex;
+		static std::vector<std::unique_ptr<const Registry>> kept;
+
+		const std::scoped_lock lock( mutex );
+		auto                   read = load();
+		const Registry*        last = current.load( std::memory_order_acquire );
+		const Registry         none;
+		const Registry&        before = last != nullptr ? *last : none;
+		for ( Entry& entry : read->entries )
+		{
+			if ( const auto same = std::ranges::find_if( before.entries, [&]( const Entry& was ) { return was.language->code() == entry.language->code() && was.text == entry.text; } ); same != before.entries.end() )
+			{
+				entry.language = same->language;
+			}
+			read->all.push_back( entry.language.get() );
+		}
+		if ( last != nullptr && read->all == last->all && read->own == last->own )
+		{
+			return false;
+		}
+		kept.push_back( std::move( read ) );
+		current.store( kept.back().get(), std::memory_order_release );
+		return true;
+	}
 
 	std::span<const Language* const> languages()
 	{
-		static const Registry registry = load();
-		return registry.all;
+		return registry().all;
+	}
+
+	std::span<const OwnLanguage> ownLanguages()
+	{
+		return registry().own;
+	}
+
+	bool builtIn( std::string_view code )
+	{
+		return std::ranges::contains( registry().entries | std::views::take( registry().builtin ), code, []( const Entry& entry ) { return entry.language->code(); } );
+	}
+
+	bool writtenInCode( std::string_view code )
+	{
+		return std::ranges::contains( registry().entries | std::views::take( registry().coded ), code, []( const Entry& entry ) { return entry.language->code(); } );
 	}
 
 	std::filesystem::path languagesDirectory()
@@ -161,10 +279,11 @@ namespace lexiglance::lang
 	std::vector<const Language*> enabledLanguages( std::span<const std::string> disabled )
 	{
 		std::vector<const Language*> enabled;
-		std::ranges::copy_if( languages(), std::back_inserter( enabled ), [&]( const Language* language ) { return !std::ranges::contains( disabled, language->code() ); } );
+		const auto                   all = languages();
+		std::ranges::copy_if( all, std::back_inserter( enabled ), [&]( const Language* language ) { return !std::ranges::contains( disabled, language->code() ); } );
 		if ( enabled.empty() )
 		{
-			std::ranges::copy( languages(), std::back_inserter( enabled ) );
+			std::ranges::copy( all, std::back_inserter( enabled ) );
 		}
 		return enabled;
 	}

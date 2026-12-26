@@ -50,7 +50,9 @@ add_library(
     ipc/Messages.cpp
     ipc/Protocol.cpp
     ipc/Socket.cpp
+    language/Addon.cpp
     language/Alphabetic.cpp
+    language/Alphabets.cpp
     language/Defined.cpp
     language/Deinflector.cpp
     language/Language.cpp

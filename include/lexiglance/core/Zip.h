@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <span>
 #include <string>
 #include <string_view>
@@ -41,13 +42,20 @@ namespace lexiglance
 
 		[[nodiscard]] Result<std::string> read( const Entry& entry ) const;
 
+		// Writes the entry to `path` piece by piece, for one too large to hold in memory (a model). What is there after a
+		// failure is not the entry.
+		[[nodiscard]] Result<> extract( const Entry& entry, const std::filesystem::path& path ) const;
+
 	private:
+		// The entry's bytes as they are packed, once its header and sizes make sense.
+		[[nodiscard]] Result<std::string_view> packed( const Entry& entry ) const;
+
 		MappedFile         file_;
 		std::vector<Entry> entries_;
 	};
 
-	// Writes a ZIP with stored (uncompressed) entries. Enough for bug-report bundles; not a general archiver.
-	// Call close() to finish the file; the destructor does not flush.
+	// Writes a ZIP with stored (uncompressed) entries, straight to disk. Enough for bug-report bundles and language
+	// add-ons; not a general archiver (4 GiB at most). close() puts the file in place, whole; without it nothing is left.
 	class ZipWriter
 	{
 	public:
@@ -70,8 +78,13 @@ namespace lexiglance
 			std::uint32_t local_header_offset = 0;
 		};
 
+		// Writes the header of the entry whose `size` bytes come next.
+		[[nodiscard]] Result<> begin( std::string_view name, std::uint32_t crc32, std::uint64_t size );
+
 		std::filesystem::path path_;
-		std::string           buffer_;
+		std::filesystem::path partial_;
+		std::ofstream         out_;
+		std::uint64_t         written_ = 0;
 		std::vector<Item>     items_;
 		bool                  closed_ = false;
 	};

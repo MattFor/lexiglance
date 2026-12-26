@@ -3752,7 +3752,8 @@ namespace lexiglance::platform
 
 		// The languages read: PaddleOCR's default recogniser reads those without a recogniser of their own. Tesseract
 		// reads those whose models are installed next to the first one found (vertical text: Japanese only).
-		const auto                         wanted = options.languages.empty() ? std::vector( lang::languages().begin(), lang::languages().end() ) : options.languages;
+		const auto                         all    = lang::languages();
+		const auto                         wanted = options.languages.empty() ? std::vector( all.begin(), all.end() ) : options.languages;
 		std::vector<const lang::Language*> languages;
 		std::string                        models;
 		if ( paddle )

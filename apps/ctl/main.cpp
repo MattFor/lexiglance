@@ -9,6 +9,7 @@
 #include <lexiglance/dictionary/DictionaryStore.h>
 #include <lexiglance/dictionary/StructuredContent.h>
 #include <lexiglance/ipc/Socket.h>
+#include <lexiglance/language/Addon.h>
 #include <lexiglance/language/Language.h>
 #include <lexiglance/lookup/Translator.h>
 #include <lexiglance/ocr/Paddle.h>
@@ -65,6 +66,11 @@ namespace
 		std::println( "  import <dictionary.zip|directory>... [--replace]   compile Yomitan dictionaries" );
 		std::println( "  list                                              list installed dictionaries" );
 		std::println( "  remove <title>                                    uninstall a dictionary" );
+		std::println( "  language list                                     list languages, and what is wrong with a file" );
+		std::println( "  language install <addon.zip|file.json> [--yes]    install a language, after showing what it is" );
+		std::println( "  language remove <code>                            remove an own language and its models" );
+		std::println( "  language export <code> <file.zip> [--models]      write an own language to share; --models: with those" );
+		std::println( "                                                    it can download, too" );
 		std::println( "  lookup <text>                                     look up the start of <text>" );
 		std::println( "  bench <text> [iterations]                         measure lookup latency" );
 		std::println( "  ocr <image.ppm>                                   read the text in an image with PaddleOCR" );
@@ -500,12 +506,20 @@ namespace
 	}
 
 	// Lets a running daemon pick up dictionaries changed behind its back.
-	void notifyReload()
+	void notifyReload( std::string_view method = "dictionaries.reload" )
 	{
 		if ( auto client = lg::ipc::Client::connect( lg::paths::ipcEndpoint() ) )
 		{
-			( void )client->call( "dictionaries.reload" );
+			( void )client->call( method );
 		}
+	}
+
+	bool confirmed( std::string_view question )
+	{
+		std::print( "{} [y/N] ", question );
+		( void )std::fflush( stdout );
+		std::string answer;
+		return std::getline( std::cin, answer ) && ( answer == "y" || answer == "Y" || answer == "yes" );
 	}
 
 	std::shared_ptr<const lg::lookup::DictionarySet> loadSet()
@@ -601,6 +615,143 @@ namespace
 					printable( info.revision )
 			);
 		}
+		return 0;
+	}
+
+	int listLanguages()
+	{
+		const auto own = lg::lang::ownLanguages();
+		for ( const lg::lang::Language* language : lg::lang::languages() )
+		{
+			const auto  mine   = std::ranges::find_if( own, [&]( const auto& file ) { return file.problem.empty() && file.code == language->code(); } );
+			const char* origin = "built in";
+			if ( mine != own.end() )
+			{
+				origin = lg::lang::builtIn( language->code() ) ? "own, in place of the built-in one" : "own";
+			}
+			std::println( "{:<16} {:<24} {}", language->code(), printable( language->name() ), origin );
+		}
+		for ( const auto& file : own )
+		{
+			if ( !file.problem.empty() )
+			{
+				std::println( "not used: {}: {}", printable( file.file.string() ), printable( file.problem ) );
+			}
+		}
+		return 0;
+	}
+
+	int installLanguage( const std::filesystem::path& file, bool yes )
+	{
+		auto opened = lg::lang::addon::Addon::open( file );
+		if ( !opened )
+		{
+			std::println( stderr, "error: {}: {}", file.string(), printable( opened.error().message ) );
+			return 1;
+		}
+		const auto& contents = opened->contents();
+		for ( const auto& [heading, text] : lg::lang::addon::describe( contents ) )
+		{
+			std::println( "{}:", heading );
+			for ( const auto line : text | std::views::split( '\n' ) )
+			{
+				std::println( "  {}", printable( std::string_view( line ) ) );
+			}
+		}
+		if ( contents.hasModels() )
+		{
+			std::println( "{}", lg::lang::addon::trust_models );
+		}
+		if ( !yes && !confirmed( "Install it?" ) )
+		{
+			std::println( "Nothing was installed." );
+			return 1;
+		}
+		const auto dictionaries = opened->install();
+		if ( !dictionaries )
+		{
+			std::println( stderr, "error: {}", printable( dictionaries.error().message ) );
+			return 1;
+		}
+		int failures = 0;
+		if ( !dictionaries->empty() )
+		{
+			const lg::dict::DictionaryStore store( lg::paths::dictionariesDir() );
+			for ( const auto& dictionary : *dictionaries )
+			{
+				const auto summary = store.install( dictionary, {}, true );
+				if ( !summary )
+				{
+					std::println( stderr, "error: {}", printable( summary.error().message ) );
+					++failures;
+				}
+				std::error_code ec;
+				std::filesystem::remove( dictionary, ec );
+			}
+		}
+		notifyReload( "languages.reload" );
+		std::println( "Installed {}.", printable( contents.name ) );
+		if ( const auto config = lg::config::Config::load( lg::paths::configFile() ); config && std::ranges::contains( config->disabled_languages, contents.code ) )
+		{
+			std::println( "It is turned off in the settings (Scanning, Languages)." );
+		}
+		return failures == 0 ? 0 : 1;
+	}
+
+	int languageCommand( const Args& args )
+	{
+		Args       words;
+		const auto given = [&]( std::string_view option ) { return std::ranges::contains( args, option ); };
+		std::ranges::copy_if( args, std::back_inserter( words ), []( std::string_view arg ) { return !arg.starts_with( "--" ); } );
+		const auto options = args.size() - words.size();
+		const auto what    = words.empty() ? std::string_view() : words.front();
+		if ( what == "list" && args.size() == 1 )
+		{
+			return listLanguages();
+		}
+		if ( what == "install" && words.size() == 2 && options == ( given( "--yes" ) ? 1U : 0U ) )
+		{
+			return installLanguage( std::string( words[1] ), given( "--yes" ) );
+		}
+		const bool removes = what == "remove" && words.size() == 2 && options == 0;
+		const bool shares  = what == "export" && words.size() == 3 && options == ( given( "--models" ) ? 1U : 0U );
+		if ( !removes && !shares )
+		{
+			usage();
+			return 2;
+		}
+		// A file with a mistake may have no code to go by: its name does too.
+		const auto all = lg::lang::ownLanguages();
+		auto       own = std::ranges::find_if( all, [&]( const auto& file ) { return file.problem.empty() && file.code == words[1]; } );
+		if ( own == all.end() )
+		{
+			own = std::ranges::find_if( all, [&]( const auto& file ) { return file.code == words[1] || file.file.stem() == words[1]; } );
+		}
+		if ( own == all.end() )
+		{
+			std::println( stderr, "error: {}", lg::lang::builtIn( words[1] ) ? "that language is built in: it can be turned off in the settings (Scanning, Languages)" : "there is no such language" );
+			return 1;
+		}
+		if ( removes )
+		{
+			if ( const auto removed = lg::lang::addon::remove( *own ); !removed )
+			{
+				std::println( stderr, "error: {}", printable( removed.error().message ) );
+				return 1;
+			}
+			notifyReload( "languages.reload" );
+			return 0;
+		}
+		// Models that can be downloaded are left to be; those that came with it have to be in it.
+		const lg::lang::Language* language    = lg::lang::findLanguage( own->code );
+		const bool                recogniser  = given( "--models" ) || ( language != nullptr && language->ocrModels().bundled() );
+		const bool                translation = given( "--models" ) || ( language != nullptr && language->translationModel().bundled() );
+		if ( const auto shared = lg::lang::addon::share( *own, std::string( words[2] ), recogniser, translation ); !shared )
+		{
+			std::println( stderr, "error: {}", printable( shared.error().message ) );
+			return 1;
+		}
+		std::println( "{}: dictionaries are not in it, only where to download them.", words[2] );
 		return 0;
 	}
 
@@ -869,16 +1020,10 @@ namespace
 		{
 			std::println( "  - {}", line );
 		}
-		if ( !yes )
+		if ( !yes && !confirmed( "Uninstall Lexiglance?" ) )
 		{
-			std::print( "Uninstall Lexiglance? [y/N] " );
-			( void )std::fflush( stdout );
-			std::string answer;
-			if ( !std::getline( std::cin, answer ) || ( answer != "y" && answer != "Y" && answer != "yes" ) )
-			{
-				std::println( "Nothing was removed." );
-				return 1;
-			}
+			std::println( "Nothing was removed." );
+			return 1;
 		}
 
 		// First what takes root, which can be refused with nothing changed yet: the package, or programs in a prefix
@@ -1029,6 +1174,10 @@ namespace
 		if ( command == "remove" )
 		{
 			return removeCommand( args );
+		}
+		if ( command == "language" )
+		{
+			return languageCommand( args );
 		}
 		if ( command == "lookup" || command == "bench" )
 		{

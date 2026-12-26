@@ -21,7 +21,6 @@ namespace lexiglance::gui::ocr_install
 	{
 
 		constexpr auto onnx_runtime_version = "1.30.0";
-		constexpr auto paddle_release       = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/";
 		constexpr auto paddle_models        = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/PP-OCRv6/";
 
 #ifdef Q_OS_WIN
@@ -61,9 +60,10 @@ namespace lexiglance::gui::ocr_install
 		{
 			const auto    ocr    = language->ocrModels();
 			const QString target = models + "/" + QString::fromUtf8( ocr.paddleFile().data(), static_cast<qsizetype>( ocr.paddleFile().size() ) );
-			if ( !ocr.paddle.empty() && std::ranges::none_of( files, [&]( const auto& file ) { return file.second == target; } ) )
+			// One that came with an add-on is nowhere to be had but there.
+			if ( !ocr.paddle.empty() && !ocr.bundled() && std::ranges::none_of( files, [&]( const auto& file ) { return file.second == target; } ) )
 			{
-				files.emplace_back( QUrl( QLatin1String( paddle_release ) + QString::fromUtf8( ocr.paddle.data(), static_cast<qsizetype>( ocr.paddle.size() ) ) ), target );
+				files.emplace_back( QUrl( QLatin1String( lang::paddle_release ) + QString::fromUtf8( ocr.paddle.data(), static_cast<qsizetype>( ocr.paddle.size() ) ) ), target );
 			}
 		}
 		return files;
@@ -149,6 +149,12 @@ namespace lexiglance::gui::ocr_install
 			{ QStringLiteral( "korean_PP-OCRv5_rec_mobile.onnx" ), "cd6e2ea50f6943ca7271eb8c56a877a5a90720b7047fe9c41a2e541a25773c9b" },
 			{ QStringLiteral( "el_PP-OCRv5_rec_mobile.onnx" ), "b4368bccd557123c702b7549fee6cd1e94b581337d1c9b65310f109131542b7f" },
 			{ QStringLiteral( "eslav_PP-OCRv5_rec_mobile.onnx" ), "08705d6721849b1347d26187f15a5e362c431963a2a62bfff4feac578c489aab" },
+			{ QStringLiteral( "cyrillic_PP-OCRv5_rec_mobile.onnx" ), "90f761b4bfcce0c8c561c0cb5c887b0971d3ec01c32164bdf7374a35b0982711" },
+			{ QStringLiteral( "arabic_PP-OCRv5_rec_mobile.onnx" ), "c1192e632d0baa9146ae5b756a0e635e3dc63c1733737ebfd1629e87144e9295" },
+			{ QStringLiteral( "devanagari_PP-OCRv5_rec_mobile.onnx" ), "d6f0a906580e3fa6b324a318718f1f31f268b6ea8ef985f91c2012a37f52c91e" },
+			{ QStringLiteral( "th_PP-OCRv5_rec_mobile.onnx" ), "de541dd83161c241ff426f7ecfd602a0ba77d686cf3ab9a6c255ea82fd08006e" },
+			{ QStringLiteral( "ta_PP-OCRv5_rec_mobile.onnx" ), "a42448808b7dea87597336f12438935f40353f1949e8360acd9e06b4da21bfe1" },
+			{ QStringLiteral( "te_PP-OCRv5_rec_mobile.onnx" ), "a3690451b50028a09a3316a1274f7c05728151ea3f8fd392696397a7fefcbd92" },
 			{ QStringLiteral( "VC_redist.x64.exe" ), "cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b" },
 			{ QStringLiteral( "VC_redist.arm64.exe" ), "5139e1440c3a20b92153a4db561c069a0175aaf76c276c3e5b6f56099edcf4b0" },
 		};

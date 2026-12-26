@@ -184,7 +184,8 @@ namespace lexiglance::gui::translation_install
 		std::vector<Wanted> out;
 		for ( const Wanted& model : models )
 		{
-			if ( model.language == nullptr || model.language->translationModel().empty() )
+			// One that came with an add-on is nowhere to be had but there.
+			if ( model.language == nullptr || model.language->translationModel().empty() || model.language->translationModel().bundled() )
 			{
 				continue;
 			}
@@ -245,7 +246,7 @@ namespace lexiglance::gui::translation_install
 		for ( const lang::Language* language : languages )
 		{
 			const QString target = folder( *language ) + "/" + qs( translate::source_vocabulary );
-			if ( !language->translationModel().empty() && present( *language, translate::Precision::Compact ) && !QFile::exists( target ) &&
+			if ( !language->translationModel().empty() && !language->translationModel().bundled() && present( *language, translate::Precision::Compact ) && !QFile::exists( target ) &&
 			     std::ranges::none_of( out, [&]( const auto& queued ) { return queued.second == target; } ) )
 			{
 				out.emplace_back( address( inUse( *language ), translate::source_vocabulary ), target );

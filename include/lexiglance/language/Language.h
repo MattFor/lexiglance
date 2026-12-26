@@ -45,10 +45,14 @@ namespace lexiglance::lang
 	// A letter also searched as another (ё as е); 0 leaves it out.
 	using Fold = std::pair<char32_t, char32_t>;
 
+	// RapidOCR's model release, which OcrModels::paddle is a path in.
+	inline constexpr const char* paddle_release = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/";
+
 	// Models that read the language from pixels. Empty names: the default models read it.
 	struct OcrModels
 	{
-		// A PaddleOCR recognition model, as a path in RapidOCR's model release ("PP-OCRv5/rec/eslav_PP-OCRv5_rec_mobile.onnx").
+		// A PaddleOCR recognition model, as a path in RapidOCR's model release ("PP-OCRv5/rec/eslav_PP-OCRv5_rec_mobile.onnx"),
+		// or a name without a folder: a model that came with the language's add-on.
 		std::string_view paddle;
 		// Tesseract's names for the language's horizontal and (if it has any) vertical text: "jpn", "jpn_vert".
 		std::string_view tesseract;
@@ -61,13 +65,19 @@ namespace lexiglance::lang
 			const auto slash = paddle.rfind( '/' );
 			return std::string( "rec-" ).append( paddle.substr( slash == std::string_view::npos ? 0 : slash + 1 ) );
 		}
+
+		// Came with an add-on: there is nowhere to download it from.
+		[[nodiscard]] bool bundled() const noexcept
+		{
+			return !paddle.empty() && !paddle.contains( '/' );
+		}
 	};
 
 	// An offline model that translates the language into English (a Marian model, from Hugging Face). Languages sharing
 	// one share its download.
 	struct TranslationModel
 	{
-		// "Kadonox/fugumt-ja-en-onnx".
+		// "Kadonox/fugumt-ja-en-onnx"; without an owner a model that came with the language's add-on.
 		std::string repository;
 		// The commit the files are taken from, so every download gets the same ones.
 		std::string revision;
@@ -89,6 +99,12 @@ namespace lexiglance::lang
 		[[nodiscard]] bool empty() const noexcept
 		{
 			return repository.empty();
+		}
+
+		// Came with an add-on: there is nowhere to download it from.
+		[[nodiscard]] bool bundled() const noexcept
+		{
+			return !repository.empty() && !repository.contains( '/' );
 		}
 
 		[[nodiscard]] bool compactOnly() const noexcept
@@ -115,6 +131,12 @@ namespace lexiglance::lang
 		std::string description;
 		std::string homepage;
 		std::string download;
+
+		// Whether the dictionary installed as `installed` is this one.
+		[[nodiscard]] bool matches( std::string_view installed ) const noexcept
+		{
+			return ( !title.empty() && installed == title ) || ( !title_prefix.empty() && installed.starts_with( title_prefix ) );
+		}
 	};
 
 	class Language
@@ -259,9 +281,39 @@ namespace lexiglance::lang
 		bool                        off_until_chosen_ = false;
 	};
 
-	// Every supported language, read once: Japanese and Russian (which come as code), then the files built in from
-	// data/languages, then the user's files in languagesDirectory(). A file for a language already there replaces it.
+	// Every supported language: Japanese and Russian (which come as code), then the files built in from data/languages,
+	// then the user's files in languagesDirectory(). A file for a language already there replaces it. They are read once,
+	// and again by reload(): what was given out before stays valid until the program ends, so hold on to one span while
+	// going through it.
 	[[nodiscard]] std::span<const Language* const> languages();
+
+	// A file in languagesDirectory(), and what became of it.
+	struct OwnLanguage
+	{
+		std::filesystem::path file;
+		// Empty when the file cannot be read; the name is the code when it gives none.
+		std::string code;
+		std::string name;
+		std::string author;
+		std::string version;
+		std::string homepage;
+		// Why it is not used; empty when it is.
+		std::string problem;
+
+		bool operator==( const OwnLanguage& ) const = default;
+	};
+
+	// The user's own languages, those with a mistake included.
+	[[nodiscard]] std::span<const OwnLanguage> ownLanguages();
+
+	// Whether a language with this code comes with Lexiglance, and whether it does as code, which a file only adds
+	// dictionaries and models to.
+	[[nodiscard]] bool builtIn( std::string_view code );
+	[[nodiscard]] bool writtenInCode( std::string_view code );
+
+	// Reads the language files again. True when a language came, changed or went, or a file's mistake did; a language
+	// that did not change is the same object as before.
+	bool reload();
 
 	[[nodiscard]] const Language* findLanguage( std::string_view code );
 
