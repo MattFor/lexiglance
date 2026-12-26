@@ -26,6 +26,7 @@ namespace lexiglance::lang
 	}
 
 	[[nodiscard]] TextVariant toVariant( const Units& units );
+	[[nodiscard]] Units       toUnits( const TextVariant& variant );
 
 	// Appends the spelling unless an equal one is there already; `folded` for one spelled otherwise than written.
 	void addVariant( std::vector<TextVariant>& out, const Units& units, bool folded = false );

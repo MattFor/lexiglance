@@ -173,6 +173,7 @@ namespace lexiglance::lookup
 		};
 
 		void collect( const DictionarySet& set, const lang::TextVariant& variant, const lang::Deinflector& deinflector );
+		void keepWholeWords( std::size_t word );
 		bool addFormsOf( const DictionarySet& set, const dict::Dictionary& dictionary, const dict::format::TermRecord& term, const Match& match, int depth = 0 );
 		void group( LookupResult& result );
 		void attachMeta( LookupResult& result ) const;

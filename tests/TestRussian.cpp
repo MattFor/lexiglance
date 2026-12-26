@@ -103,6 +103,7 @@ namespace
 		test::expect( lg::lang::lowercase( U'Ā' ) == U'ā' && lg::lang::lowercase( U'İ' ) == U'i' && lg::lang::uppercase( U'ı' ) == U'I' && lg::lang::uppercase( U'ÿ' ) == U'Ÿ' );
 		test::expect( lg::lang::lowercase( U'A' ) == U'a' && lg::lang::lowercase( U'×' ) == U'×' && lg::lang::lowercase( U'あ' ) == U'あ' );
 		test::expect( lg::lang::isUppercase( U'Ґ' ) && !lg::lang::isUppercase( U'ґ' ) );
+		test::expect( lg::lang::lowercase( U'ẞ' ) == U'ß' && lg::lang::isUppercase( U'ẞ' ) && lg::lang::uppercase( U'ß' ) == U'ß' );
 	} );
 
 	const test::Registrar russian_variants( "russian spellings searched", [] {
@@ -122,8 +123,9 @@ namespace
 		test::expectEqual( lg::lang::languageOf( "книга" ).code(), std::string_view( "ru" ) );
 		test::expectEqual( lg::lang::languageOf( "食べる" ).code(), std::string_view( "ja" ) );
 		test::expectEqual( lg::lang::languageOf( "「本」" ).code(), std::string_view( "ja" ) );
-		// Text in no language's script goes to the preferred one.
-		test::expectEqual( lg::lang::languageOf( "hello", &russian() ).code(), std::string_view( "ru" ) );
+		// Text in no language's script goes to the preferred one. Latin letters are German's or Polish's once those are on.
+		const auto to_begin_with = lg::lang::enabledLanguages( lg::lang::languagesOffUntilChosen() );
+		test::expectEqual( lg::lang::languageOf( "hello", &russian(), to_begin_with ).code(), std::string_view( "ru" ) );
 		test::expect( lg::lang::startsInKnownScript( "книга" ) && lg::lang::startsInKnownScript( "カタカナ" ) && !lg::lang::startsInKnownScript( "Settings" ) );
 
 		// Languages turned off are not told apart any more; turning all off keeps them all.

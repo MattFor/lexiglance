@@ -1,0 +1,48 @@
+{
+  "code": "de",
+  "name": "German",
+  "off_until_chosen": true,
+  "script": ["0041-005A", "0061-007A", "00C0-00D6", "00D8-00F6", "00F8-024F", "1E9E"],
+  "word_characters": "'’",
+  "spellings": {
+    "ae": "ä",
+    "oe": "ö",
+    "ue": "ü",
+    "ss": "ß"
+  },
+  "sample_text": "Zwölf Boxkämpfer jagen Viktor quer über den großen Sylter Deich",
+  "example_sentence": "Gestern habe ich mit einem Freund in der Bibliothek ein Buch gelesen.",
+  "sample_words": ["Haus", "schön"],
+  "commons_prefix": "De",
+  "ocr": {
+    "tesseract": "deu"
+  },
+  "distinctive_letters": "äöüßÄÖÜẞ",
+  "distinctive_words": "ich nicht der sie das es den zu und ein eine einen einem einer eines dass sich auf mit wir mir mich habe hab habt haben hatte hätte ist sind seid sein seine seinen seinem seiner ihr ihre ihren ihrem ihrer für kann kannst können könnt könnte konnte wenn aus wird wirst wurde wurden werde werden würde noch nach dich dir nur uns unser unsere sehr aber mein meine meinen meinem meiner dein deine deinen deinem euch euer vor mehr etwas ihn ihm ihnen immer auch kein keine keinen keiner schon zum zur zu hier diese dieser dieses diesen diesem über nichts nix gut gute guten guter gutes viel viele bei beim vom durch gegen ohne zwischen unter hinter neben alle alles allen gibt gib weiß weißt zeit bist oder bitte danke heute gestern morgen warum wieso wann welche welcher welches dieser wo machen macht machst mach mal sagen sagt sag doch jetzt gerade möchte muss musst müssen soll sollen sollte sollten wollen willst wollte darf dürfen mag geht gehen geh gehst ging wieder euch dann sehen sieht komm kommt kommen kommst kam besser wäre waren wirklich wissen weiter weil denn ob oft ganz ganze gerne gern gemacht andere anderen sondern frage fragen seit ihrer damit dazu dabei davon daran darauf darüber deren wohl vielleicht jahre jahren sicher recht zurück schnell schneller allein neue neuen neues neuer während denke glaube schön genug zusammen hilfe hilf spielen spielt einige gleich erst erste ersten hören lieber wegen nehmen nimm verstehe verstehen glück letzte letzten sofort genau richtig nein niemals wichtig finde finden endlich sonst leider später spiel bisschen jemand niemand jeder jede jedes klar echt krass geil geile leute warte warten achtung vorsicht rechts hinten vorne unten oben dort runter raus rein eben eigentlich natürlich trotzdem hallo tschüss abend nacht verdammt scheiße scheisse lass lasst seht falsch zuerst zwei drei vier fünf jedoch sowie bereits etwa rund sowohl worden gewesen heißt starten speichern einstellungen beenden abbrechen schließen öffnen löschen fortsetzen verlassen auswählen auswahl anmelden abmelden datei bearbeiten suchen fertig fehler optionen herunterladen kaufen verkaufen wähle drücke drücken stufe gegner waffe neustart aktivieren deaktivieren anzeigen bestätigen ändern hinzufügen entfernen zurücksetzen erstellen übernehmen öffne schließe zeige lade lädt fuer ueber koennen koennte moechte zurueck waere haette muessen weiss heisst schoen wuerde spaeter naechste nächste nächsten große großen großer grosse grossen kleine kleinen",
+  "translation": {
+    "model": "Xenova/opus-mt-de-en",
+    "revision": "399dfd68706739fffd503f876093e455ae268a06",
+    "size": 112316017,
+    "full_size": 423784127,
+    "sha256": {
+      "config.json": "6754743ec4754957d8552dad869d1314f3af6626b67446ec4cebe5e2fbaa0fc4",
+      "tokenizer.json": "8e0fcf45621ea87fa680c7f9969c37a7f819c1f4c7658a2e6e0879b866a14b17",
+      "encoder_model_quantized.onnx": "4cedda8f8c89b72a42b3c6cd1e7a27f2de24457093e3bf80cb3e46829641fcd8",
+      "decoder_model_merged_quantized.onnx": "4712800584b2d77c2f9e620bf29523e2b20b62f65ade5011ee01780e2b0ea5d3",
+      "encoder_model.onnx": "53dfa5f4acb6a933396191376b9b7ef4e27c5b7f0d344de8af44444f34b0c2d1",
+      "decoder_model_merged.onnx": "31016c44da6f977f6990f03f854be1b3de400a7bbf288f765f2886d445869863",
+      "source.spm": "bbd1f495eea99c8e21ae086d9146e0fa7b096c3dfdd9ba07ab8b631889df5c9b"
+    },
+    "credit": "OPUS-MT, by Helsinki-NLP at the University of Helsinki (Apache 2.0)"
+  },
+  "dictionaries": [
+    {
+      "name": "Wiktionary German-English",
+      "category": "Terms",
+      "title": "wty-de-en",
+      "description": "German-English dictionary built from Wiktionary by kaikki.org and wty: definitions, examples and every inflected form, so declined nouns and conjugated verbs are found. Updated monthly.",
+      "homepage": "https://github.com/yomidevs/wiktionary-to-yomitan",
+      "download": "https://huggingface.co/datasets/daxida/wty-release/resolve/main/latest/dict/de/en/wty-de-en.zip"
+    }
+  ]
+}

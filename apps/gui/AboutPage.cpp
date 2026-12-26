@@ -58,7 +58,7 @@ namespace lexiglance::gui
 				{ .name = "zlib", .use = "reading dictionary archives", .licence = "zlib licence", .url = "https://zlib.net" },
 				{ .name = "ONNX Runtime", .use = "running PaddleOCR, downloaded when you choose it", .licence = "MIT", .url = "https://onnxruntime.ai" },
 				{ .name = "PaddleOCR PP-OCRv6 and PP-OCRv5", .use = "text recognition models (PP-OCRv5 for Russian, Ukrainian, Korean and Greek), downloaded when you choose them", .licence = "Apache 2.0", .url = "https://github.com/PaddlePaddle/PaddleOCR" },
-				{ .name = "OPUS-MT", .use = "translation models by Helsinki-NLP at the University of Helsinki (Russian, Ukrainian, Korean and Greek), downloaded when you choose them", .licence = "CC BY 4.0", .url = "https://github.com/Helsinki-NLP/Opus-MT" },
+				{ .name = "OPUS-MT", .use = "translation models by Helsinki-NLP at the University of Helsinki (Russian, Ukrainian, Korean, Greek, German and Polish), downloaded when you choose them", .licence = "CC BY 4.0, Apache 2.0", .url = "https://github.com/Helsinki-NLP/Opus-MT" },
 				{ .name = "FuguMT", .use = "the Japanese translation model, by staka, downloaded when you choose it", .licence = "CC BY-SA 4.0", .url = "https://huggingface.co/staka/fugumt-ja-en" },
 				{ .name = "Tesseract", .use = "text recognition, when installed", .licence = "Apache 2.0", .url = "https://github.com/tesseract-ocr/tesseract" },
 				{ .name = "OpenCC", .use = "the table from simplified Chinese to Japanese kanji", .licence = "Apache 2.0", .url = "https://github.com/BYVoid/OpenCC" },

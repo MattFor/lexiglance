@@ -87,7 +87,8 @@ namespace lexiglance::dict
 			return own > 2 * other;
 		}
 
-		// The language whose script most sampled headwords start with; empty when none does.
+		// The language whose script most sampled headwords start with; empty when none does, and for Latin letters, which
+		// English, romaji and many languages are written in.
 		std::string headwordLanguage( const std::vector<std::string_view>& headwords )
 		{
 			std::vector<std::size_t> votes( lang::languages().size() );
@@ -96,7 +97,7 @@ namespace lexiglance::dict
 				const char32_t c = utf8::first( headword );
 				for ( std::size_t i = 0; i < votes.size(); ++i )
 				{
-					if ( lang::languages()[i]->isScriptCharacter( c ) )
+					if ( lang::languages()[i]->isScriptCharacter( c ) && !lang::languages()[i]->latin() )
 					{
 						++votes[i];
 						break;
@@ -169,7 +170,7 @@ namespace lexiglance::dict
 			result.language        = dictionaryLanguage( dictionary );
 			// Definitions in the headwords' script only tell a monolingual dictionary when that script is not Latin.
 			const auto* language   = lang::findLanguage( result.language );
-			const bool  own_script = language != nullptr && !language->isScriptCharacter( U'a' );
+			const bool  own_script = language != nullptr && !language->latin();
 			std::size_t sampled    = 0;
 			std::size_t names      = 0;
 			std::size_t native     = 0;

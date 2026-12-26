@@ -131,6 +131,12 @@ namespace lexiglance::lookup
 			std::ranges::stable_sort( tied, {}, &TermEntry::frequency_rank );
 		}
 
+		// How many of the code points of `source` are its first word, without an ending after an apostrophe (geht's).
+		std::size_t firstWord( std::u32string_view source ) noexcept
+		{
+			return std::min( source.find_first_of( U"'’ʼ-‐‑" ), source.size() );
+		}
+
 	} // namespace
 
 	std::string_view LookupResult::matchedText( std::uint32_t length ) const noexcept
@@ -299,10 +305,12 @@ namespace lexiglance::lookup
 		result.dictionaries = std::move( dictionaries );
 		result.language     = &language;
 
-		std::u32string source;
+		// A word in Latin letters is looked up whole however long, but for what was selected of it.
+		const std::size_t longest = language.latin() && !options.selection ? std::max<std::size_t>( options.max_length, 64 ) : options.max_length;
+		std::u32string    source;
 		for ( const char32_t c : utf8::codepoints( text ) )
 		{
-			if ( source.size() >= options.max_length || !language.isLookupCharacter( c ) )
+			if ( source.size() >= longest || !language.isLookupCharacter( c ) )
 			{
 				break;
 			}
@@ -324,7 +332,7 @@ namespace lexiglance::lookup
 		// a stray entry, Москва read もすくわ), and each search can cost a read from the disk.
 		const auto readers = [&]( std::span<const std::uint16_t> all, std::vector<std::uint16_t>& out ) {
 			out.clear();
-			std::ranges::copy_if( all, std::back_inserter( out ), [&]( std::uint16_t index ) { return result.dictionaries->reads( index, language, source.front() ); } );
+			std::ranges::copy_if( all, std::back_inserter( out ), [&]( std::uint16_t index ) { return result.dictionaries->reads( index, language, source.front(), options.languages ); } );
 		};
 		readers( result.dictionaries->withTerms(), term_dictionaries_ );
 		readers( result.dictionaries->withMeta(), meta_dictionaries_ );
@@ -332,6 +340,10 @@ namespace lexiglance::lookup
 		for ( const lang::TextVariant& variant : variants_ )
 		{
 			collect( *result.dictionaries, variant, language.deinflector() );
+		}
+		if ( language.latin() )
+		{
+			keepWholeWords( firstWord( source ) );
 		}
 
 		group( result );
@@ -378,6 +390,29 @@ namespace lexiglance::lookup
 
 		result.elapsed = std::chrono::steady_clock::now() - started;
 		return result;
+	}
+
+	// In Latin letters the start of a word is mostly another word (In of Inventar). Only for a compound no dictionary has
+	// is it of use: the longest first part that is a word itself, not a form of one (Speicher of Speicherstand). What is
+	// spelled otherwise only counts when nothing is spelled as written.
+	void Translator::keepWholeWords( std::size_t word )
+	{
+		if ( std::ranges::any_of( matches_, [word]( const Match& match ) { return match.length >= word; } ) )
+		{
+			std::erase_if( matches_, [word]( const Match& match ) { return match.length < word; } );
+		}
+		else
+		{
+			std::erase_if( matches_, [word]( const Match& match ) {
+				return !match.form_of.empty() || match.unresolved || match.length < 4 || match.length * 3 < word || match.length + 3 > word;
+			} );
+			const std::uint32_t longest = matches_.empty() ? 0 : std::ranges::max( matches_, {}, &Match::length ).length;
+			std::erase_if( matches_, [longest]( const Match& match ) { return match.length < longest; } );
+		}
+		if ( std::ranges::any_of( matches_, []( const Match& match ) { return !match.folded && !match.unresolved; } ) )
+		{
+			std::erase_if( matches_, []( const Match& match ) { return match.folded; } );
+		}
 	}
 
 	void Translator::collect( const DictionarySet& set, const lang::TextVariant& variant, const lang::Deinflector& deinflector )

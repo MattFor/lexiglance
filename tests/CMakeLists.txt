@@ -24,6 +24,7 @@ add_executable(
     TestHealth.cpp
     TestLanguage.cpp
     TestLanguageFiles.cpp
+    TestLatin.cpp
     TestOcr.cpp
     TestReport.cpp
     TestRussian.cpp

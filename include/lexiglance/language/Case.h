@@ -52,6 +52,8 @@ namespace lexiglance::lang
 				return c + 0x3F;
 			case 0x4C0: // Ӏ
 				return 0x4CF;
+			case 0x1E9E: // ẞ, whose lower case ß has no capital in ordinary spelling
+				return 0xDF;
 			default:
 				return c;
 		}

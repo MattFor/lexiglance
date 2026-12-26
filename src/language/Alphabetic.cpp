@@ -44,7 +44,8 @@ namespace lexiglance::lang
 		{
 			spellings.push_back( mapUnits( base, []( char32_t c ) { return lowercase( c ); } ) );
 		}
-		if ( capitals > 1 )
+		// A name in capitals, and in Latin letters a noun typed in lower case (haus: Haus).
+		if ( ( capitals > 1 || ( capitals == 0 && latin() ) ) && !base.empty() )
 		{
 			Units capitalised         = spellings.back();
 			capitalised.front().first = uppercase( capitalised.front().first );
@@ -77,9 +78,10 @@ namespace lexiglance::lang
 			}
 		}
 
-		for ( const Units& units : spellings )
+		for ( std::size_t i = 0; i < spellings.size(); ++i )
 		{
-			addVariant( out, units );
+			// Latin letters without their marks are often another word (są, sa): that ranks below the one written.
+			addVariant( out, spellings[i], latin() && i >= written );
 		}
 	}
 

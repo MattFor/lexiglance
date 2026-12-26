@@ -1,6 +1,7 @@
 #include <lexiglance/language/Language.h>
 
 #include "Defined.h"
+#include "Latin.h"
 #include "Variants.h"
 #include "ja/Japanese.h"
 #include "ru/Russian.h"
@@ -144,6 +145,19 @@ namespace lexiglance::lang
 		return nullptr;
 	}
 
+	std::vector<std::string> languagesOffUntilChosen()
+	{
+		std::vector<std::string> codes;
+		for ( const Language* language : languages() )
+		{
+			if ( language->offUntilChosen() )
+			{
+				codes.emplace_back( language->code() );
+			}
+		}
+		return codes;
+	}
+
 	std::vector<const Language*> enabledLanguages( std::span<const std::string> disabled )
 	{
 		std::vector<const Language*> enabled;
@@ -188,14 +202,26 @@ namespace lexiglance::lang
 		return preferred != nullptr ? *preferred : *among.front();
 	}
 
-	bool startsInKnownScript( std::string_view text, std::span<const Language* const> among )
+	bool startsInKnownScript( std::string_view text, std::span<const Language* const> among, std::string_view sentence )
 	{
 		if ( text.empty() )
 		{
 			return false;
 		}
 		const char32_t c = utf8::first( text );
-		return std::ranges::any_of( among.empty() ? languages() : among, [c]( const Language* language ) { return language->isScriptCharacter( c ); } );
+		return std::ranges::any_of( among.empty() ? languages() : among, [&]( const Language* language ) { return language->isScriptCharacter( c ) && !foreignTo( sentence.empty() ? text : sentence, *language ); } );
+	}
+
+	void keepSentenceLanguage( std::string_view sentence, std::vector<const Language*>& among )
+	{
+		if ( std::ranges::count_if( among, &Language::latin ) < 2 )
+		{
+			return;
+		}
+		if ( const Language* language = translationLanguage( sentence, nullptr, among ); language != nullptr && language->latin() )
+		{
+			std::erase_if( among, [language]( const Language* other ) { return other != language && other->latin(); } );
+		}
 	}
 
 	const Language* translationLanguage( std::string_view text, const Language* preferred, std::span<const Language* const> among )
@@ -243,6 +269,11 @@ namespace lexiglance::lang
 		{
 			// Half the letters at least (gg wp всем), then the most letters of its own, then the one preferred.
 			if ( written[i] == 0 || written[i] * 2 < letters )
+			{
+				continue;
+			}
+			// Latin letters are English until its words say otherwise.
+			if ( candidates[i]->latin() && !readsAs( text, *candidates[i] ) )
 			{
 				continue;
 			}
@@ -404,6 +435,16 @@ namespace lexiglance::lang
 		}
 		variant.offsets.push_back( static_cast<std::uint32_t>( variant.text.size() ) );
 		return variant;
+	}
+
+	Units toUnits( const TextVariant& variant )
+	{
+		Units units;
+		for ( const char32_t c : utf8::codepoints( variant.text ) )
+		{
+			units.emplace_back( c, variant.source_length[units.size() + 1] );
+		}
+		return units;
 	}
 
 	void addVariant( std::vector<TextVariant>& out, const Units& units, bool folded )

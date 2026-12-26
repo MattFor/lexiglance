@@ -904,7 +904,7 @@ namespace lexiglance::platform
 						ocr_state = "OCR unavailable: " + created.error().message;
 					}
 				}
-				return std::make_unique<ChainCapture>( std::move( accessibility ), std::move( ocr ), config.scan.ocr, config.scan.ocr_windows, std::move( ocr_state ) );
+				return std::make_unique<ChainCapture>( std::move( accessibility ), std::move( ocr ), config, std::move( ocr_state ) );
 			}
 
 		private:

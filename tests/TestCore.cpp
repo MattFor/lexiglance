@@ -449,7 +449,7 @@ namespace
 		const auto old = lg::config::Config::parse( R"({"scan":{"japanese_only":false}})" );
 		test::expect( old && !old->scan.known_languages_only );
 		const lg::config::Config defaults;
-		test::expect( defaults.scan.known_languages_only && defaults.disabled_languages.empty() && defaults.audio.sources == std::vector<std::string>{ "jpod101", "commons" } );
+		test::expect( defaults.scan.known_languages_only && defaults.audio.sources == std::vector<std::string>{ "jpod101", "commons" } );
 	} );
 
 #ifdef __linux__

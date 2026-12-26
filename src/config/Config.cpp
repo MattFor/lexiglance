@@ -280,7 +280,17 @@ namespace lexiglance::config
 		}
 
 		readString( root, "language", config.language );
+		config.disabled_languages.clear();
 		readStrings( root, "disabled_languages", config.disabled_languages );
+		std::vector<std::string> chosen_languages;
+		readStrings( root, "enabled_languages", chosen_languages );
+		for ( std::string& code : lang::languagesOffUntilChosen() )
+		{
+			if ( !std::ranges::contains( chosen_languages, code ) && !std::ranges::contains( config.disabled_languages, code ) )
+			{
+				config.disabled_languages.push_back( std::move( code ) );
+			}
+		}
 		readString( root, "log_level", config.log_level );
 		readBool( root, "paused", config.paused );
 		readBool( root, "statistics", config.statistics );
@@ -521,6 +531,9 @@ namespace lexiglance::config
 		out.beginObject();
 		out.field( "language", language );
 		writeStrings( out, "disabled_languages", disabled_languages );
+		auto chosen_languages = lang::languagesOffUntilChosen();
+		std::erase_if( chosen_languages, [this]( const std::string& code ) { return std::ranges::contains( disabled_languages, code ); } );
+		writeStrings( out, "enabled_languages", chosen_languages );
 		out.field( "log_level", log_level );
 		out.field( "paused", paused );
 		out.field( "statistics", statistics );

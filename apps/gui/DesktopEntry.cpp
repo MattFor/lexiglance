@@ -587,7 +587,7 @@ namespace lexiglance::gui::desktop
 						   "Icon=%3\n"
 						   "Terminal=false\n"
 						   "%5"
-						   "Keywords=dictionary;japanese;russian;ukrainian;korean;greek;yomitan;popup;translate;\n"
+						   "Keywords=dictionary;japanese;russian;ukrainian;korean;greek;german;polish;yomitan;popup;translate;\n"
 						   "StartupNotify=true\n"
 						   "Actions=health;search;\n"
 						   "%4"

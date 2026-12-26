@@ -7,5 +7,5 @@ Exec=lexiglance
 Icon=lexiglance
 Terminal=false
 Categories=Utility;TextTools;Dictionary;
-Keywords=dictionary;japanese;russian;ukrainian;korean;greek;yomitan;popup;translate;
+Keywords=dictionary;japanese;russian;ukrainian;korean;greek;german;polish;yomitan;popup;translate;
 StartupNotify=true

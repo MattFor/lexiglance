@@ -2,6 +2,7 @@
 #define LEXIGLANCE_CONFIG_CONFIG_H
 
 #include <lexiglance/core/Error.h>
+#include <lexiglance/language/Language.h>
 
 #include <algorithm>
 #include <array>
@@ -340,10 +341,12 @@ namespace lexiglance::config
 		// Text is looked up in the language of its script; this one wins when several languages share a script (or when
 		// the text matches none of theirs). Must be one of the enabled languages; the Scanning page keeps it so.
 		std::string language = "ja";
-		// Languages not looked up (codes), so text is only told apart among the others and OCR only reads those.
-		std::vector<std::string> disabled_languages;
-		std::string              log_level = "info";
-		bool                     paused    = false;
+		// Languages not looked up (codes), so text is only told apart among the others and OCR only reads those. The file
+		// names the ones that are off until chosen (German, Polish) when they are on, so an update that brings one
+		// switches nothing on.
+		std::vector<std::string> disabled_languages = lang::languagesOffUntilChosen();
+		std::string              log_level          = "info";
+		bool                     paused             = false;
 		// Whether the daemon counts what it looks up, and the translations it shows, for the Statistics page. The tally
 		// never leaves this computer.
 		bool                              statistics              = true;

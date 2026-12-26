@@ -233,11 +233,30 @@ namespace lexiglance::lang
 			distinctive_words_ = std::move( words );
 		}
 
+		// Whether the language stays off until it is chosen, from its file: one in Latin letters has something to say of
+		// every English screen, which who does not read it has no use for.
+		[[nodiscard]] bool offUntilChosen() const noexcept
+		{
+			return off_until_chosen_;
+		}
+
+		void setOffUntilChosen( bool off )
+		{
+			off_until_chosen_ = off;
+		}
+
+		// Whether it is written in the letters of English, which its script alone then does not tell it from.
+		[[nodiscard]] bool latin() const noexcept
+		{
+			return isScriptCharacter( U'a' );
+		}
+
 	private:
 		std::vector<Recommendation> recommended_;
 		TranslationModel            translation_;
 		std::u32string              distinctive_;
 		std::u32string              distinctive_words_;
+		bool                        off_until_chosen_ = false;
 	};
 
 	// Every supported language, read once: Japanese and Russian (which come as code), then the files built in from
@@ -252,6 +271,9 @@ namespace lexiglance::lang
 	// A language defined by a file (docs/languages.md), or what is wrong with it.
 	[[nodiscard]] Result<std::unique_ptr<Language>> parseLanguage( std::string_view json );
 
+	// The codes of the languages that stay off until they are chosen (Language::offUntilChosen).
+	[[nodiscard]] std::vector<std::string> languagesOffUntilChosen();
+
 	// The supported languages but those whose codes are in `disabled` (every one, if that would leave none). Fewer
 	// languages to tell apart make detection and OCR faster.
 	[[nodiscard]] std::vector<const Language*> enabledLanguages( std::span<const std::string> disabled );
@@ -261,13 +283,22 @@ namespace lexiglance::lang
 	[[nodiscard]] const Language& languageOf( std::string_view text, const Language* preferred = nullptr, std::span<const Language* const> among = {} );
 
 	// Whether `text` starts in the script of one of `among` (empty: every language), and not, say, in English interface
-	// text.
-	[[nodiscard]] bool startsInKnownScript( std::string_view text, std::span<const Language* const> among = {} );
+	// text: for a language in Latin letters, the `sentence` around it (empty: `text`) must not be foreignTo it.
+	[[nodiscard]] bool startsInKnownScript( std::string_view text, std::span<const Language* const> among = {}, std::string_view sentence = {} );
+
+	// Whether `text` has more words of English, or with letters `language` lacks, than words of `language`. Only for a
+	// language in Latin letters.
+	[[nodiscard]] bool foreignTo( std::string_view text, const Language& language );
+
+	// Leaves the one language in Latin letters that `sentence` is in, when it tells, so a word that German shares with
+	// Polish (Dom, dom) is looked up in one of them.
+	void keepSentenceLanguage( std::string_view sentence, std::vector<const Language*>& among );
 
 	// The language to translate `text` from, among `among` (empty: every language) that have a translation model: the
 	// one most of its letters are written in, told apart from others of the same script by the letters only it has
 	// (Ukrainian і, Russian ы) and otherwise by `preferred`. None when fewer than half its letters are in their scripts
-	// (English text is not translated as Japanese).
+	// (English text is not translated as Japanese), nor for a language in Latin letters unless its words outnumber the
+	// English ones.
 	[[nodiscard]] const Language* translationLanguage( std::string_view text, const Language* preferred = nullptr, std::span<const Language* const> among = {} );
 
 	// The byte offset in `text` where the word holding the character at byte `offset` starts, when `language` separates

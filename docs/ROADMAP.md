@@ -21,6 +21,6 @@
 - Pitch accent graphs.
 - Native support for more Wayland desktops ([porting.md](porting.md#wayland)).
 - Looking up a selection at the right place over native GNOME windows.
-- More languages. Chinese needs its own handling, and Latin-script languages need a way to be told apart from English
-  interface text.
+- More languages. Chinese needs its own handling.
+- Separable verbs in German: `ruft ... an` as `anrufen`.
 - A setting for the preferred language when several languages share a script.

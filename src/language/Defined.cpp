@@ -1,15 +1,19 @@
 #include "Defined.h"
 
+#include "Variants.h"
+
 #include <lexiglance/core/Json.h>
 #include <lexiglance/core/Utf8.h>
 #include <lexiglance/dictionary/WordRules.h>
 #include <lexiglance/language/Alphabetic.h>
+#include <lexiglance/language/Case.h>
 
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -55,6 +59,35 @@ namespace lexiglance::lang
 			} );
 		}
 
+		// Letters typed for one that the keyboard lacks (ae for ä), in lower case.
+		struct Spelling
+		{
+			std::u32string letters;
+			char32_t       letter = 0;
+		};
+
+		// `units` with each of `spellings` but `skipped` as its letter (Aerzte: Ärzte).
+		Units respelled( const Units& units, std::span<const Spelling> spellings, std::size_t skipped )
+		{
+			Units out;
+			for ( std::size_t i = 0; i < units.size(); )
+			{
+				const auto it = std::ranges::find_if( spellings, [&]( const Spelling& spelling ) {
+					const auto& letters = spelling.letters;
+					return &spelling != spellings.data() + skipped && i + letters.size() <= units.size() && std::ranges::equal( letters, std::span( units ).subspan( i, letters.size() ), {}, {}, []( const auto& unit ) { return lowercase( unit.first ); } );
+				} );
+				if ( it == spellings.end() )
+				{
+					out.push_back( units[i++] );
+					continue;
+				}
+				const std::size_t end = i + it->letters.size();
+				out.emplace_back( isUppercase( units[i].first ) ? uppercase( it->letter ) : it->letter, units[end - 1].second );
+				i = end;
+			}
+			return out;
+		}
+
 		// A language defined by its file: its script, spellings, samples, models and suffix rules.
 		class DefinedLanguage final : public AlphabeticLanguage
 		{
@@ -91,6 +124,8 @@ namespace lexiglance::lang
 				return folds_;
 			}
 
+			void variants( std::u32string_view source, std::vector<TextVariant>& out ) const override;
+
 			[[nodiscard]] std::string_view sampleText() const noexcept override
 			{
 				return sample_text_;
@@ -123,6 +158,7 @@ namespace lexiglance::lang
 			std::u32string                             word_characters_;
 			bool                                       spaces_ = true;
 			std::vector<Fold>                          folds_;
+			std::vector<Spelling>                      spellings_;
 			std::string                                sample_text_;
 			std::string                                example_sentence_;
 			std::vector<std::string>                   sample_storage_;
@@ -177,6 +213,16 @@ namespace lexiglance::lang
 					return fail( R"({}: a fold turns one letter into one letter (or none), not "{}" into "{}")", code, fold.key, fold.value.asString() );
 				}
 				language->folds_.emplace_back( from.front(), to.empty() ? 0 : to.front() );
+			}
+			for ( const json::Member& spelling : root["spellings"].members() )
+			{
+				auto       letters = utf8::toUtf32( spelling.key );
+				const auto letter  = utf8::toUtf32( spelling.value.asString() );
+				if ( letters.size() < 2 || letter.size() != 1 )
+				{
+					return fail( R"({}: a spelling turns several letters into one, not "{}" into "{}")", code, spelling.key, spelling.value.asString() );
+				}
+				language->spellings_.push_back( { .letters = std::move( letters ), .letter = letter.front() } );
 			}
 
 			for ( const json::Value& word : root["sample_words"].items() )
@@ -236,7 +282,22 @@ namespace lexiglance::lang
 			language->setTranslationModel( translationModelOf( root ) );
 			language->setDistinctiveLetters( distinctiveLettersOf( root ) );
 			language->setDistinctiveWords( distinctiveWordsOf( root ) );
+			language->setOffUntilChosen( root["off_until_chosen"].asBool( false ) );
 			return language;
+		}
+
+		void DefinedLanguage::variants( std::u32string_view source, std::vector<TextVariant>& out ) const
+		{
+			AlphabeticLanguage::variants( source, out );
+			// With every pair as its letter (gruessen: grüßen), then with all but one (muessen: müssen).
+			for ( std::size_t i = 0, written = spellings_.empty() ? 0 : out.size(); i < written; ++i )
+			{
+				const Units units = toUnits( out[i] );
+				for ( std::size_t skipped = spellings_.size() + 1; skipped-- > 0; )
+				{
+					addVariant( out, respelled( units, spellings_, skipped ), true );
+				}
+			}
 		}
 
 	} // namespace

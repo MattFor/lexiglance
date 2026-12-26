@@ -155,6 +155,15 @@ namespace lexiglance::daemon
 			return lang::languageOf( captured.text, preferred, enabled );
 		}
 
+		// What of the captured text is looked up, only in the language its sentence is in where that tells. Nothing of a
+		// selection in English when text of other languages is left alone: German spells some of its words the same (die).
+		std::string_view textToLookUp( const platform::CapturedText& captured, bool known_selection, lookup::LookupOptions& options )
+		{
+			lang::keepSentenceLanguage( captured.sentence.empty() ? captured.text : captured.sentence, options.languages );
+			const bool latin = lang::languageOf( captured.text, options.language, options.languages ).latin();
+			return known_selection && latin && !lang::startsInKnownScript( captured.text, options.languages ) ? std::string_view() : captured.text;
+		}
+
 		// Puts the beginning of the word under the pointer in front of what was read (кни for книгу when pointing at its
 		// у), from the sentence around it, in languages that separate their words.
 		void startAtWord( platform::CapturedText& captured, const lang::Language& language )
@@ -165,6 +174,15 @@ namespace lexiglance::daemon
 			if ( !captured.spaces || captured.text.empty() || at >= sentence.size() || !sentence.substr( at ).starts_with( utf8::prefix( captured.text, 1 ) ) )
 			{
 				return;
+			}
+			// German words can be longer than the longest text looked up (Geschwindigkeitsbegrenzung).
+			for ( std::size_t end = at + captured.text.size(); language.latin() && end < sentence.size() && sentence.substr( at ).starts_with( captured.text ); )
+			{
+				if ( !language.isLookupCharacter( utf8::decode( sentence, end ) ) )
+				{
+					break;
+				}
+				captured.text = sentence.substr( at, end - at );
 			}
 			const std::size_t start = lang::wordStart( sentence, at, language );
 			if ( start >= at )
@@ -660,6 +678,11 @@ namespace lexiglance::daemon
 				auto       added = dict::profile( *dictionary );
 				const auto at    = static_cast<std::ptrdiff_t>( dict::insertionPoint( placed, added ) );
 				cfg.dictionaries.insert( cfg.dictionaries.begin() + at, { .title = dictionary->info().title, .enabled = true } );
+				// Installing a dictionary of a language that is off until chosen chooses it.
+				if ( const auto* language = lang::findLanguage( dict::dictionaryLanguage( *dictionary ) ); language != nullptr && language->offUntilChosen() )
+				{
+					std::erase( cfg.disabled_languages, language->code() );
+				}
 				placed.insert( placed.begin() + at, std::move( added ) );
 				changed = true;
 			}
@@ -1194,7 +1217,7 @@ namespace lexiglance::daemon
 			startAtWord( *captured, wordLanguage( *captured, lang::findLanguage( cfg.language ), enabled ) );
 		}
 		// Interface text in other languages would only bring up noise.
-		if ( captured && cfg.scan.known_languages_only && !lang::startsInKnownScript( captured->text, enabled ) )
+		if ( captured && cfg.scan.known_languages_only && !lang::startsInKnownScript( captured->text, enabled, captured->sentence ) )
 		{
 			reading.unread = std::move( captured->text );
 			captured.reset();
@@ -1319,7 +1342,8 @@ namespace lexiglance::daemon
 				options.max_length = static_cast<std::size_t>( request->length );
 				options.selection  = true;
 			}
-			auto result = translator.lookup( dictionaries_.load(), captured->text, options );
+			const auto looked_up = textToLookUp( *captured, request->text && cfg->scan.known_languages_only, options );
+			auto       result    = translator.lookup( dictionaries_.load(), looked_up, options );
 			showWholeChoice( result, captured->text, request->length );
 			// A selection no entry covers is shown as it is: with furigana over its kanji where the language has them.
 			if ( result.selected > result.matched_length && cfg->popup.show_furigana )

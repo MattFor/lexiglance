@@ -1,0 +1,66 @@
+{
+  "code": "pl",
+  "name": "Polish",
+  "off_until_chosen": true,
+  "script": ["0041-005A", "0061-007A", "00C0-00D6", "00D8-00F6", "00F8-024F", "1E9E"],
+  "word_characters": "'’",
+  "folds": {
+    "ą": "a",
+    "ć": "c",
+    "ę": "e",
+    "ł": "l",
+    "ń": "n",
+    "ó": "o",
+    "ś": "s",
+    "ź": "z",
+    "ż": "z",
+    "š": "s",
+    "ž": "z",
+    "Ą": "A",
+    "Ć": "C",
+    "Ę": "E",
+    "Ł": "L",
+    "Ń": "N",
+    "Ó": "O",
+    "Ś": "S",
+    "Ź": "Z",
+    "Ż": "Z",
+    "Š": "S",
+    "Ž": "Z"
+  },
+  "sample_text": "Zażółć gęślą jaźń",
+  "example_sentence": "Wczoraj czytałem z przyjacielem ciekawą książkę w bibliotece.",
+  "sample_words": ["dom", "książka"],
+  "commons_prefix": "Pl",
+  "ocr": {
+    "tesseract": "pol"
+  },
+  "distinctive_letters": "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ",
+  "distinctive_words": "nie się jest są że żeby aby czy jak mnie mój moja moje mojego mojej twój twoja twoje tego temu tej tym te jestem jesteś jesteśmy bardzo tak ona ono oni był była było były być będzie będę będą będziesz już jego jej ich ciebie cię kiedy kiedyś gdy gdzie dla przez przed przy między podczas oraz lub także jako według roku lat lata mogę może możesz można mógł tylko nigdy zawsze często proszę zrobić zrób zrobić robić robi robisz robię sobie siebie jeszcze coś ktoś ktos dlaczego czemu wszystko wszyscy wszystkie nic niż dobrze dobra dobry dobre lepiej kto wiem wiesz mam masz mamy macie mają miał miała teraz tam tutaj powiedział jeśli jeżeli dużo mówi mówić mówię lubię lubi muszę musisz musi musimy więcej mniej chcesz chce chcę chcemy chciałbym chyba naprawdę dziś dzisiaj wczoraj jutro iść idę idź idzie myślę wiele byłem byłam bez dzieci trochę ile czas czasu prawda zbyt nikt nikogo został została zostało zostały właśnie niego nią nim nich nas dzień życie raz też czego czym więc każdy każda nawet kilka pomoc pomocy pomóż dzięki cześć siema hej dobranoc witaj chodź chodźcie chodzi czekaj poczekaj uważaj szybko szybciej lewo prawo środek środku graj gramy grać gracz gracze graczy gra grę zagraj zagramy nowa nowy nowe nową wyjście wyjdź ustawienia opcje zapisz wczytaj zapisano anuluj zamknij otwórz usuń dalej wstecz wybierz naciśnij poziom broń wróg wrogowie plik edytuj szukaj pobierz zaloguj wyloguj hasło błąd kontynuuj wróć rozpocznij kup sprzedaj włącz wyłącz pokaż ukryj dodaj dołącz połącz łączenie zmień użyj zaznacz potwierdź brak daj dajcie weź jaki jaka jakie który która które których którzy której kurwa spoko serio rozumiem rozumiesz trzeba wydaje zostań zaraz znowu potem jednak ponieważ tyle taki taka takie takiego swoje swoją swój ani albo oto gdyby pierwszy pierwsza ostatni jeden dwa trzy cztery pięć jestes jestesmy juz moze moge mozna mozesz zeby cos dzieki prosze bede bedzie wiecej gdzies mysle zrob zrobic czesc duzo troche jesli byl byla bylo tez wlasnie moj twoj swoj musze lubie robie naprawde dzis idz zyje rozumie mowi mowisz wroc srodku",
+  "translation": {
+    "model": "Xenova/opus-mt-pl-en",
+    "revision": "aeaf0e003b045248c28a559a5ce6027b54ebdaba",
+    "size": 118452431,
+    "full_size": 446291229,
+    "sha256": {
+      "config.json": "98ccffdad4d25169e4621b05b70824b93855fcc1ac9e917a6faef0ead4d6c799",
+      "tokenizer.json": "788e7e69a1dcb862ced197e440581bfcb672b37173dd0c5ff55649c7c8394f74",
+      "encoder_model_quantized.onnx": "2416eb3c6db52a2d116539bf673b596e6a3d1453153b17778e85c9f55249c832",
+      "decoder_model_merged_quantized.onnx": "9ad9da5bce473ca06a9b0a3dbf0793675827e5668ab501e5dc65dac8cecd93ba",
+      "encoder_model.onnx": "558fecb474b762b94536690653f845317d925cb000b27e3f39573b0e204e5147",
+      "decoder_model_merged.onnx": "22cfe606ebea2efd22a70debe337d70a1905eda1c04e0cb3606de6eafb777d1d",
+      "source.spm": "86b3b5f9de4f5ed9c46321bab1f865e3aa9ddf63094e89b49dd515aeafa79ce4"
+    },
+    "credit": "OPUS-MT, by Helsinki-NLP at the University of Helsinki (Apache 2.0)"
+  },
+  "dictionaries": [
+    {
+      "name": "Wiktionary Polish-English",
+      "category": "Terms",
+      "title": "wty-pl-en",
+      "description": "Polish-English dictionary built from Wiktionary by kaikki.org and wty: definitions, examples and every inflected form, so declined and conjugated words are found. Updated monthly.",
+      "homepage": "https://github.com/yomidevs/wiktionary-to-yomitan",
+      "download": "https://huggingface.co/datasets/daxida/wty-release/resolve/main/latest/dict/pl/en/wty-pl-en.zip"
+    }
+  ]
+}

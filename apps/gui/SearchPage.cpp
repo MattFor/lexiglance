@@ -58,11 +58,13 @@ namespace lexiglance::gui
 			        .arg( background, text.toHtmlEscaped() );
 		}
 
-		// Whether copied text is worth looking up: it has characters of a supported language's script.
-		bool inKnownScript( const QString& text )
+		// Whether copied text is worth looking up: it has characters of the script of a language that is on, and is not
+		// English.
+		bool inKnownScript( const QString& text, const std::vector<std::string>& disabled )
 		{
-			return std::ranges::any_of( text.toUcs4(), []( char32_t c ) {
-				return std::ranges::any_of( lang::languages(), [c]( const lang::Language* language ) { return language->isScriptCharacter( c ); } );
+			const auto letters = text.toUcs4();
+			return std::ranges::any_of( lang::enabledLanguages( disabled ), [&]( const lang::Language* language ) {
+				return std::ranges::any_of( letters, [&]( char32_t c ) { return language->isScriptCharacter( c ); } ) && !lang::foreignTo( ss( text ), *language );
 			} );
 		}
 
@@ -105,7 +107,7 @@ namespace lexiglance::gui
 		connect( watch_, &QCheckBox::toggled, this, []( bool on ) { applicationMemory().setValue( QStringLiteral( "search/watch_clipboard" ), on ); } );
 		connect( QGuiApplication::clipboard(), &QClipboard::dataChanged, this, [this] {
 			const QString text = QGuiApplication::clipboard()->text().trimmed();
-			if ( watch_->isChecked() && text.size() <= 400 && inKnownScript( text ) && text != query_->text() && text != copied_ )
+			if ( watch_->isChecked() && text.size() <= 400 && inKnownScript( text, settings().config().disabled_languages ) && text != query_->text() && text != copied_ )
 			{
 				query_->setText( text );
 			}

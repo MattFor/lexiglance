@@ -20,15 +20,15 @@ Ever tried learning a language and gotten frustrated because pop-up dictionaries
 more!
 
 Hold a key combination and point at a word in any application to see its definitions. It supports Japanese, Russian,
-Ukrainian, Korean and Greek, and uses the same dictionary format as [Yomitan](https://yomitan.wiki/).
+Ukrainian, Korean, Greek, German and Polish, and uses the same dictionary format as [Yomitan](https://yomitan.wiki/).
 
 - Reads text through the accessibility interfaces (AT-SPI, UI Automation, macOS Accessibility), or with OCR (PaddleOCR,
   Tesseract) in games, images and videos.
 - Dictionaries are compiled into memory-mapped indexes.
-- Deinflection: 食べさせられなかった finds 食べる, книгами finds книга.
+- Deinflection: 食べさせられなかった finds 食べる, книгами finds книга, angerufen finds anrufen.
 - Whole sentences translated into English, on your computer: hold the sentence key with the trigger, or select the
   text. The translation models ([OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT) by Helsinki-NLP at the University
-  of Helsinki, and [FuguMT](https://huggingface.co/staka/fugumt-ja-en) by staka for Japanese; 120 to 370 MB a
+  of Helsinki, and [FuguMT](https://huggingface.co/staka/fugumt-ja-en) by staka for Japanese; 110 to 370 MB a
   language, more in full precision where a model has it) run offline, so nothing you read is sent anywhere. A language
   model on your computer, or a server of your own, can translate instead
   ([docs/translation.md](docs/translation.md)).

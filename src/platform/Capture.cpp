@@ -7,17 +7,21 @@
 #include <lexiglance/ocr/Onnx.h>
 
 #include <algorithm>
+#include <iterator>
 
 namespace lexiglance::platform
 {
 
-	ChainCapture::ChainCapture( std::unique_ptr<TextCapture> accessibility, std::unique_ptr<TextCapture> ocr, config::OcrMode mode, std::vector<std::string> ocr_windows, std::string ocr_state ) :
+	ChainCapture::ChainCapture( std::unique_ptr<TextCapture> accessibility, std::unique_ptr<TextCapture> ocr, const config::Config& config, std::string ocr_state ) :
 		accessibility_( std::move( accessibility ) ),
 		ocr_( std::move( ocr ) ),
-		mode_( mode ),
-		ocr_windows_( std::move( ocr_windows ) ),
+		mode_( config.scan.ocr ),
+		ocr_windows_( config.scan.ocr_windows ),
 		ocr_state_( std::move( ocr_state ) )
 	{
+		std::ranges::copy_if( lang::languages(), std::back_inserter( languages_ ), [&]( const lang::Language* language ) {
+			return !language->latin() || !std::ranges::contains( config.disabled_languages, language->code() );
+		} );
 	}
 
 	std::string ChainCapture::describe() const
@@ -79,7 +83,7 @@ namespace lexiglance::platform
 		{
 			// Accessibility often returns English chrome beside an image (a README figure, a game HUD label). When that
 			// text is not in a language Lexiglance reads, try OCR so the pixels under the pointer still get a chance.
-			if ( first == accessibility_.get() && second != nullptr && !lang::startsInKnownScript( text->text ) )
+			if ( first == accessibility_.get() && second != nullptr && !lang::startsInKnownScript( text->text, languages_, text->sentence ) )
 			{
 				if ( auto ocr = attempt( second ) )
 				{

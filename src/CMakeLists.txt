@@ -54,6 +54,7 @@ add_library(
     language/Defined.cpp
     language/Deinflector.cpp
     language/Language.cpp
+    language/Latin.cpp
     language/ja/Furigana.cpp
     language/ja/Japanese.cpp
     language/ru/Russian.cpp

@@ -5,6 +5,7 @@
 #include <lexiglance/dictionary/StructuredContent.h>
 #include <lexiglance/language/Language.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <span>
@@ -60,11 +61,16 @@ namespace lexiglance::lookup
 		}
 
 		// Whether dictionary `index` can hold words of text looked up in `language` that starts with `first`: one of that
-		// language, of another written in the same script (Ukrainian for Russian), or of a language not known.
-		[[nodiscard]] bool reads( std::uint16_t index, const lang::Language& language, char32_t first ) const noexcept
+		// language, of another written in the same script (Ukrainian for Russian; in Latin letters only one of `among`, if
+		// any), or of a language not known.
+		[[nodiscard]] bool reads( std::uint16_t index, const lang::Language& language, char32_t first, std::span<const lang::Language* const> among ) const noexcept
 		{
 			const lang::Language* own = languages_[index];
-			return own == nullptr || own == &language || own->isScriptCharacter( first );
+			if ( own == nullptr || own == &language )
+			{
+				return true;
+			}
+			return own->isScriptCharacter( first ) && ( !language.latin() || among.empty() || std::ranges::contains( among, own ) );
 		}
 
 	private:

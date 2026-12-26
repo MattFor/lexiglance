@@ -76,7 +76,7 @@ namespace
 		test::expect( spaced( R"({"code": "xx", "script": ["4E00-9FFF"], "spaces": true})" ) );
 		test::expect( !spaced( R"({"code": "xx", "script": ["0400-04FF"], "spaces": false})" ) );
 		test::expect( !lg::lang::findLanguage( "ja" )->separatesWords() );
-		for ( const std::string_view code : { "ru", "uk", "ko", "el" } )
+		for ( const std::string_view code : { "ru", "uk", "ko", "el", "de", "pl" } )
 		{
 			test::expect( lg::lang::findLanguage( code )->separatesWords() );
 		}
@@ -88,12 +88,13 @@ namespace
 		test::expect( !lg::lang::parseLanguage( R"({"code": "xx", "script": ["zz"]})" ).has_value() );
 		test::expect( !lg::lang::parseLanguage( R"({"code": "xx", "script": ["0500-0400"]})" ).has_value() );
 		test::expect( !lg::lang::parseLanguage( R"({"code": "xx", "script": ["0400"], "folds": {"ab": "c"}})" ).has_value() );
+		test::expect( !lg::lang::parseLanguage( R"({"code": "xx", "script": ["0061-007A"], "spellings": {"a": "b"}})" ).has_value() );
 		test::expect( !lg::lang::parseLanguage( R"({"code": "xx", "script": ["0400"], "rules": [{"inflected": "a", "dictionary": "b", "class": "nonsense"}]})" ).has_value() );
 		test::expect( !lg::lang::parseLanguage( "not json" ).has_value() );
 	} );
 
 	const test::Registrar builtin_language_files( "the built-in languages and their dictionaries", [] {
-		for ( const std::string_view code : { "ja", "ru", "uk", "ko", "el" } )
+		for ( const std::string_view code : { "ja", "ru", "uk", "ko", "el", "de", "pl" } )
 		{
 			const auto* language = lg::lang::findLanguage( code );
 			test::expect( language != nullptr && !language->recommendedDictionaries().empty() && !language->sampleWords().empty() );
