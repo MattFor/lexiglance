@@ -354,6 +354,95 @@ namespace lexiglance::ocr
 		return boxes;
 	}
 
+	Box withMarks( const Image& image, Box box )
+	{
+		const bool vertical = box.height * 2 >= box.width * 3;
+		const int  size     = vertical ? box.inner_width : box.inner_height;
+		const int  end      = vertical ? box.inner_y + box.inner_height : box.inner_x + box.inner_width;
+		const int  start    = vertical ? box.inner_y : box.inner_x;
+		const int  across   = vertical ? box.inner_x : box.inner_y;
+		const int  length   = vertical ? image.height : image.width;
+		// The box hugs the middle of the letters: half of its size again on both sides holds them whole.
+		const int  top    = std::max( 0, across - ( size / 2 ) );
+		const int  bottom = std::min( vertical ? image.width : image.height, across + size + ( size / 2 ) );
+		const auto gray   = [&]( int a, int c ) {
+			const std::size_t at = ( ( static_cast<std::size_t>( vertical ? a : c ) * static_cast<std::size_t>( image.width ) ) + static_cast<std::size_t>( vertical ? c : a ) ) * 3;
+			return ( ( image.rgb[at] * 299 ) + ( image.rgb[at + 1] * 587 ) + ( image.rgb[at + 2] * 114 ) ) / 1000;
+		};
+		if ( size < 4 || start < 0 || end + 2 >= length || bottom <= top )
+		{
+			return box;
+		}
+		std::vector<int> after;
+		for ( int a = end; a < std::min( length, end + ( 6 * size ) ); ++a )
+		{
+			for ( int c = top; c < bottom; ++c )
+			{
+				after.push_back( gray( a, c ) );
+			}
+		}
+		const auto middle = after.begin() + static_cast<std::ptrdiff_t>( after.size() / 2 );
+		std::ranges::nth_element( after, middle );
+		const int background = *middle;
+		int       contrast   = 0;
+		for ( int a = std::max( start, end - ( 6 * size ) ); a < end; ++a )
+		{
+			for ( int c = across; c < across + size; ++c )
+			{
+				contrast = std::max( contrast, std::abs( gray( a, c ) - background ) );
+			}
+		}
+		// The rows of a column that hold ink, as a first one and the one after the last (none: nothing there).
+		const auto ink = [&]( int a ) {
+			std::pair<int, int> rows{ bottom, top };
+			for ( int c = top; c < bottom; ++c )
+			{
+				if ( std::abs( gray( a, c ) - background ) * 3 > std::max( contrast, 60 ) )
+				{
+					rows = { std::min( rows.first, c ), c + 1 };
+				}
+			}
+			return rows;
+		};
+		// The last letter sticks out of the box; past it, marks of about half a letter follow up to a letter apart.
+		int at = end;
+		while ( at < std::min( length, end + size ) && ink( at ).second > top )
+		{
+			++at;
+		}
+		int to = end;
+		for ( int blank = 0; at < length && blank * 5 <= size * 8; )
+		{
+			auto rows = ink( at );
+			if ( rows.second <= top )
+			{
+				++blank;
+				++at;
+				continue;
+			}
+			const int from = at;
+			for ( ; at < length && ink( at ).second > top; ++at )
+			{
+				const auto more = ink( at );
+				rows            = { std::min( rows.first, more.first ), std::max( rows.second, more.second ) };
+			}
+			if ( blank == 0 || ( at - from ) * 10 > size * 7 || ( rows.second - rows.first ) * 10 > size * 8 )
+			{
+				break;
+			}
+			to    = at;
+			blank = 0;
+		}
+		// The margin around the letters holds a lone full stop already.
+		if ( to <= ( vertical ? box.y + box.height : box.x + box.width ) )
+		{
+			return box;
+		}
+		( vertical ? box.inner_height : box.inner_width ) += to - end;
+		( vertical ? box.height : box.width ) = std::min( ( vertical ? box.height : box.width ) + to - end, vertical ? image.height - box.y : image.width - box.x );
+		return box;
+	}
+
 	std::vector<Decoded> decodeCtc( std::span<const float> probabilities, int steps, int classes, std::span<const std::string> dictionary )
 	{
 		std::vector<Decoded> out;
@@ -520,7 +609,9 @@ namespace lexiglance::ocr
 		image_width_  = image.width;
 		image_height_ = image.height;
 		map_          = std::move( output->data );
-		return redetect( 0.3F, 0.5F );
+		auto boxes    = redetect( 0.3F, 0.5F );
+		std::ranges::transform( boxes, boxes.begin(), [&]( const Box& box ) { return withMarks( image, box ); } );
+		return boxes;
 	}
 
 	std::vector<Box> PaddleOcr::redetect( float threshold, float box_threshold ) const

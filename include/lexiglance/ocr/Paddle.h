@@ -66,6 +66,10 @@ namespace lexiglance::ocr
 	// `box_threshold`, enlarged by the unclip ratio. Coordinates are those of the map.
 	[[nodiscard]] std::vector<Box> textBoxes( std::span<const float> map, int width, int height, float threshold = 0.3F, float box_threshold = 0.5F, double unclip = 1.6 );
 
+	// The box grown over the small marks that follow its text: the detector passes over what has so little ink, as the
+	// last two of 「うん、、、」 have.
+	[[nodiscard]] Box withMarks( const Image& image, Box box );
+
 	// CTC greedy decoding of per step class probabilities (class 0 is the blank, the last one a space).
 	[[nodiscard]] std::vector<Decoded> decodeCtc( std::span<const float> probabilities, int steps, int classes, std::span<const std::string> dictionary );
 

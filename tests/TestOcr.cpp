@@ -63,6 +63,44 @@ namespace
 		test::expectEqual( loose.size(), std::size_t{ 2 } );
 	} );
 
+	const test::Registrar ocr_marks( "ocr box over the marks after its text", [] {
+		// A row of three letters 16 px high, a comma's worth of ink every 16 px after them, and a word further on.
+		const auto draw = []( bool vertical ) {
+			lg::ocr::Image image{ .width = vertical ? 40 : 240, .height = vertical ? 240 : 40, .rgb = {} };
+			image.rgb.assign( static_cast<std::size_t>( image.width ) * static_cast<std::size_t>( image.height ) * 3, 50 );
+			const auto fill = [&]( int along, int across, int length, int height ) {
+				for ( int a = along; a < along + length; ++a )
+				{
+					for ( int c = across; c < across + height; ++c )
+					{
+						const auto at = ( ( static_cast<std::size_t>( vertical ? a : c ) * static_cast<std::size_t>( image.width ) ) + static_cast<std::size_t>( vertical ? c : a ) ) * 3;
+						std::fill_n( image.rgb.begin() + static_cast<std::ptrdiff_t>( at ), 3, static_cast<std::uint8_t>( 220 ) );
+					}
+				}
+			};
+			fill( 10, 12, 14, 16 );
+			fill( 26, 12, 14, 16 );
+			fill( 42, 12, 14, 16 );
+			fill( 59, 24, 3, 4 );
+			fill( 75, 24, 3, 4 );
+			fill( 91, 24, 3, 4 );
+			fill( 107, 12, 60, 16 );
+			return image;
+		};
+		// What the detector gives: the middle of the letters, and the first comma.
+		const lg::ocr::Box across{ .x = 5, .y = 9, .width = 62, .height = 22, .score = 0.9F, .inner_x = 11, .inner_y = 15, .inner_width = 50, .inner_height = 10 };
+		const lg::ocr::Box down{ .x = 9, .y = 5, .width = 22, .height = 62, .score = 0.9F, .inner_x = 15, .inner_y = 11, .inner_width = 10, .inner_height = 50 };
+		const auto         grown = lg::ocr::withMarks( draw( false ), across );
+		test::expectEqual( grown.inner_x + grown.inner_width, 94 );
+		test::expectEqual( grown.width - across.width, grown.inner_width - across.inner_width );
+		const auto column = lg::ocr::withMarks( draw( true ), down );
+		test::expectEqual( column.inner_y + column.inner_height, 94 );
+		// Nothing after the text: the box stays as it was, at the edge of the picture too.
+		const lg::ocr::Image blank{ .width = 240, .height = 40, .rgb = std::vector<std::uint8_t>( static_cast<std::size_t>( 240 ) * 40 * 3, 50 ) };
+		test::expectEqual( lg::ocr::withMarks( blank, across ).width, across.width );
+		test::expectEqual( lg::ocr::withMarks( blank, { .x = 180, .y = 9, .width = 60, .height = 22, .inner_x = 190, .inner_y = 15, .inner_width = 49, .inner_height = 10 } ).width, 60 );
+	} );
+
 	const test::Registrar ocr_ctc( "ocr ctc decoding", [] {
 		// Classes: blank, 猫, で, space. Steps: 猫 猫 blank 猫 で で blank.
 		const std::vector<std::string> dictionary{ "猫", "で" };
