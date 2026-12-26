@@ -1556,10 +1556,10 @@ namespace lexiglance::daemon
 	{
 		thread::setName( "lg-update" );
 		using namespace std::chrono_literals;
-		// Not while everything starts; then at most every six hours, when nobody has touched the keyboard or mouse for a
-		// few minutes (a game is not interrupted), or after a day of waiting for such a moment anyway.
+		// Not while everything starts; then at most every hour, when nobody has touched the keyboard or mouse for a few
+		// minutes (a game is not interrupted), or after a day of waiting for such a moment anyway.
 		constexpr auto first    = 10min;
-		constexpr auto interval = 6h;
+		constexpr auto interval = 1h;
 		constexpr auto idle     = 3min;
 		constexpr auto patience = 24h;
 		constexpr auto look     = 1min;
@@ -1570,7 +1570,8 @@ namespace lexiglance::daemon
 			std::unique_lock lock( mutex );
 			return !sleeping.wait_for( lock, stop, duration, [] { return false; } ) && !stop.stop_requested();
 		};
-		auto last = std::chrono::steady_clock::now() - interval + first;
+		// By the clock on the wall: the steady one stands still while the computer sleeps.
+		auto last = std::chrono::system_clock::now() - interval + first;
 #ifndef _WIN32
 		std::optional<std::filesystem::file_time_type> replaced;
 #endif
@@ -1592,13 +1593,15 @@ namespace lexiglance::daemon
 				return;
 			}
 #endif
-			const auto now = std::chrono::steady_clock::now();
+			const auto now = std::chrono::system_clock::now();
+			// A clock that was set back must not put the next look off.
+			last = std::min( last, now );
 			if ( now - last < interval )
 			{
 				continue;
 			}
 			const auto input = backend_ ? backend_->lastInput() : std::chrono::steady_clock::time_point{};
-			if ( now - input < idle && now - last < interval + patience )
+			if ( std::chrono::steady_clock::now() - input < idle && now - last < interval + patience )
 			{
 				continue;
 			}
