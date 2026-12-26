@@ -33,6 +33,12 @@ namespace lexiglance::dict
 #endif
 		}
 
+		// Bytes of a list's own marker, written before each item, and of the markup one definition may take.
+		constexpr std::size_t max_marker = 64;
+		constexpr std::size_t max_output = 4U << 20U;
+		// Rules of a style sheet, each compared with every element.
+		constexpr std::size_t max_rules = 4096;
+
 		constexpr std::uint8_t prop_foreground = 1U << 0U;
 		constexpr std::uint8_t prop_background = 1U << 1U;
 		constexpr std::uint8_t prop_scale      = 1U << 2U;
@@ -73,7 +79,8 @@ namespace lexiglance::dict
 			}
 			// CSS keywords that are not colours, which Pango rejects.
 			constexpr std::array<std::string_view, 7> keywords{ "transparent", "inherit", "initial", "unset", "revert", "currentcolor", "none" };
-			return !value.empty() && std::ranges::all_of( value, []( char c ) { return c >= 'a' && c <= 'z'; } ) && std::ranges::find( keywords, value ) == keywords.end();
+			// The longest colour name has 20 letters; a value is written again for every element it styles.
+			return !value.empty() && value.size() <= 32 && std::ranges::all_of( value, []( char c ) { return c >= 'a' && c <= 'z'; } ) && std::ranges::find( keywords, value ) == keywords.end();
 		}
 
 		float parseScale( std::string_view value ) noexcept
@@ -231,12 +238,18 @@ namespace lexiglance::dict
 		public:
 			Writer( std::string& out, const MarkupOptions& options ) :
 				out_( &out ),
+				start_( out.size() ),
 				options_( options )
 			{
 			}
 
 			void node( const json::Value& value )
 			{
+				// The elements left out still close, so the markup stays whole.
+				if ( out_->size() - start_ > max_output )
+				{
+					return;
+				}
 				if ( value.isString() )
 				{
 					text( value.asString() );
@@ -495,7 +508,7 @@ namespace lexiglance::dict
 					{
 						list.marker = "▪ ";
 					}
-					else if ( !type.empty() && type != "disc" && type != "decimal" )
+					else if ( !type.empty() && type.size() <= max_marker && type != "disc" && type != "decimal" )
 					{
 						list.marker = std::string( type );
 					}
@@ -619,6 +632,7 @@ namespace lexiglance::dict
 			}
 
 			std::string*           out_;
+			std::size_t            start_;
 			MarkupOptions          options_;
 			std::vector<ListState> lists_;
 			bool                   line_start_   = true;
@@ -656,7 +670,7 @@ namespace lexiglance::dict
 		StyleSheet             sheet;
 		const std::string_view text = clean;
 		std::size_t            pos  = 0;
-		while ( pos < text.size() )
+		while ( pos < text.size() && sheet.rules_.size() < max_rules )
 		{
 			const auto open = text.find( '{', pos );
 			if ( open == std::string_view::npos )
@@ -714,7 +728,7 @@ namespace lexiglance::dict
 			}
 
 			std::size_t from = 0;
-			while ( from <= selectors.size() )
+			while ( from <= selectors.size() && sheet.rules_.size() < max_rules )
 			{
 				auto comma = selectors.find( ',', from );
 				if ( comma == std::string_view::npos )

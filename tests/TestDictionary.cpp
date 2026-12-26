@@ -189,6 +189,57 @@ namespace
 		test::expect( containsTerm( **repeated, "same", "same" ) && ( *repeated )->findTerms( "same" ).size() == 2 );
 	} );
 
+	const test::Registrar markup_size( "a small definition cannot ask for a huge popup", [] {
+		std::string items;
+		for ( int i = 0; i < 1000; ++i )
+		{
+			items += i == 0 ? R"({"tag":"li","data":{"class":"a"},"content":"x"})" : R"(,{"tag":"li","data":{"class":"a"},"content":"x"})";
+		}
+		const std::string long_word( 100'000, 'x' );
+		const auto        styles = lg::dict::StyleSheet::parse( "[data-sc-class=\"a\"]{color:" + long_word + "}" );
+		const auto        render = [&]( std::string_view content, lg::dict::Markup format ) {
+			std::string out;
+			lg::dict::renderGlossary( out, GlossKind::StructuredContent, content, { .format = format, .styles = &styles } );
+			return out;
+		};
+		for ( const auto format : { lg::dict::Markup::Plain, lg::dict::Markup::Pango, lg::dict::Markup::Html } )
+		{
+			test::expect( render( R"({"tag":"ul","style":{"listStyleType":")" + long_word + R"("},"content":[)" + items + "]}", format ).size() < 100'000 );
+		}
+		test::expectEqual( render( R"({"tag":"ul","style":{"listStyleType":"\"➡️ \""},"content":{"tag":"li","content":"x"}})", lg::dict::Markup::Plain ), std::string( "➡️ x" ) );
+
+		// Whatever makes it large, it ends, with every tag closed.
+		const std::string text( 1U << 20U, 'x' );
+		std::string       large;
+		for ( int i = 0; i < 16; ++i )
+		{
+			large += ( i == 0 ? R"({"tag":"span","content":")" : R"(,{"tag":"span","content":")" ) + text + "\"}";
+		}
+		const auto html  = render( R"({"tag":"div","content":[)" + large + "]}", lg::dict::Markup::Html );
+		const auto count = [&]( std::string_view tag ) {
+			std::size_t found = 0;
+			for ( auto at = html.find( tag ); at != std::string::npos; at = html.find( tag, at + 1 ) )
+			{
+				++found;
+			}
+			return found;
+		};
+		test::expect( html.size() > text.size() && html.size() < 8 * text.size() && html.ends_with( "</div>" ) );
+		test::expectEqual( count( "<span" ), count( "</span>" ) );
+
+		std::string many;
+		for ( int i = 0; i < 10'000; ++i )
+		{
+			many += std::format( "[data-sc-class=\"c{}\"]{{color:red}}", i );
+		}
+		const auto          sheet = lg::dict::StyleSheet::parse( many );
+		lg::dict::TextStyle first;
+		lg::dict::TextStyle last;
+		sheet.apply( "span", {}, "c0", first );
+		sheet.apply( "span", {}, "c9999", last );
+		test::expect( first.foreground == "red" && last.plain() );
+	} );
+
 	const test::Registrar structured_content( "structured content rendering", [] {
 		constexpr std::string_view content =
 				R"({"tag":"ul","content":[{"tag":"li","content":"to live on"},{"tag":"li","content":{"tag":"span","data":{"content":"note"},"content":"figurative"}}]})";
