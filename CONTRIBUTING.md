@@ -41,7 +41,7 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
-Other presets: `release` (LTO), `release-native` (tuned for your CPU), `asan` / `clang-asan` (sanitizers), `portable`
+The settings application is then `build/debug/apps/gui/lexiglance`. Other presets: `release` (LTO), `release-native` (tuned for your CPU), `asan` / `clang-asan` (sanitizers), `portable`
 (everything but the daemon, for other systems).
 
 ## Trying a change on your own desktop

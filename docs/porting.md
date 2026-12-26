@@ -134,7 +134,7 @@ bash .github/scripts/macos-package.sh test build/dist/Lexiglance-macos.dmg      
 `dmg` merges the apps of several architectures into one universal app (CI builds each on a Mac of its own, and caches
 the `macos-deps.sh` prefix until that file changes), and `test` checks that the programs start, load nothing from
 outside the app and the system, and that every program and library runs on the app's `LSMinimumSystemVersion`. A
-build against Homebrew's or MacPorts' Pango works on your own Mac but fails that last check.
+build against Homebrew's or MacPorts' Pango works on the Mac that built it but fails that last check.
 
 ### How it behaves
 

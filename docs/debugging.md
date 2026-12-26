@@ -13,7 +13,7 @@ problem...** open a card over the window. Write what happened, tick whether a pi
 (it is drawn again from what it showed: the word and its entries, nothing else of the screen), and look at any part of
 the report with **View** before anything is saved. **Save and open GitHub** then:
 
-- saves `lexiglance-report-<date>-<time>.zip` among your downloads (else on the desktop) and shows the folder;
+- saves `lexiglance-report-<date>-<time>.zip` in the downloads folder (else on the desktop) and shows the folder;
 - opens GitHub's bug report form in the browser with what happened, the version, the system and a summary of the key
   facts filled in (the link stays under 7 KB);
 - puts the same summary on the clipboard, in case the browser does not open.
@@ -26,7 +26,7 @@ the current folder and prints the link.
 The report holds:
 
 | File               | What                                                                                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+|--------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `report.txt`       | what happened, and the summary: versions, system (OS, desktop, X11 or Wayland), backend, text capture, scale, languages, dictionaries, the health report's errors and warnings |
 | `status.json`      | the daemon's status (versions, backend, capture methods and what is missing, scale, theme)                                                                                     |
 | `health.json`      | the health report, the last lookup on screen among it (without its text)                                                                                                       |
@@ -37,7 +37,7 @@ The report holds:
 | `traces.jsonl`     | the Developer page's trace (the text read at each lookup, where, in which window, the timings), only when ticked                                                               |
 | `popup.png`        | the latest popup, when ticked                                                                                                                                                  |
 
-Your home folder is written as `~` throughout. `src/core/Report.cpp` builds all of it; `tests/TestReport.cpp` checks
+The user's home folder is written as `~` throughout. `src/core/Report.cpp` builds all of it; `tests/TestReport.cpp` checks
 that no secret gets through. A log line writes text from the screen between `«` and `»`, which is what the
 report takes out.
 
@@ -50,7 +50,7 @@ problems it simulated. The **Developer** page then sits at the bottom of the sid
 
 The daemon answers the `debug.*` methods and lets clients subscribe to the trace and the log (`events.subscribe`) only
 while developer mode is on: they hand out the screen (which macOS lets the daemon read), the log and what was looked up
-to any program of yours that asks, so a program without macOS's Screen Recording permission cannot read the screen
+to any program of the user that asks, so a program without macOS's Screen Recording permission cannot read the screen
 through Lexiglance. Turned off, they answer with an error that says how to turn it on, and subscriptions stop.
 
 ### Trace
@@ -61,7 +61,7 @@ Every lookup, newest first, as it happens: its number (the daemon's generation o
 capture's confidence, the entries found, and how long each stage took in milliseconds:
 
 | Stage       | From                                                                                  |
-| ----------- | ------------------------------------------------------------------------------------- |
+|-------------|---------------------------------------------------------------------------------------|
 | `capture`   | reading the screen (0 when the wheel reuses what was read)                            |
 | `lookup`    | the dictionary lookup                                                                 |
 | `translate` | the sentence's translation, when one was made                                         |
@@ -102,7 +102,7 @@ Any IPC method ([ipc.md](ipc.md)) with JSON parameters, its answer, and the even
 
 ### Export diagnostics
 
-Saves the problem report above among your downloads and shows it, one click: with the page's trace (the text read at
+Saves the problem report above in the downloads folder and shows it, one click: with the page's trace (the text read at
 each lookup, where and in which window), without the picture of the popup. In **Report a problem** the trace goes along
 only when its tick is set, and that tick is offered only while the page has gathered one.
 
@@ -122,5 +122,5 @@ lexiglancectl report                             # the problem report, saved her
 ```
 
 A daemon of a home of its own (`LEXIGLANCE_HOME=...`) is reached the same way with that variable set, which is how
-these are tried without touching the Lexiglance you use; CONTRIBUTING.md's **Trying the keys and the wheel** runs one in
+these are tried without touching the Lexiglance in use; CONTRIBUTING.md's **Trying the keys and the wheel** runs one in
 a display of its own.

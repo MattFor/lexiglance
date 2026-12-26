@@ -11,11 +11,11 @@ touch a game's process, its memory or its input stream. Lexiglance does none of 
   is the mouse wheel while the trigger is held (see the tables below), which can be turned off; on Windows and macOS
   that one has to be turned on first. The optional wheel reset on X11 grabs nothing and synthesises nothing (see its
   row).
-- It never reads `/dev/input`, and needs no root. It asks for no extra permissions, except where the desktop makes you
+- It never reads `/dev/input`, and needs no root. It asks for no extra permissions, except where the desktop requires the user to
   allow something: macOS, and GNOME and KDE Plasma on Wayland (see below).
 - It never records the screen. Only OCR looks at pixels: a region around the pointer (about 1000 × 500 pixels, cut to
   the window under it), only while the trigger is held, kept in memory and never saved. On GNOME on Wayland that
-  region comes from a screen stream GNOME or KDE has you allow, open only while the trigger is on (on KDE also for 2 s
+  region comes from a screen stream GNOME or KDE has the user allow, open only while the trigger is on (on KDE also for 2 s
   after the last lookup).
 
 ## What it does
@@ -33,7 +33,7 @@ touch a game's process, its memory or its input stream. Lexiglance does none of 
 
 ## On Windows
 
-The same rules, with Windows' own means. Nothing is grabbed unless you ask for it: by default the wheel is only
+The same rules, with Windows' own means. Nothing is grabbed unless the user turns it on: by default the wheel is only
 observed, so the window under the pointer still scrolls while it changes the looked-up length.
 
 | Need                                             | Mechanism                                                                       | Why it is safe                                                                                                                           |
@@ -72,7 +72,7 @@ moment the trigger is let go. It swallows the wheel and nothing else, and it nev
 trigger keys stay passive, because low-level hooks do not gate Raw Input — which is also how Lexiglance still sees the
 turn it has taken away from the other window.
 
-If you play anything with kernel-level anti-cheat, leave this off.
+Leave this off for any game with kernel-level anti-cheat.
 
 ## On macOS
 
@@ -90,7 +90,7 @@ one of them is visible there and can be withdrawn.
 
 **Scanning -> Stop the window underneath from scrolling too** is off by default here too. Turned on, it adds an
 active event tap that takes wheel events and nothing else, only while the trigger is held over an open popup; macOS
-allows that only with the Accessibility permission. As on Windows, leave it off if you play anything with kernel-level
+allows that only with the Accessibility permission. As on Windows, leave it off for any game with kernel-level
 anti-cheat.
 
 ## On Wayland
@@ -132,17 +132,17 @@ Lexiglance asks Hyprland to run a little code of its own, only to clean up after
 
 While the wheel is kept, Hyprland's `binds.scroll_event_delay` is 0 so that every notch counts, and the value from
 before comes back when the trigger is let go. With `hyprland.conf` the wheel binds sit in a submap called `lexiglance`,
-entered only while the trigger is held. Your own binds do not fire meanwhile. The kept wheel was
+entered only while the trigger is held. The user's own binds do not fire meanwhile. The kept wheel was
 checked with browsers, including one under XWayland, and not yet with a game.
 
 ### On KDE Plasma
 
-The same passive means as on X11, through XWayland, plus the screen sharing KDE asks you for once.
+The same passive means as on X11, through XWayland, plus the screen sharing that KDE asks for once.
 
 | Need                                                               | Mechanism                                                                                                                                                                            | Why it is safe                                                                                                                                                           |
 |--------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Know when the trigger, the sentence key or a length key is pressed | XInput2 raw events through XWayland, as KWin's Legacy X11 App Support allows                                                                                                         | Passive observation. KWin decides which keys X11 programs see, and every key still reaches the game.                                                                     |
-| Pointer position, screen pixels                                    | The ScreenCast portal, after you share the screen once in KDE's dialog                                                                                                               | KDE shows its sharing indicator while it is open: while the trigger is held and for `scan.cast_linger_ms` (2 s by default) after the last lookup. Frames stay in memory. |
+| Pointer position, screen pixels                                    | The ScreenCast portal, after the user shares the screen once in KDE's dialog                                                                                                         | KDE shows its sharing indicator while it is open: while the trigger is held and for `scan.cast_linger_ms` (2 s by default) after the last lookup. Frames stay in memory. |
 | Text under the pointer                                             | AT-SPI over X11 windows, OCR of the shared frames over native ones                                                                                                                   | As on X11.                                                                                                                                                               |
 | Show the popup                                                     | X11 override-redirect windows                                                                                                                                                        | As on X11.                                                                                                                                                               |
 | Wheel changes the looked-up length                                 | XInput2 over X11 windows. Over native windows only with **Stop the window underneath from scrolling too**, which puts a transparent window under the pointer while the popup is open | Off by default. Leave it off with kernel-level anti-cheat.                                                                                                               |
@@ -160,7 +160,7 @@ says so.
 ### On GNOME
 
 GNOME lets no application watch the keyboard or read the screen on its own. Lexiglance asks GNOME for two things
-through the desktop portals, and GNOME asks you first:
+through the desktop portals, and GNOME asks the user first:
 
 - **The trigger is a GNOME shortcut.** GNOME shows a dialog with the keys once. From then on it tells Lexiglance when
   they are pressed. As with any shortcut, the last key of the chord no longer reaches the game: choose a chord the
@@ -174,7 +174,7 @@ through the desktop portals, and GNOME asks you first:
 - **The length keys** (Right Shift and Right Ctrl) do not work there: the portal would ask for each key again.
 
 Nothing else changes: no input synthesis, no remote-desktop portal, no `/dev/input`, no root, nothing opened in
-another process. If you refuse the screen dialog, X11 windows are still read through accessibility, and native windows
+another process. If the user refuses the screen dialog, X11 windows are still read through accessibility, and native windows
 are not read at all.
 
 ## Excluding games completely

@@ -1,11 +1,12 @@
 # Starting the daemon automatically
 
-`lexiglanced` belongs to your graphical session: it needs `DISPLAY` (X11) and must run as you, not as root. Pick one
+`lexiglanced` belongs to the graphical session: it needs `DISPLAY` (X11) and must run as the desktop user, not as root. Pick one
 of the ways below; the first works everywhere.
 
 Installed files live in `<prefix>/share/lexiglance/services/` (the systemd unit also in `<prefix>/lib/systemd/user/`),
 with the daemon's installed path already filled in. That path is the prefix the build was configured with: the release
-`.tar.gz`'s files start `/usr/bin/lexiglanced`, so edit them if you unpack it elsewhere.
+`.tar.gz`'s files start `/usr/bin/lexiglanced`, so edit them after
+unpacking it elsewhere.
 
 ## Desktop autostart (any desktop, recommended)
 
@@ -20,11 +21,11 @@ Both, and the applications menu entry, start the copy of Lexiglance that was ins
 a package, the Windows setup or portable folder, an installed prefix) points them at itself when it starts, and stops
 another copy's settings window and daemon, so the one just installed is the one that runs. A copy run from its build
 tree leaves them alone, unless they start a program that is gone; `.github/scripts/dev-install.sh` (or `.ps1`) puts
-them back on the build it installs with `lexiglance --claim-entries`. Whether each one is on stays as you chose. On
+them back on the build it installs with `lexiglance --claim-entries`. Whether each one is on stays as the user chose. On
 Linux the menu entry is any entry that starts Lexiglance, whatever it is called and in whichever applications folder:
-one you made, or AppImageLauncher did, is pointed at the new copy only once the program it starts is gone, and of an
-entry you changed by hand only the program changes. An
-AppImage alone in a folder of its own beside the one you keep AppImages in (`~/Applications` next to `~/applications`,
+one made by hand, or by AppImageLauncher, is pointed at the new copy only once the program it starts is gone, and of an
+entry changed by hand only the program changes. An
+AppImage alone in a folder of its own beside the one that holds the AppImages (`~/Applications` next to `~/applications`,
 say) moves there first. On Linux, a copy replaced while it runs (the AppImage file, a package or `.tar.gz` installed
 over it, a rebuild) switches to the new version by itself: the daemon within two minutes, the window right after.
 
@@ -79,18 +80,18 @@ where no program needs it.
 systemctl --user enable --now lexiglanced.service
 ```
 
-The unit is bound to `graphical-session.target`, so it starts and stops with the desktop session. If your session
-does not import `DISPLAY` into the user manager, add `systemctl --user import-environment DISPLAY XAUTHORITY` to your
-session startup.
+The unit is bound to `graphical-session.target`, so it starts and stops with the desktop session. If the session
+does not import `DISPLAY` into the user manager, add `systemctl --user import-environment DISPLAY XAUTHORITY` to the session
+startup.
 
 ## runit (Void Linux and others)
 
-runit services run as root by default; run a per-user supervision tree from your session instead:
+runit services run as root by default; run a per-user supervision tree from the session instead:
 
 ```sh
 mkdir -p ~/.local/service
 cp -r <prefix>/share/lexiglance/services/runit/lexiglanced ~/.local/service/
-# in your session autostart (e.g. ~/.xinitrc, or the desktop's autostart settings):
+# in the session autostart (e.g. ~/.xinitrc, or the desktop's autostart settings):
 runsvdir -P ~/.local/service &
 ```
 

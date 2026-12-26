@@ -1,12 +1,12 @@
 # Themes
 
 A theme is the look of the popup and of the highlight: the design, the colours, the window and the sizes. What the
-popup shows (frequencies, pitch accent, ...), how wide it is and where it opens stay your own settings.
+popup shows (frequencies, pitch accent, ...), how wide it is and where it opens stay the user's own settings.
 
 ## Using themes
 
-**Appearance -> Themes** lists the built-in themes and your own. Choosing one applies it at once; every part of it can
-still be changed afterwards. **Save as theme...** keeps the current look as a theme of your own.
+**Appearance -> Themes** lists the built-in themes and the saved ones. Choosing one applies it at once; every part of it can
+still be changed afterwards. **Save as theme...** keeps the current look as a new theme.
 
 Built in: **Friendly** (the default: large furigana above the kanji, plain words instead of dictionary codes, numbered
 senses), **Classic (Yomitan)**, **Compact**, **Minimal**, **Paper**, **Nord**, **Sakura**, **Matcha**, **Midnight** and
@@ -14,7 +14,7 @@ senses), **Classic (Yomitan)**, **Compact**, **Minimal**, **Paper**, **Nord**, *
 
 ## Theme files
 
-Your themes are JSON files in `~/.config/lexiglance/themes/`. To share one, pass the file on; **Themes -> Import a theme
+Saved themes are JSON files in `~/.config/lexiglance/themes/`. To share one, pass the file on; **Themes -> Import a theme
 file...** copies one in. They are easy to write by hand:
 
 ```json
@@ -47,7 +47,7 @@ Settings a theme leaves out take their defaults, so a theme looks the same whate
 those of the `popup` section of `config.json`, which the daemon applies within two seconds of an edit.
 
 | Setting                                                          | Values                                                                                                                                                 |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+|------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `design`                                                         | `friendly`, `classic`, `compact`                                                                                                                       |
 | `scheme`                                                         | `default`, `paper`, `nord`, `sakura`, `matcha`, `midnight`, `contrast`; each has a dark and a light variant, chosen by **Appearance -> Dark or light** |
 | `background_color`, `text_color`, `accent_color`, `border_color` | `#rrggbb`; muted text, lines, buttons and chips follow from the first three                                                                            |
