@@ -189,6 +189,30 @@ namespace
 		test::expect( containsTerm( **repeated, "same", "same" ) && ( *repeated )->findTerms( "same" ).size() == 2 );
 	} );
 
+	const test::Registrar update_title( "an update cannot take the place of a dictionary from elsewhere", [] {
+		const auto                      directory = test::scratch( "update-title" );
+		const lg::dict::DictionaryStore store( directory / "store" );
+		const auto                      source = [&]( std::string_view name, std::string_view title, std::string_view index, std::string_view revision ) {
+			const auto folder = directory / name;
+			std::filesystem::create_directories( folder );
+			std::ofstream( folder / "index.json" ) << std::format( R"({{"title":"{}","format":3,"revision":"{}","isUpdatable":true,"indexUrl":"https://{}/index.json","downloadUrl":"https://{}/a.zip"}})", title, revision, index, index );
+			std::ofstream( folder / "term_bank_1.json" ) << R"([["a","","","",0,["a"],1,""]])";
+			return folder;
+		};
+		test::expect( store.install( source( "words", "Words", "words.example", "1" ), {}, false ).has_value() );
+		test::expect( store.install( source( "names", "Names [1]", "names.example", "1" ), {}, false ).has_value() );
+		test::expect( store.install( source( "names-2", "Names [2]", "names.example", "2" ), {}, false ).has_value() );
+
+		const auto forged = source( "forged", "Words", "names.example", "3" );
+		test::expect( !store.install( forged, {}, true, "Names [1]" ).has_value() );
+		const auto kept = lg::dict::Dictionary::open( store.fileFor( "Words" ) );
+		test::expect( kept.has_value() && ( *kept )->info().revision == "1" );
+		// A new title, its own title, and that of another edition of itself.
+		test::expect( store.install( source( "names-3", "Names [3]", "names.example", "3" ), {}, true, "Names [1]" ).has_value() );
+		test::expect( store.install( source( "words-2", "Words", "words.example", "2" ), {}, true, "Words" ).has_value() );
+		test::expect( store.install( source( "names-2b", "Names [2]", "names.example", "2b" ), {}, true, "Names [1]" ).has_value() );
+	} );
+
 	const test::Registrar markup_size( "a small definition cannot ask for a huge popup", [] {
 		std::string items;
 		for ( int i = 0; i < 1000; ++i )

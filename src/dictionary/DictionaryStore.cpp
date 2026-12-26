@@ -84,7 +84,7 @@ namespace lexiglance::dict
 		return out;
 	}
 
-	Result<ImportSummary> DictionaryStore::install( const fs::path& source, const ImportOptions& options, bool replace ) const
+	Result<ImportSummary> DictionaryStore::install( const fs::path& source, const ImportOptions& options, bool replace, std::string_view updates ) const
 	{
 		const auto title = readTitle( source );
 		if ( !title )
@@ -97,6 +97,15 @@ namespace lexiglance::dict
 		if ( !replace && fs::exists( target, ec ) )
 		{
 			return fail( "\"{}\" is already installed", *title );
+		}
+		if ( !updates.empty() && updates != *title && fs::exists( target, ec ) )
+		{
+			const auto before = Dictionary::open( fileFor( updates ) );
+			const auto taken  = Dictionary::open( target );
+			if ( !before || !taken || ( *before )->info().index_url != ( *taken )->info().index_url )
+			{
+				return fail( "the update of \"{}\" has the title of another dictionary, \"{}\", and was not installed", updates, *title );
+			}
 		}
 		return compile( source, target, options );
 	}

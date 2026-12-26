@@ -1874,7 +1874,7 @@ namespace lexiglance::daemon
 			// A bad archive (one that runs the parser out of memory) fails its import, not the daemon.
 			try
 			{
-				return store_.install( job.path, options, job.replace );
+				return store_.install( job.path, options, job.replace, job.replaces );
 			}
 			catch ( const std::exception& e )
 			{

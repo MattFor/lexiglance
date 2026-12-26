@@ -32,7 +32,9 @@ namespace lexiglance::dict
 		// Unreadable files are skipped and reported through `errors`.
 		[[nodiscard]] std::vector<std::shared_ptr<const Dictionary>> loadAll( std::vector<Error>* errors = nullptr ) const;
 
-		[[nodiscard]] Result<ImportSummary> install( const std::filesystem::path& source, const ImportOptions& options, bool replace ) const;
+		// `updates` is the title of the dictionary `source` is an update of. An update may bring a new title, but not that
+		// of an installed dictionary from elsewhere (another index address).
+		[[nodiscard]] Result<ImportSummary> install( const std::filesystem::path& source, const ImportOptions& options, bool replace, std::string_view updates = {} ) const;
 
 		[[nodiscard]] Result<> remove( std::string_view title ) const;
 
