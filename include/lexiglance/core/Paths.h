@@ -36,6 +36,10 @@ namespace lexiglance::paths
 
 	Result<> ensureDirectory( const std::filesystem::path& dir, bool owner_only = false );
 
+	// Makes the settings folder (AnkiConnect's key) and the state folder (words looked up, logs) this user's alone, also
+	// when an earlier version made them readable to every account.
+	void keepPrivate();
+
 } // namespace lexiglance::paths
 
 #endif // LEXIGLANCE_CORE_PATHS_H

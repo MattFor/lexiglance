@@ -295,6 +295,7 @@ namespace
 		lg::thread::setName( "daemon" );
 		lg::log::setLevel( verbose ? lg::log::Level::Debug : lg::log::parseLevel( config->log_level ).value_or( lg::log::Level::Info ) );
 		const auto log_file = lg::paths::stateDir() / "daemon.log";
+		lg::paths::keepPrivate();
 
 		// One daemon per user, decided before anything touches the desktop.
 #ifdef _WIN32

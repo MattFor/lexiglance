@@ -5,6 +5,7 @@
 #include <lexiglance/core/Glob.h>
 #include <lexiglance/core/Hash.h>
 #include <lexiglance/core/Md5.h>
+#include <lexiglance/core/Paths.h>
 #include <lexiglance/core/Process.h>
 #include <lexiglance/core/Thread.h>
 #include <lexiglance/core/Json.h>
@@ -15,7 +16,11 @@
 #include <array>
 #include <atomic>
 #include <csignal>
+#include <cstdlib>
+#include <filesystem>
+#include <format>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <thread>
 
@@ -661,6 +666,90 @@ namespace
 		}
 		test::expect( !none.running() );
 	} );
+
+	// Sets a variable until the end of the scope.
+	struct Variable
+	{
+		Variable( const char* variable, const char* value ) :
+			name( variable )
+		{
+			if ( const char* old = std::getenv( name ); old != nullptr )
+			{
+				before = old;
+			}
+			( void )( value != nullptr ? ::setenv( name, value, 1 ) : ::unsetenv( name ) );
+		}
+		~Variable()
+		{
+			( void )( before ? ::setenv( name, before->c_str(), 1 ) : ::unsetenv( name ) );
+		}
+		Variable( const Variable& )            = delete;
+		Variable& operator=( const Variable& ) = delete;
+		Variable( Variable&& )                 = delete;
+		Variable& operator=( Variable&& )      = delete;
+
+		const char*                name;
+		std::optional<std::string> before;
+	};
+
+	const test::Registrar private_folders( "the settings and state folders are this user's alone, and no other folder changes", [] {
+		namespace fs      = std::filesystem;
+		const auto home   = test::scratch( "private-folders" );
+		const auto mode   = []( const fs::path& path ) { return static_cast<unsigned>( fs::status( path ).permissions() ); };
+		const auto opened = [&]( const fs::path& path ) {
+			fs::create_directories( path );
+			fs::permissions( path, static_cast<fs::perms>( 0755 ) );
+			return path;
+		};
+		const auto check = [&]( const fs::path& config, const fs::path& state ) {
+			lg::paths::keepPrivate();
+			test::expectEqual( mode( config ), 0700U );
+			test::expectEqual( mode( state ), 0700U );
+		};
+		{
+			// An earlier version's folders, and new ones.
+			const Variable root( "LEXIGLANCE_HOME", home.c_str() );
+			opened( home / "data" );
+			check( opened( home / "config" ), opened( home / "state" ) );
+			fs::remove_all( home / "config" );
+			check( home / "config", home / "state" );
+			test::expectEqual( mode( home / "data" ), 0755U );
+		}
+	#ifndef __APPLE__
+		const Variable none( "LEXIGLANCE_HOME", nullptr );
+		const auto     dotfiles = opened( home / "dotfiles" );
+		const auto     base     = opened( home / "xdg" );
+		const Variable config( "XDG_CONFIG_HOME", base.c_str() );
+		const Variable state( "XDG_STATE_HOME", base.c_str() );
+		fs::create_directory_symlink( opened( dotfiles / "lexiglance" ), base / "lexiglance" );
+		std::ofstream( dotfiles / "lexiglance" / "config.json" ) << "{}\n";
+		check( dotfiles / "lexiglance", base / "lexiglance" );
+		test::expect( fs::is_symlink( base / "lexiglance" ) && fs::exists( lg::paths::configFile() ) );
+		test::expect( mode( base ) == 0755U && mode( dotfiles ) == 0755U );
+	#endif
+	} );
+
+	#ifndef __APPLE__
+	const test::Registrar runtime_taken( "a taken name in /tmp moves the runtime folder", [] {
+		namespace fs        = std::filesystem;
+		const auto     home = test::scratch( "runtime-taken" );
+		const Variable none( "LEXIGLANCE_HOME", nullptr );
+		const Variable runtime( "XDG_RUNTIME_DIR", nullptr );
+		const Variable state( "XDG_STATE_HOME", ( home / "state" ).c_str() );
+		const Variable temporary( "TMPDIR", home.c_str() );
+		const auto     shared = home / std::format( "lexiglance-{}", ::getuid() );
+		test::expect( lg::paths::runtimeDir() == shared );
+		test::expect( lg::paths::ensureDirectory( shared, true ).has_value() && lg::paths::runtimeDir() == shared );
+		fs::remove( shared );
+		// No test can make another account's folder: the root folder behind a link is one.
+		fs::create_directory_symlink( "/", shared );
+		test::expect( ::getuid() == 0 || lg::paths::runtimeDir() == home / "state" / "lexiglance" / "run" );
+		fs::remove( shared );
+		std::ofstream( shared ) << "taken";
+		test::expect( lg::paths::runtimeDir() == home / "state" / "lexiglance" / "run" );
+		test::expect( lg::paths::ensureDirectory( lg::paths::runtimeDir(), true ).has_value() );
+	} );
+	#endif
 #endif
 
 	const test::Registrar zip_overlap( "zip: entries that share their data are refused", [] {

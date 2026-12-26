@@ -91,6 +91,7 @@ namespace
 		namespace lg = lexiglance;
 		lg::thread::setName( "settings" );
 		lg::log::setLevel( arguments.contains( QStringLiteral( "--verbose" ) ) || arguments.contains( QStringLiteral( "-v" ) ) ? lg::log::Level::Debug : lg::log::Level::Info );
+		lg::paths::keepPrivate();
 		// Earlier builds called it settings.log; keep writing into the same file under the new name.
 		const auto      log_file = lg::paths::stateDir() / "application.log";
 		const auto      legacy   = lg::paths::stateDir() / "settings.log";

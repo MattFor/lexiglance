@@ -2,6 +2,8 @@
 
 `lexiglanced` listens on `$XDG_RUNTIME_DIR/lexiglance/daemon.sock` (a Unix domain socket, owner only); a runtime
 directory so deep that the path would not fit in a socket address moves it to `/tmp/lexiglance-<uid>-<hash>/daemon.sock`.
+Without `$XDG_RUNTIME_DIR` the folder is `/tmp/lexiglance-<uid>`, or `~/.local/state/lexiglance/run` when another account
+has taken that name.
 On Windows it listens on the named pipe `\\.\pipe\lexiglance-<username>` instead, on macOS on
 `~/Library/Application Support/Lexiglance/run/daemon.sock` (not in `$TMPDIR`, which macOS clears of old files every
 night). Messages are single-line JSON objects.

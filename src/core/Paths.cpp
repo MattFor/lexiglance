@@ -69,6 +69,16 @@ namespace lexiglance::paths
 #endif
 		}
 
+#ifndef _WIN32
+		// In /tmp a name may be another user's, or their symlink.
+		bool ownDirectory( const fs::path& dir )
+		{
+			struct stat link{};
+			struct stat target{};
+			return ::lstat( dir.c_str(), &link ) == 0 && ::stat( dir.c_str(), &target ) == 0 && S_ISDIR( target.st_mode ) && link.st_uid == ::getuid() && target.st_uid == ::getuid();
+		}
+#endif
+
 	} // namespace
 
 	fs::path configDir()
@@ -107,7 +117,10 @@ namespace lexiglance::paths
 		{
 			return runtime / "lexiglance";
 		}
-		return fs::temp_directory_path() / ( "lexiglance-" + std::to_string( ::getuid() ) );
+		auto            shared = fs::temp_directory_path() / ( "lexiglance-" + std::to_string( ::getuid() ) );
+		std::error_code ec;
+		// Another account that takes the name first must not keep the daemon from starting.
+		return fs::exists( fs::symlink_status( shared, ec ) ) && !ownDirectory( shared ) ? stateDir() / "run" : shared;
 #endif
 	}
 
@@ -224,10 +237,7 @@ namespace lexiglance::paths
 		if ( owner_only )
 		{
 #ifndef _WIN32
-			// In /tmp it may be another user's, or their symlink.
-			struct stat link{};
-			struct stat target{};
-			if ( ::lstat( dir.c_str(), &link ) != 0 || ::stat( dir.c_str(), &target ) != 0 || !S_ISDIR( target.st_mode ) || link.st_uid != ::getuid() || target.st_uid != ::getuid() )
+			if ( !ownDirectory( dir ) )
 			{
 				return fail( "{} is not a directory of this user", dir.string() );
 			}
@@ -239,6 +249,15 @@ namespace lexiglance::paths
 			}
 		}
 		return {};
+	}
+
+	void keepPrivate()
+	{
+		for ( const auto& dir : { configDir(), stateDir() } )
+		{
+			// Fails for a folder of another account, whose mode is not for this one to change.
+			( void )ensureDirectory( dir, true );
+		}
 	}
 
 } // namespace lexiglance::paths
