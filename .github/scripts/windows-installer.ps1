@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $makensis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
 if (-not (Test-Path $makensis)) {
-    choco install nsis --no-progress -y | Out-Null
+    choco install nsis --version 3.10.0 --no-progress -y | Out-Null
 }
 
 $version = (Select-String -Path (Join-Path $Build 'CMakeCache.txt') -Pattern '^CMAKE_PROJECT_VERSION:STATIC=(.+)$').Matches[0].Groups[1].Value

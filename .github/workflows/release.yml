@@ -65,7 +65,7 @@ jobs:
           # shellcheck disable=SC2086 # a list of packages, split on purpose
           sudo apt-get install -y $APT_PACKAGES g++-14 zsync libfontconfig1-dev libegl1 libxkbcommon-x11-0 libxcb-cursor0 \
             libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1
-          pip install aqtinstall==3.3.0
+          pip install --require-hashes -r .github/requirements/aqt.txt
           python3 -m aqt install-qt linux desktop "$QT_VERSION" linux_gcc_64 -O "$RUNNER_TEMP/Qt"
           echo "QT_DIR=$RUNNER_TEMP/Qt/$QT_VERSION/gcc_64" >> "$GITHUB_ENV"
       - name: Configure
@@ -140,7 +140,7 @@ jobs:
     name: Fedora package (.rpm)
     # Built on Fedora against its own libraries, so the package's automatic requirements are ones Fedora has.
     runs-on: ubuntu-24.04
-    container: fedora:42
+    container: fedora:42@sha256:99e203b80b1c3d8f7e161ec10a68fd02b081ef83a3963553e513c82846b97814
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install dependencies
