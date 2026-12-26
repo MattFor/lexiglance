@@ -29,7 +29,9 @@ Ukrainian, Korean and Greek, and uses the same dictionary format as [Yomitan](ht
 - Whole sentences translated into English, on your computer: hold the sentence key with the trigger, or select the
   text. The translation models ([OPUS-MT](https://github.com/Helsinki-NLP/Opus-MT) by Helsinki-NLP at the University
   of Helsinki, and [FuguMT](https://huggingface.co/staka/fugumt-ja-en) by staka for Japanese; 120 to 370 MB a
-  language, more in full precision where a model has it) run offline, so nothing you read is sent anywhere.
+  language, more in full precision where a model has it) run offline, so nothing you read is sent anywhere. A language
+  model on your computer, or a server of your own, can translate instead
+  ([docs/translation.md](docs/translation.md)).
 - Recommended dictionaries for each language can be installed from the settings application.
 - Pronunciation audio, and Anki cards through AnkiConnect.
 - Configurable popup designs, colour schemes and highlight styles ([docs/themes.md](docs/themes.md)).
