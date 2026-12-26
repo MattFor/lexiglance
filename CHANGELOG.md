@@ -22,11 +22,15 @@
 - The same setting takes a server: Ollama, LM Studio, llama.cpp or an online service with an OpenAI-compatible
   address. The text to translate is sent to that address and nowhere else. The small models step in when it does not
   answer.
+- **Scanning -> Own recognition model** reads the screen with another PaddleOCR model
+  ([docs/models.md](docs/models.md)).
 - **Check now** in **Overview -> Updates**.
 - The health check says when a language is still translated by an older model, and downloads the better one.
 
 ### Changed
 
+- Better OCR models for Japanese, Russian and Ukrainian, above all for vertical and outlined text. **Scanning ->
+  Download better PaddleOCR models** gets them. The older ones read until then.
 - The translation models are kept only when they are the exact files Lexiglance expects.
 - An import of settings shows every change to AnkiConnect, audio and the translation server first and in full.
 - Exported settings no longer hold the keys of AnkiConnect and of the translation server.
@@ -50,6 +54,10 @@
 - On Windows, the settings window refuses a connection to a program of another account, and Tesseract is no longer
   loaded from the current folder.
 - The Windows setup installs Microsoft's Visual C++ Redistributable only when it is the exact file Lexiglance expects.
+- With OCR, the name and time over a chat message are no longer part of its sentence. They could make the translation of
+  Discord messages wrong.
+- OCR no longer cuts off the marks at the end of a line, such as 、、、 and dots.
+- OCR misreads the end of long lines less often.
 - Japanese lookup now combines a separate dakuten with ワ, ヰ, ヱ, ヲ and the kana iteration marks ゝ and ヽ.
 
 ### Security
