@@ -14,19 +14,35 @@ namespace lexiglance::translate
 	namespace
 	{
 
-		// Pinned to a commit and a checksum. The first one is suggested.
-		constexpr std::array<LocalModel, 1> models{ {
-				{ .name      = "Hy-MT3 1.8B",
-				  .file      = "Hy-MT3-1.8B-Q4_K_M.gguf",
-				  .url       = "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629/Hy-MT3-1.8B-Q4_K_M.gguf",
-				  .sha256    = "",
-				  .bytes     = 1348432160,
-				  .memory    = 2100000000,
-				  .languages = "ja ko ru uk el",
-				  .homepage  = "https://huggingface.co/tencent/Hy-MT3-1.8B",
+		// Pinned to a commit and a checksum. The first one is suggested. Compared in docs/translation.md.
+		constexpr std::array<LocalModel, 2> models{ {
+				{ .name      = "Rikai 0.8B",
+				  .file      = "Rikai-Japanese-English-Translation-0.8B-Q4_K_M.gguf",
+				  .url       = "https://huggingface.co/rikai-translate/Rikai-Japanese-English-Translation-0.8B-GGUF/resolve/69d3b464521cc5d56fed2335b53dcdd60a3d88e0/Rikai-Japanese-English-Translation-0.8B-Q4_K_M.gguf",
+				  .sha256    = "5942906c819fd6656d07549bc03954240ce825952ea88b9b9ce03efc4c9d86ec",
+				  .bytes     = 528202464,
+				  .memory    = 950000000,
+				  .languages = "ja",
+				  .names     = "",
+				  .homepage  = "https://huggingface.co/rikai-translate/Rikai-Japanese-English-Translation-0.8B-GGUF",
+				  .licence   = "MIT",
+				  .system    = "",
+				  .user      = "Translate the following Japanese text into English.\n\n{text}",
+				  .full_stop = true },
+				{ .name   = "Hy-MT3 1.8B",
+				  .file   = "Hy-MT3-1.8B-Q4_K_M.gguf",
+				  .url    = "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf",
+				  .sha256 = "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942",
+				  .bytes  = 1348432160,
+				  .memory = 2000000000,
+				  // Polish too, but the small model of its own gets fewer lines wrong.
+				  .languages = "ja ko ru uk el de",
+				  .names     = "日语 韩语 俄语 乌克兰语 希腊语 德语",
+				  .homepage  = "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF",
 				  .licence   = "Apache 2.0",
 				  .system    = "",
-				  .user      = "{text}" },
+				  .user      = "将以下{language}文本翻译为英语，注意只需要输出翻译后的结果，不要额外解释：\n\n{text}",
+				  .full_stop = false },
 		} };
 
 	} // namespace
@@ -34,6 +50,38 @@ namespace lexiglance::translate
 	bool LocalModel::translates( std::string_view language ) const
 	{
 		return !language.empty() && ( " " + std::string( languages ) + " " ).contains( " " + std::string( language ) + " " );
+	}
+
+	std::string_view LocalModel::calls( std::string_view language, std::string_view english ) const
+	{
+		const auto next = []( std::string_view& list ) {
+			const auto word = list.substr( 0, list.find( ' ' ) );
+			list.remove_prefix( std::min( list.size(), word.size() + 1 ) );
+			return word;
+		};
+		std::string_view codes = languages;
+		std::string_view words = names;
+		while ( !words.empty() )
+		{
+			const auto code   = next( codes );
+			const auto called = next( words );
+			if ( code == language )
+			{
+				return called;
+			}
+		}
+		return english;
+	}
+
+	std::string LocalModel::input( std::string_view text ) const
+	{
+		constexpr std::array<std::string_view, 15> marks{ "。", "！", "？", "!", "?", "…", "」", "』", "）", ")", "、", "ー", "〜", "～", "." };
+		std::string                                out( text );
+		if ( full_stop && std::ranges::none_of( marks, [&]( std::string_view mark ) { return text.ends_with( mark ); } ) )
+		{
+			out += "。";
+		}
+		return out;
 	}
 
 	std::span<const LocalModel> localModels()

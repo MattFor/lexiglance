@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <span>
+#include <string>
 #include <string_view>
 
 // Language models that run on this computer: GGUF files, run by llama.cpp's server.
@@ -26,13 +27,23 @@ namespace lexiglance::translate
 		std::uint64_t memory = 0;
 		// Codes of the languages it translates from, apart by spaces.
 		std::string_view languages;
+		// What its prompt calls each of them, in the same order; empty: their English names.
+		std::string_view names;
 		std::string_view homepage;
 		std::string_view licence;
 		// What it was trained to be asked with.
 		std::string_view system;
 		std::string_view user;
+		// Reads a line without an end mark better with one.
+		bool full_stop = false;
 
 		[[nodiscard]] bool translates( std::string_view language ) const;
+
+		// What its prompt calls the language with this code and English name.
+		[[nodiscard]] std::string_view calls( std::string_view language, std::string_view english ) const;
+
+		// The text as it reads it best.
+		[[nodiscard]] std::string input( std::string_view text ) const;
 	};
 
 	[[nodiscard]] std::span<const LocalModel> localModels();

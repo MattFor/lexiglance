@@ -6,6 +6,7 @@
 #include <lexiglance/translate/Chat.h>
 #include <lexiglance/translate/Local.h>
 
+#include <algorithm>
 #include <string>
 
 namespace
@@ -102,6 +103,17 @@ namespace
 			test::expect( model.url.starts_with( "https://" ) && model.url.ends_with( model.file ) && !model.url.contains( "/main/" ) && model.bytes > 0 );
 			test::expect( std::string( model.user ).contains( "{text}" ) && model.translates( "ja" ) && !model.translates( "j" ) );
 			test::expect( tr::localModel( model.file ) == &model );
+			// A name for each language, or for none.
+			test::expect( model.names.empty() || std::ranges::count( model.names, ' ' ) == std::ranges::count( model.languages, ' ' ) );
+		}
+		const auto* small = tr::localModel( "Rikai-Japanese-English-Translation-0.8B-Q4_K_M.gguf" );
+		const auto* large = tr::localModel( "Hy-MT3-1.8B-Q4_K_M.gguf" );
+		if ( test::expect( small != nullptr && large != nullptr ) )
+		{
+			test::expectEqual( small->input( "そうや" ), std::string( "そうや。" ) );
+			test::expectEqual( small->input( "マジで？" ), std::string( "マジで？" ) );
+			test::expectEqual( large->input( "そうや" ), std::string( "そうや" ) );
+			test::expect( small->calls( "ja", "Japanese" ) == "Japanese" && large->calls( "ja", "Japanese" ) == "日语" && large->calls( "de", "German" ) == "德语" && large->calls( "pl", "Polish" ) == "Polish" );
 		}
 		test::expect( tr::localModelPath( "../../secrets.gguf" ).empty() && tr::localModelPath( "" ).empty() );
 		test::expect( tr::localModelPath( "a.gguf" ).filename() == "a.gguf" );

@@ -20,6 +20,25 @@ the small model of that language translates instead, if it is downloaded. **Over
    are checked against a known checksum.
 3. Type a sentence under **Try it**.
 
+| Model       | Languages                                           | Download | Memory | Time for one line |
+|-------------|-----------------------------------------------------|----------|--------|-------------------|
+| Rikai 0.8B  | Japanese                                            | 530 MB   | 0.9 GB | 0.2 s             |
+| Hy-MT3 1.8B | Japanese, Korean, Russian, Ukrainian, Greek, German | 1.3 GB   | 1.9 GB | 0.5 s             |
+
+The times are from a Ryzen 9 5950X with four threads. In a blind test on 211 new Japanese lines (dialect, slang, chat,
+subtitles, games, text with OCR mistakes), this many translations were wrong or invented:
+
+| Model                              | Wrong | Right meaning |
+|------------------------------------|-------|---------------|
+| Rikai 0.8B                         | 9 %   | 83 %          |
+| Hy-MT3 1.8B                        | 8 %   | 83 %          |
+| FuguMT, the small model            | 22 %  | 63 %          |
+| OPUS-MT, the small model up to 1.5 | 29 %  | 53 %          |
+
+On 25 or more lines for each language, Hy-MT3 is clearly better than the small models of Korean, Russian and Greek. It
+is about equal in Ukrainian and German. The small model of Polish made fewer mistakes than Hy-MT3 did, so Polish stays
+with it. No model is good at internet slang.
+
 **Another GGUF file…** in the list takes any chat or translation model in the GGUF format, such as those on
 [Hugging Face](https://huggingface.co/models?library=gguf&pipeline_tag=translation). A model file can attack the program
 that reads it, so use files from a trusted source only. llama.cpp runs as a process of its own, answers only to

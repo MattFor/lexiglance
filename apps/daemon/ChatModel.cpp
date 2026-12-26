@@ -3,6 +3,8 @@
 #include <lexiglance/core/Json.h>
 #include <lexiglance/core/Log.h>
 #include <lexiglance/core/Process.h>
+#include <lexiglance/core/Utf8.h>
+#include <lexiglance/language/Language.h>
 #include <lexiglance/net/Http.h>
 #include <lexiglance/translate/Local.h>
 
@@ -12,6 +14,7 @@
 #include <random>
 #include <system_error>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace lexiglance::daemon
@@ -109,7 +112,7 @@ namespace lexiglance::daemon
 		key_  = std::format( "{:08x}{:08x}{:08x}{:08x}", random(), random(), random(), random() );
 		port_ = 49152 + static_cast<int>( random() % 16000U );
 		// Its memory for texts: a screenful and its translation fit many times.
-		const std::vector<std::string> arguments{ "--model", model.string(), "--host", "127.0.0.1", "--port", std::to_string( port_ ), "--ctx-size", "4096", "--parallel", "1", "--threads", std::to_string( std::clamp( std::thread::hardware_concurrency() / 2U, 1U, 8U ) ), "--cache-ram", "0", "--reasoning", "off", "--offline", "--no-ui", "--no-slots", "--log-disable" };
+		const std::vector<std::string> arguments{ "--model", model.string(), "--host", "127.0.0.1", "--port", std::to_string( port_ ), "--ctx-size", "4096", "--parallel", "1", "--threads", std::to_string( std::clamp( std::thread::hardware_concurrency() / 2U, 1U, 4U ) ), "--cache-ram", "0", "--reasoning", "off", "--offline", "--no-ui", "--no-slots", "--log-disable" };
 		const std::vector<std::string> environment{ "LLAMA_API_KEY=" + key_ };
 		child_ = process::Child( program, arguments, environment );
 		ready_ = false;
@@ -235,9 +238,18 @@ namespace lexiglance::daemon
 		}
 		const auto* known  = server ? nullptr : translate::localModel( settings_.file );
 		const auto  prompt = known != nullptr && settings_.prompt.empty() ? translate::Prompt{ .system = std::string( known->system ), .user = std::string( known->user ) } : translate::promptFrom( settings_.prompt );
+		// Its first spelling is the text with half width kana (ﾏｼﾞ) as ordinary ones, which models know better.
+		std::vector<lang::TextVariant> spellings;
+		language.variants( utf8::toUtf32( text ), spellings );
+		std::string       source = spellings.empty() ? std::string( text ) : std::move( spellings.front().text );
+		const std::string name( known != nullptr && settings_.prompt.empty() ? known->calls( language.code(), language.name() ) : language.name() );
+		if ( known != nullptr )
+		{
+			source = known->input( source );
+		}
 		while ( true )
 		{
-			const auto response = net::fetch( { .url = *to, .body = translate::chatRequest( server ? settings_.server.model : std::string(), prompt, language.name(), text, plain_ ), .timeout = answer_time, .bearer = server ? settings_.server.key : key_, .given_up = given_up } );
+			const auto response = net::fetch( { .url = *to, .body = translate::chatRequest( server ? settings_.server.model : std::string(), prompt, name, source, plain_ ), .timeout = answer_time, .bearer = server ? settings_.server.key : key_, .given_up = given_up } );
 			if ( !response )
 			{
 				if ( abandoned( given_up ) )
