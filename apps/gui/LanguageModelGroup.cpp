@@ -209,7 +209,8 @@ namespace lexiglance::gui
 		file_->clear();
 		for ( const translate::LocalModel& model : translate::localModels() )
 		{
-			file_->addItem( QStringLiteral( "%1 (%2)" ).arg( qs( model.name ), translation_install::megabytes( model.bytes ) ), qs( model.file ) );
+			const QString kind = &model == &translate::localModels().front() ? QStringLiteral( "suggested" ) : QStringLiteral( "bigger, more languages" );
+			file_->addItem( QStringLiteral( "%1 (%2, %3)" ).arg( qs( model.name ), kind, translation_install::megabytes( model.bytes ) ), qs( model.file ) );
 		}
 		if ( !translation.file.empty() && translate::localModel( translation.file ) == nullptr )
 		{
