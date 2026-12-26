@@ -3,6 +3,7 @@
 #include <lexiglance/core/Paths.h>
 #include <lexiglance/core/Process.h>
 #include <lexiglance/core/Zip.h>
+#include <lexiglance/dictionary/DictionaryStore.h>
 #include <lexiglance/dictionary/SearchKey.h>
 #include <lexiglance/language/Addon.h>
 #include <lexiglance/language/Language.h>
@@ -215,6 +216,12 @@ namespace
 		{
 			auto bare = addon::Addon::open( home.folder / "bare.zip" );
 			test::expect( bare && !bare->contents().hasModels() && bare->install().has_value() );
+		}
+		// One of its dictionaries takes the place of an installed one of the same title, which is said before.
+		test::expect( lg::dict::DictionaryStore( lg::paths::dictionariesDir() ).install( test::fixtureZip(), {}, false ).has_value() );
+		{
+			const auto again = addon::Addon::open( file );
+			test::expect( again && again->contents().replaces.size() == 2 && again->contents().replaces.back().starts_with( "The installed dictionary" ) );
 		}
 		// The models of the earlier one went with it.
 		test::expect( language( "es" )->ocrModels().paddle.empty() && language( "es" )->translationModel().empty() );

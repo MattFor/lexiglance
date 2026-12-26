@@ -9,6 +9,7 @@
 #include <lexiglance/core/Process.h>
 #include <lexiglance/core/Utf8.h>
 #include <lexiglance/core/Zip.h>
+#include <lexiglance/dictionary/DictionaryStore.h>
 #include <lexiglance/dictionary/Importer.h>
 #include <lexiglance/translate/Model.h>
 
@@ -672,6 +673,10 @@ namespace lexiglance::lang::addon
 				return failWith( "a file in dictionaries/ is not a Yomitan dictionary", title.error() );
 			}
 			addon.contents_.dictionaries.push_back( *title );
+			if ( fs::exists( dict::DictionaryStore( paths::dictionariesDir() ).fileFor( *title ), ec ) )
+			{
+				addon.contents_.replaces.push_back( std::format( "The installed dictionary {}", *title ) );
+			}
 			// One that comes with it needs no download.
 			for ( const Recommendation& offered : recommendationsOf( root ) )
 			{
@@ -722,7 +727,7 @@ namespace lexiglance::lang::addon
 		std::vector<fs::path> dictionaries;
 		for ( std::size_t i = 0; i < contents_.dictionaries.size(); ++i )
 		{
-			dictionaries.push_back( paths::dataDir() / "language-addon-dictionaries" / std::format( "{}-{}.zip", code, i + 1 ) );
+			dictionaries.push_back( paths::addonDictionariesDir() / std::format( "{}-{}.zip", code, i + 1 ) );
 			moves.emplace_back( folder / "dictionaries" / std::format( "{}.zip", i + 1 ), dictionaries.back() );
 		}
 		moves.emplace_back( folder / language_name, languageFile( code ) );
