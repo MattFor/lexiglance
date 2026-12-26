@@ -3,15 +3,18 @@
 // choosing the recogniser, reading on past the area first looked at, the confidence it takes). Prints a line of
 // results for each line of truth: picture, language, font, style, size, error rate (0 to 1), confidence, what was
 // wanted, what was read, and the milliseconds the two points took to read.
-//   ocrbench <truth.tsv> <pictures directory> [--lookup] [--beside] [--languages ja,ru] [--engine tesseract]
-//            [--shard 0/8] [--debug]
+//   ocrbench <truth.tsv> <pictures directory> [--lookup] [--beside] [--crop 20] [--languages ja,ru]
+//            [--engine tesseract] [--shard 0/8] [--debug]
 // --lookup reads as a lookup does rather than as a translation does (which wants the whole sentence); --beside points
-// next to the text instead, where nothing should be read.
+// next to the text instead, where nothing should be read; --crop hands the recognisers the line's own box with a
+// margin of so many percent of its height, which leaves what the models themselves get wrong.
 #include "ocr/OcrCapture.h"
 
 #include <lexiglance/core/Log.h>
 #include <lexiglance/core/Utf8.h>
+#include <lexiglance/core/Paths.h>
 #include <lexiglance/language/Language.h>
+#include <lexiglance/ocr/Paddle.h>
 
 #include <algorithm>
 #include <array>
@@ -27,6 +30,8 @@
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace
@@ -114,14 +119,19 @@ namespace
 	// the width of punctuation.
 	std::u32string letters( std::string_view text )
 	{
-		static const std::u32string from = U"ΆΈΉΊΌΎΏάέήίόύώϊϋΐΰς？！，．：；（）";
-		static const std::u32string to   = U"αεηιουωαεηιουωιυιυσ?!,.:;()";
+		static const std::u32string from = U"ΆΈΉΊΌΎΏάέήίόύώϊϋΐΰς";
+		static const std::u32string to   = U"αεηιουωαεηιουωιυιυσ";
 		std::u32string              out;
 		for ( char32_t c : lg::utf8::codepoints( text ) )
 		{
 			if ( c == U' ' || c == 0x3000 )
 			{
 				continue;
+			}
+			// Full-width forms are the same letters.
+			if ( c >= 0xFF01 && c <= 0xFF5E )
+			{
+				c -= 0xFEE0;
 			}
 			if ( const auto at = from.find( c ); at != std::u32string::npos )
 			{
@@ -185,6 +195,7 @@ namespace
 		bool        lookup    = false;
 		bool        beside    = false;
 		bool        debug     = false;
+		int         crop      = -1;
 		int         shard     = 0;
 		int         shards    = 1;
 	};
@@ -212,6 +223,11 @@ namespace
 			else if ( argument == "--languages" )
 			{
 				options.languages = value;
+				++i;
+			}
+			else if ( argument == "--crop" )
+			{
+				options.crop = number( value );
 				++i;
 			}
 			else if ( argument == "--engine" )
@@ -260,6 +276,25 @@ namespace
 		return point;
 	}
 
+	// What the recognisers read in the line's own box, with `margin` percent of its height (width for a column) around it.
+	std::pair<std::string, float> readCrop( lg::ocr::PaddleOcr& paddle, const Shown& shown, const Rect& line, int margin )
+	{
+		const lg::ocr::Image image{ .width = shown.width, .height = shown.height, .rgb = shown.rgb };
+		const int            pad = std::min( line.width, line.height ) * margin / 100;
+		const int            x0  = std::max( 0, line.x - pad );
+		const int            y0  = std::max( 0, line.y - pad );
+		const lg::ocr::Box   box{ .x = x0, .y = y0, .width = std::min( shown.width, line.x + line.width + pad ) - x0, .height = std::min( shown.height, line.y + line.height + pad ) - y0, .score = 1.0F, .inner_x = line.x, .inner_y = line.y, .inner_width = line.width, .inner_height = line.height };
+		std::string          text;
+		float                sure = 0.0F;
+		const auto           read = paddle.recognize( image, box );
+		for ( const auto& c : read.characters )
+		{
+			text += c.text;
+			sure += c.confidence;
+		}
+		return { text, read.characters.empty() ? 0.0F : 100.0F * sure / static_cast<float>( read.characters.size() ) };
+	}
+
 } // namespace
 
 int main( int argc, char** argv )
@@ -267,7 +302,7 @@ int main( int argc, char** argv )
 	const auto options = parse( { argv + 1, argv + argc } );
 	if ( !options )
 	{
-		std::println( stderr, "usage: ocrbench <truth.tsv> <pictures directory> [--lookup] [--beside] [--languages ja,ru] [--engine tesseract] [--shard 0/8] [--debug]" );
+		std::println( stderr, "usage: ocrbench <truth.tsv> <pictures directory> [--lookup] [--beside] [--crop 20] [--languages ja,ru] [--engine tesseract] [--shard 0/8] [--debug]" );
 		return 2;
 	}
 	if ( options->debug )
@@ -293,6 +328,17 @@ int main( int argc, char** argv )
 		return 1;
 	}
 	std::println( stderr, "{}", ( *capture )->describe() );
+	std::unique_ptr<lg::ocr::PaddleOcr> paddle;
+	if ( options->crop >= 0 )
+	{
+		auto loaded = lg::ocr::PaddleOcr::load( lg::paths::ocrDir() / "paddle", lg::paths::ocrDir() / "runtime", 4, ocr.languages );
+		if ( !loaded )
+		{
+			std::println( stderr, "error: {}", loaded.error().message );
+			return 1;
+		}
+		paddle = std::move( *loaded );
+	}
 
 	std::ifstream in( options->truth );
 	std::string   row;
@@ -330,16 +376,29 @@ int main( int argc, char** argv )
 		std::array<double, 2> took{};
 		for ( const bool far : { false, true } )
 		{
-			const auto started = std::chrono::steady_clock::now();
-			const auto found   = ( *capture )->capture( pointAt( shown, line, far, options->beside ), {}, { .characters = 20, .sentence = !options->lookup } );
+			const auto  started = std::chrono::steady_clock::now();
+			std::string text;
+			float       surely = 0.0F;
+			if ( paddle )
+			{
+				std::tie( text, surely ) = readCrop( *paddle, shown, line, options->crop );
+			}
+			else if ( const auto found = ( *capture )->capture( pointAt( shown, line, far, options->beside ), {}, { .characters = 20, .sentence = !options->lookup } ) )
+			{
+				text   = found->sentence;
+				surely = found->confidence;
+			}
 			took[far ? 1 : 0]  = std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - started ).count();
-			const auto   got   = found ? letters( found->sentence ) : std::u32string();
-			const double error = std::min( 1.0, static_cast<double>( editDistance( got, wanted ) ) / static_cast<double>( std::max<std::size_t>( 1, wanted.size() ) ) );
+			const double error = std::min( 1.0, static_cast<double>( editDistance( letters( text ), wanted ) ) / static_cast<double>( std::max<std::size_t>( 1, wanted.size() ) ) );
 			if ( error > worst )
 			{
 				worst = error;
-				read  = found ? found->sentence : std::string( "<nothing>" );
-				sure  = found ? found->confidence : 0.0F;
+				read  = text.empty() ? std::string( "<nothing>" ) : text;
+				sure  = surely;
+			}
+			if ( paddle )
+			{
+				break;
 			}
 		}
 		std::println( "{}\t{}\t{}\t{}\t{}\t{:.3f}\t{:.0f}\t{}\t{}\t{:.1f}\t{:.1f}", field[0], field[5], field[6], field[7], field[8], worst, sure, field[9], read, took[0], took[1] );

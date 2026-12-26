@@ -6,8 +6,9 @@
 #   bash tools/ocr-bench/run.sh <build directory> <label> [earlier label] [ocrbench options]
 # The build is one configured with -DLEXIGLANCE_BUILD_TOOLS=ON. The results go to <label>.tsv, and are shown beside
 # those of the earlier label when one is given (summary.py shows more: --fonts, --worse). Options for ocrbench:
-# --lookup, --beside, --languages ja,ru (see bench.cpp).
+# --lookup, --beside, --crop 20, --languages ja,ru (see bench.cpp).
 #   QUICK=1    a fifth of the pictures, for trying a change (a minute or two instead of ten)
+#   SCREENS=1  the pictures of real screens instead: chat windows, subtitles, novels, web pages, manga (gen.py)
 #   JOBS=8     how many read at once
 #   OCR_BENCH_DIR=build/ocr-bench    where the fonts, the pictures, the models and the results are kept
 # The first run downloads the fonts (100 MB) and draws the pictures (160 MB). It reads with the PaddleOCR installed
@@ -33,7 +34,7 @@ if [ ! -x "$driver" ]; then
 fi
 
 mkdir -p "$work/results"
-if [ ! -s "$work/pictures/truth.tsv" ]; then
+if [ ! -s "$work/pictures/truth.tsv" ] || [ ! -s "$work/pictures/screens.tsv" ]; then
     bash "$repository/tools/ocr-bench/fonts.sh" "$work/fonts"
     python3 "$repository/tools/ocr-bench/gen.py" "$work/fonts" "$work/pictures"
 fi
@@ -44,6 +45,8 @@ bash "$repository/tools/ocr-bench/home.sh" "$work/home"
 truth="$work/pictures/truth.tsv"
 if [ -n "${QUICK:-}" ]; then
     truth="$work/pictures/quick.tsv"
+elif [ -n "${SCREENS:-}" ]; then
+    truth="$work/pictures/screens.tsv"
 fi
 started=$(date +%s)
 readers=()
