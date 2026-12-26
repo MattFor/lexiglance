@@ -1,9 +1,11 @@
 #include "Tesseract.h"
 
 #include <lexiglance/core/Paths.h>
+#include <lexiglance/core/Process.h>
 
 #include <array>
 #include <cstdlib>
+#include <ranges>
 
 #ifdef _WIN32
 	#ifndef NOMINMAX
@@ -54,8 +56,17 @@ namespace lexiglance::platform
 
 		void* openLibrary()
 		{
-			// Next to its own DLLs (Leptonica and the image libraries) first, then wherever PATH finds it.
-			for ( const auto& directory : installDirectories() )
+			// Next to its own DLLs (Leptonica and the image libraries) first, then beside Lexiglance or on PATH (MSYS2's and
+			// vcpkg's). Full paths only: a bare name also finds a library in the current directory.
+			auto directories = installDirectories();
+			directories.push_back( process::executable().parent_path() );
+			const std::wstring path = environmentPath( L"PATH" ).wstring();
+			for ( const auto part : std::views::split( path, L';' ) )
+			{
+				directories.emplace_back( part.begin(), part.end() );
+			}
+			std::erase_if( directories, []( const auto& directory ) { return !directory.is_absolute(); } );
+			for ( const auto& directory : directories )
 			{
 				for ( const char* name : library_names )
 				{
@@ -64,13 +75,6 @@ namespace lexiglance::platform
 					{
 						return static_cast<void*>( library );
 					}
-				}
-			}
-			for ( const char* name : library_names )
-			{
-				if ( HMODULE library = LoadLibraryA( name ); library != nullptr )
-				{
-					return static_cast<void*>( library );
 				}
 			}
 			return nullptr;
