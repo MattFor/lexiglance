@@ -18,6 +18,10 @@
 - An import of settings shows every change to AnkiConnect, audio and the translation server first and in full.
 - Exported settings no longer hold the keys of AnkiConnect and of the translation server.
 - Problem reports no longer hold the text that was read from the screen or searched for.
+- Pronunciations play only when the server sends a real sound file.
+- A download stops when it is larger than 2 GB or when the disk has no room for it.
+- A language file with an unsafe model name is refused, and the log says why.
+- The macOS app comes with Pango 1.58.3, which fixes two security problems in Pango.
 - The settings and log folders are private to the user account on Linux and macOS. The folders of an earlier version
   are corrected at the next start.
 
@@ -29,7 +33,9 @@
   Lexiglance kept up to 800 MB of it until it was restarted.
 - A dictionary update can no longer replace a different dictionary.
 - A damaged or hostile dictionary can no longer use up the memory during an import or in the popup.
-- On Windows, the settings window refuses a connection to a program of another account.
+- On Windows, the settings window refuses a connection to a program of another account, and Tesseract is no longer
+  loaded from the current folder.
+- The Windows setup installs Microsoft's Visual C++ Redistributable only when it is the exact file Lexiglance expects.
 - Japanese lookup now combines a separate dakuten with ワ, ヰ, ヱ, ヲ and the kana iteration marks ゝ and ヽ.
 
 ## [1.6.3] - 15:23 CET 22-12-2026
