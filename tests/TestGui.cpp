@@ -474,6 +474,50 @@ namespace
 
 	const test::Registrar own_model( "gui: an own recognition model is copied with its character list, and deleted", &ownModel );
 
+	// The recognition model of an older version reads until the better one is downloaded, its character list with it.
+	void betterModels()
+	{
+		const Application application;
+		const auto        files    = gui::ocr_install::paddleFiles( lg::lang::languages() );
+		const auto        outdated = [] { return gui::ocr_install::paddleOutdated( lg::lang::languages() ); };
+		std::filesystem::create_directories( lg::paths::ocrDir() / "paddle" );
+		test::expect( !outdated() );
+		const auto older = lg::paths::ocrDir() / "paddle" / "rec.onnx";
+		std::ofstream( older ) << "model";
+		test::expect( outdated() && !gui::ocr_install::paddleInstalled( lg::lang::languages() ) );
+		for ( const auto& [url, target] : files )
+		{
+			std::ofstream( target.toStdString() ) << "model";
+		}
+		test::expect( !outdated() && gui::ocr_install::paddleInstalled( lg::lang::languages() ) );
+		test::expect( std::ranges::any_of( files, []( const auto& file ) { return file.second.endsWith( QStringLiteral( "/rec-manga_PP-OCRv6_rec_small.txt" ) ); } ) );
+		std::filesystem::remove_all( lg::paths::ocrDir() / "paddle" );
+	}
+
+	const test::Registrar better_models( "gui: a better OCR model is offered, and the older one kept until then", &betterModels );
+
+	// Japanese has a recogniser of its own, so turning German on later still has to get the default one.
+	void germanLater()
+	{
+		const Application application;
+		const std::array  japanese{ lg::lang::findLanguage( "ja" ) };
+		const std::array  both{ japanese[0], lg::lang::findLanguage( "de" ) };
+		if ( !test::expect( both[0] != nullptr && both[1] != nullptr ) )
+		{
+			return;
+		}
+		std::filesystem::create_directories( lg::paths::ocrDir() / "paddle" );
+		for ( const auto& [url, target] : gui::ocr_install::paddleFiles( japanese ) )
+		{
+			std::ofstream( target.toStdString() ) << "model";
+		}
+		const auto missing = gui::ocr_install::toDownload( gui::ocr_install::paddleFiles( both ) );
+		test::expect( gui::ocr_install::paddleInstalled( japanese ) && !gui::ocr_install::paddleInstalled( both ) && !gui::ocr_install::paddleOutdated( both ) );
+		test::expect( missing.size() == 1 && missing.front().second.endsWith( QStringLiteral( "/rec.onnx" ) ) );
+		std::filesystem::remove_all( lg::paths::ocrDir() / "paddle" );
+	}
+
+	const test::Registrar german_later( "gui: German turned on after Japanese asks for the default OCR model", &germanLater );
 
 	// A new version of a download needs its checksum.
 	const test::Registrar known_checksums( "gui: every OCR download has a checksum", [] {

@@ -110,11 +110,8 @@ namespace lexiglance::ocr
 		// `custom` beside `directory` take the place of these; one that cannot be used is left out, and problem() says why.
 		[[nodiscard]] static Result<std::unique_ptr<PaddleOcr>> load( const std::filesystem::path& directory, const std::filesystem::path& runtime_dir, int threads, std::span<const lang::Language* const> languages = {} );
 
-		// The languages with a recogniser of their own that is loaded.
+		// The languages with a recogniser that is loaded.
 		[[nodiscard]] std::vector<std::string> languages() const;
-
-		// Whether the default recogniser (Chinese, Japanese, English) is loaded.
-		[[nodiscard]] bool hasDefaultRecognizer() const noexcept;
 
 		// The languages the user's own recogniser reads, those whose letters it knows; empty without one.
 		[[nodiscard]] std::vector<const lang::Language*> ownRecognizerReads() const;

@@ -434,7 +434,7 @@ namespace lexiglance::lang::addon
 			}
 			if ( const auto paddle = language != nullptr ? language->ocrModels().paddle : std::string_view(); paddle.contains( '/' ) )
 			{
-				out.downloads.emplace_back( "OCR model", std::string( paddle_release ).append( paddle ) );
+				out.downloads.emplace_back( "OCR model", paddleSource( paddle ).url );
 			}
 			if ( const TranslationModel model = translationModelOf( root ); model.repository.contains( '/' ) )
 			{
@@ -875,6 +875,8 @@ namespace lexiglance::lang::addon
 			{
 				std::erase( models, used );
 			}
+			// Or the older one, until its own is downloaded.
+			std::erase( models, paths::ocrDir() / "paddle" / language->ocrModels().replaces );
 		}
 		for ( const fs::path& model : models )
 		{

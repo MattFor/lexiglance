@@ -18,7 +18,7 @@ namespace
 		auto defined = lg::lang::parseLanguage( R"({
 			"code": "xx", "name": "Testish", "script": ["0400-04FF", "0500"], "word_characters": "-",
 			"folds": {"ё": "е"}, "sample_words": ["кот", "книга"], "commons_prefix": "Xx",
-			"ocr": {"paddle": "PP-OCRv5/rec/eslav_PP-OCRv5_rec_mobile.onnx", "tesseract": "xxx"},
+			"ocr": {"paddle": "PP-OCRv5/rec/eslav_PP-OCRv5_rec_mobile.onnx", "replaces": "rec-old.onnx", "tesseract": "xxx"},
 			"minimum_stem": 2,
 			"rules": [
 				{"inflected": "ами", "dictionary": "а", "class": "n", "form": "instrumental plural"},
@@ -35,7 +35,7 @@ namespace
 		test::expect( language.isScriptCharacter( U'ж' ) && language.isScriptCharacter( 0x0500 ) && !language.isScriptCharacter( U'a' ) );
 		test::expect( language.isLookupCharacter( U'-' ) && !language.isLookupCharacter( U' ' ) );
 		test::expect( language.sampleWords().size() == 2 && language.sampleText() == "кот книга" && language.commonsPrefix() == "Xx" );
-		test::expect( language.ocrModels().tesseract == "xxx" && language.ocrModels().paddleFile() == "rec-eslav_PP-OCRv5_rec_mobile.onnx" );
+		test::expect( language.ocrModels().tesseract == "xxx" && language.ocrModels().paddleFile() == "rec-eslav_PP-OCRv5_rec_mobile.onnx" && language.ocrModels().replaces == "rec-old.onnx" );
 		test::expect( language.folds().size() == 1 && language.recommendedDictionaries().size() == 1 && language.recommendedDictionaries().front().title == "x" );
 
 		std::vector<lg::lang::Deinflection> results;
@@ -51,7 +51,7 @@ namespace
 		const auto accepted = []( std::string_view key, std::string_view name ) {
 			return lg::lang::parseLanguage( std::format( R"({{"code": "xx", "script": ["0400-04FF"], "ocr": {{"{}": "{}"}}}})", key, name ) ).has_value();
 		};
-		for ( const std::string_view key : { "paddle", "tesseract", "tesseract_vertical" } )
+		for ( const std::string_view key : { "paddle", "replaces", "tesseract", "tesseract_vertical" } )
 		{
 			for ( const std::string_view name : { "", "jpn_vert", "script/Cyrillic", "PP-OCRv5/rec/el_PP-OCRv5_rec_mobile.onnx" } )
 			{

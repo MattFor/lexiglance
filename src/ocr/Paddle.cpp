@@ -26,6 +26,8 @@ namespace lexiglance::ocr
 		constexpr int rec_height    = 48;
 		constexpr int rec_min_width = 320;
 		constexpr int rec_max_width = 3200;
+		// Reads the languages that name no recogniser of their own.
+		constexpr const char* default_recognizer = "rec.onnx";
 
 		// The region of the image a model looks at, possibly rotated a quarter turn counter-clockwise (vertical text).
 		struct View
@@ -115,6 +117,11 @@ namespace lexiglance::ocr
 			if ( at != text.size() )
 			{
 				return text;
+			}
+			// A radical nobody writes on its own, read for the comma it looks like.
+			if ( c == U'丶' )
+			{
+				return "、";
 			}
 			const auto* const it = std::ranges::lower_bound( simplified, c, {}, &Variant::from );
 			return it != simplified.end() && it->from == c ? utf8::fromUtf32( std::u32string( 1, it->to ) ) : text;
@@ -575,52 +582,42 @@ namespace lexiglance::ocr
 		for ( const lang::Language* language : wanted )
 		{
 			const auto models = language->ocrModels();
-			if ( models.paddle.empty() )
+			for ( const std::string& name : { models.paddle.empty() ? std::string( default_recognizer ) : models.paddleFile(), std::string( models.replaces ) } )
 			{
-				continue;
-			}
-			// Languages sharing a model share its recogniser.
-			const std::string name = models.paddleFile();
-			if ( const auto it = std::ranges::find( ocr->recognizers_, name, &Recognizer::file ); it != ocr->recognizers_.end() )
-			{
-				it->languages.emplace_back( language->code() );
-				it->reads.push_back( language );
-				continue;
-			}
-			const auto      file = directory / name;
-			std::error_code ec;
-			if ( !std::filesystem::exists( file, ec ) )
-			{
-				continue;
-			}
-			if ( auto own = loadRecognizer( file, runtime_dir, threads ) )
-			{
-				own->file = name;
-				own->languages.emplace_back( language->code() );
-				own->reads.push_back( language );
-				ocr->recognizers_.push_back( std::move( *own ) );
-			}
-			else
-			{
-				log::warn( "ocr: {} not loaded: {}", file.filename().string(), own.error().message );
+				// Languages sharing a model share its recogniser.
+				if ( const auto it = std::ranges::find( ocr->recognizers_, name, &Recognizer::file ); !name.empty() && it != ocr->recognizers_.end() )
+				{
+					it->languages.emplace_back( language->code() );
+					it->reads.push_back( language );
+					break;
+				}
+				if ( std::error_code ec; name.empty() || !std::filesystem::exists( directory / name, ec ) )
+				{
+					continue;
+				}
+				auto own = loadRecognizer( directory / name, runtime_dir, threads );
+				if ( own )
+				{
+					own->file = name;
+					own->languages.emplace_back( language->code() );
+					own->reads.push_back( language );
+					// The default one is asked first.
+					ocr->recognizers_.insert( name == default_recognizer ? ocr->recognizers_.begin() : ocr->recognizers_.end(), std::move( *own ) );
+					break;
+				}
+				log::warn( "ocr: {} not loaded: {}", name, own.error().message );
 			}
 		}
-		if ( ocr->recognizers_.empty() || std::ranges::any_of( wanted, []( const lang::Language* language ) { return language->ocrModels().paddle.empty(); } ) )
+		if ( ocr->recognizers_.empty() )
 		{
-			auto recognizer = loadRecognizer( directory / "rec.onnx", runtime_dir, threads );
+			auto recognizer = loadRecognizer( directory / default_recognizer, runtime_dir, threads );
 			if ( !recognizer )
 			{
 				return std::unexpected( recognizer.error() );
 			}
-			std::ranges::copy_if( wanted, std::back_inserter( recognizer->reads ), []( const lang::Language* language ) { return language->ocrModels().paddle.empty(); } );
-			ocr->recognizers_.insert( ocr->recognizers_.begin(), std::move( *recognizer ) );
+			ocr->recognizers_.push_back( std::move( *recognizer ) );
 		}
 		return ocr;
-	}
-
-	bool PaddleOcr::hasDefaultRecognizer() const noexcept
-	{
-		return std::ranges::any_of( recognizers_, []( const Recognizer& recognizer ) { return recognizer.languages.empty(); } );
 	}
 
 	std::vector<const lang::Language*> PaddleOcr::ownRecognizerReads() const

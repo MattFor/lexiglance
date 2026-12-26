@@ -40,6 +40,9 @@ namespace lexiglance::gui::ocr_install
 	// Checks a downloaded ONNX Runtime archive and unpacks it into `directory`; empty on success, otherwise an error message.
 	[[nodiscard]] QString unpackRuntime( const QString& directory, const QString& archive );
 
+	// Whether one of `languages` is still read by a model that a better one replaces.
+	[[nodiscard]] bool paddleOutdated( std::span<const lang::Language* const> languages );
+
 	// Whether the user has put a recognition model of their own in place.
 	[[nodiscard]] bool ownModelInstalled();
 

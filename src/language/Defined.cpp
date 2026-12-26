@@ -148,7 +148,7 @@ namespace lexiglance::lang
 
 			[[nodiscard]] OcrModels ocrModels() const noexcept override
 			{
-				return { .paddle = paddle_, .tesseract = tesseract_, .tesseract_vertical = tesseract_vertical_ };
+				return { .paddle = paddle_, .replaces = paddle_replaces_, .tesseract = tesseract_, .tesseract_vertical = tesseract_vertical_ };
 			}
 
 		private:
@@ -165,6 +165,7 @@ namespace lexiglance::lang
 			std::vector<std::string_view>              sample_words_;
 			std::string                                commons_prefix_;
 			std::string                                paddle_;
+			std::string                                paddle_replaces_;
 			std::string                                tesseract_;
 			std::string                                tesseract_vertical_;
 		};
@@ -244,10 +245,11 @@ namespace lexiglance::lang
 			language->example_sentence_   = root["example_sentence"].asString();
 			language->commons_prefix_     = root["commons_prefix"].asString();
 			language->paddle_             = root["ocr"]["paddle"].asString();
+			language->paddle_replaces_    = root["ocr"]["replaces"].asString();
 			language->tesseract_          = root["ocr"]["tesseract"].asString();
 			language->tesseract_vertical_ = root["ocr"]["tesseract_vertical"].asString();
 			// Each becomes part of a download's address and of the name it is saved under.
-			for ( const std::string_view model : { language->paddle_, language->tesseract_, language->tesseract_vertical_ } )
+			for ( const std::string_view model : { language->paddle_, language->paddle_replaces_, language->tesseract_, language->tesseract_vertical_ } )
 			{
 				if ( !model.empty() && !plainPath( model ) )
 				{

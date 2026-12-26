@@ -45,15 +45,14 @@ namespace lexiglance::lang
 	// A letter also searched as another (ё as е); 0 leaves it out.
 	using Fold = std::pair<char32_t, char32_t>;
 
-	// RapidOCR's model release, which OcrModels::paddle is a path in.
-	inline constexpr const char* paddle_release = "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/";
-
 	// Models that read the language from pixels. Empty names: the default models read it.
 	struct OcrModels
 	{
-		// A PaddleOCR recognition model, as a path in RapidOCR's model release ("PP-OCRv5/rec/eslav_PP-OCRv5_rec_mobile.onnx"),
-		// or a name without a folder: a model that came with the language's add-on.
+		// A PaddleOCR recognition model, as a path in RapidOCR's model release ("PP-OCRv5/rec/el_PP-OCRv5_rec_mobile.onnx") or
+		// one of the few from elsewhere (paddleSource), or a name without a folder: a model that came with the language's add-on.
 		std::string_view paddle;
+		// The file of the model that one replaces, which reads until the new one is downloaded; empty without one.
+		std::string_view replaces;
 		// Tesseract's names for the language's horizontal and (if it has any) vertical text: "jpn", "jpn_vert".
 		std::string_view tesseract;
 		std::string_view tesseract_vertical;
@@ -72,6 +71,14 @@ namespace lexiglance::lang
 			return !paddle.empty() && !paddle.contains( '/' );
 		}
 	};
+
+	// Where a recognition model (OcrModels::paddle) is downloaded, and the list of its characters if it holds none.
+	struct PaddleSource
+	{
+		std::string url;
+		std::string characters;
+	};
+	[[nodiscard]] PaddleSource paddleSource( std::string_view model );
 
 	// An offline model that translates the language into English (a Marian model, from Hugging Face). Languages sharing
 	// one share its download.

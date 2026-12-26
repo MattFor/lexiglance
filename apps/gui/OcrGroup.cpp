@@ -325,6 +325,10 @@ namespace lexiglance::gui
 			{
 				text = QStringLiteral( "Re-download PaddleOCR" );
 			}
+			else if ( ocr_install::paddleOutdated( languages ) )
+			{
+				text = QStringLiteral( "Download better PaddleOCR models" );
+			}
 			else if ( QFile::exists( ocr_install::ocrPath( "paddle" ) + "/det.onnx" ) )
 			{
 				text = QStringLiteral( "Download PaddleOCR for more languages" );

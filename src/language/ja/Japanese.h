@@ -60,10 +60,10 @@ namespace lexiglance::lang::ja
 			return "Ja";
 		}
 
-		// PaddleOCR's default recogniser reads Japanese.
+		// PaddleOCR's default recogniser reads Japanese too, but vertical and outlined text badly.
 		[[nodiscard]] OcrModels ocrModels() const noexcept override
 		{
-			return { .paddle = {}, .tesseract = "jpn", .tesseract_vertical = "jpn_vert" };
+			return { .paddle = "Kellenok/manga_PP-OCRv6_rec_small.onnx", .replaces = "rec.onnx", .tesseract = "jpn", .tesseract_vertical = "jpn_vert" };
 		}
 
 	private:

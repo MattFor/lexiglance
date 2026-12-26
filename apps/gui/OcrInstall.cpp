@@ -14,7 +14,6 @@
 #include <QSysInfo>
 
 #include <algorithm>
-#include <array>
 #include <filesystem>
 #include <string_view>
 #include <system_error>
@@ -66,9 +65,15 @@ namespace lexiglance::gui::ocr_install
 			const auto    ocr    = language->ocrModels();
 			const QString target = models + "/" + QString::fromUtf8( ocr.paddleFile().data(), static_cast<qsizetype>( ocr.paddleFile().size() ) );
 			// One that came with an add-on is nowhere to be had but there.
-			if ( !ocr.paddle.empty() && !ocr.bundled() && std::ranges::none_of( files, [&]( const auto& file ) { return file.second == target; } ) )
+			if ( ocr.paddle.empty() || ocr.bundled() || std::ranges::any_of( files, [&]( const auto& file ) { return file.second == target; } ) )
 			{
-				files.emplace_back( QUrl( QLatin1String( lang::paddle_release ) + QString::fromUtf8( ocr.paddle.data(), static_cast<qsizetype>( ocr.paddle.size() ) ) ), target );
+				continue;
+			}
+			const auto source = lang::paddleSource( ocr.paddle );
+			files.emplace_back( QUrl( QString::fromStdString( source.url ) ), target );
+			if ( !source.characters.empty() )
+			{
+				files.emplace_back( QUrl( QString::fromStdString( source.characters ) ), target.chopped( 5 ) + ".txt" );
 			}
 		}
 		return files;
@@ -77,6 +82,13 @@ namespace lexiglance::gui::ocr_install
 	bool paddleInstalled( std::span<const lang::Language* const> languages )
 	{
 		return std::ranges::all_of( paddleFiles( languages ), []( const auto& file ) { return QFile::exists( file.second ); } );
+	}
+
+	bool paddleOutdated( std::span<const lang::Language* const> languages )
+	{
+		const QString models = ocrPath( "paddle" ) + "/";
+		const auto    there  = [&]( std::string_view file ) { return !file.empty() && QFile::exists( models + QString::fromUtf8( file.data(), static_cast<qsizetype>( file.size() ) ) ); };
+		return std::ranges::any_of( languages, [&]( const lang::Language* language ) { return there( language->ocrModels().replaces ) && !there( language->ocrModels().paddleFile() ); } );
 	}
 
 	std::vector<std::pair<QUrl, QString>> toDownload( std::vector<std::pair<QUrl, QString>> files )
@@ -140,8 +152,8 @@ namespace lexiglance::gui::ocr_install
 
 	QByteArray checksum( const QString& name )
 	{
-		// From GitHub's release page, RapidOCR's default_models.yaml and Microsoft's own link: a new version of a file needs
-		// its new checksum here.
+		// From GitHub's release page, RapidOCR's default_models.yaml, Hugging Face and Microsoft's own link: a new version
+		// of a file needs its new checksum here.
 		static const QHash<QString, QByteArray> checksums{
 			{ QStringLiteral( "onnxruntime-win-x64-1.30.0.zip" ), "c6ba983baf5681af108599675d2a89c2d145512d02de28aed0bff177cd0ba949" },
 			{ QStringLiteral( "onnxruntime-win-arm64-1.30.0.zip" ), "e53db8a50b23ae35be901cc93428baf997dc8d420333b097b2eae53d3ea9f2d3" },
@@ -160,6 +172,9 @@ namespace lexiglance::gui::ocr_install
 			{ QStringLiteral( "th_PP-OCRv5_rec_mobile.onnx" ), "de541dd83161c241ff426f7ecfd602a0ba77d686cf3ab9a6c255ea82fd08006e" },
 			{ QStringLiteral( "ta_PP-OCRv5_rec_mobile.onnx" ), "a42448808b7dea87597336f12438935f40353f1949e8360acd9e06b4da21bfe1" },
 			{ QStringLiteral( "te_PP-OCRv5_rec_mobile.onnx" ), "a3690451b50028a09a3316a1274f7c05728151ea3f8fd392696397a7fefcbd92" },
+			{ QStringLiteral( "manga_rec.onnx" ), "5288bd221a9a047c6b7d1ff56bb98de8c875fb613df98ebe8754946448bda540" },
+			{ QStringLiteral( "ppocrv6_dict.txt" ), "4f0f8971ecb95e3a4d278985d6eaac154413e81fda0b4c941db17389580e9e9b" },
+			{ QStringLiteral( "inference.onnx" ), "2a65cb1e61be839195045783d6d85413374232cbaa7c9713a0c163c0ebf76e53" },
 			{ QStringLiteral( "VC_redist.x64.exe" ), "cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b" },
 			{ QStringLiteral( "VC_redist.arm64.exe" ), "5139e1440c3a20b92153a4db561c069a0175aaf76c276c3e5b6f56099edcf4b0" },
 		};

@@ -8,7 +8,8 @@
   "sample_words": ["їжа", "мова"],
   "commons_prefix": "Uk",
   "ocr": {
-    "paddle": "PP-OCRv5/rec/eslav_PP-OCRv5_rec_mobile.onnx",
+    "paddle": "metrika-labs/cyrillic_PP-OCRv6_rec_small.onnx",
+    "replaces": "rec-eslav_PP-OCRv5_rec_mobile.onnx",
     "tesseract": "ukr"
   },
   "distinctive_letters": "іїєґІЇЄҐ",

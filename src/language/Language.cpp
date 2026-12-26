@@ -273,6 +273,21 @@ namespace lexiglance::lang
 		return nullptr;
 	}
 
+	PaddleSource paddleSource( std::string_view model )
+	{
+		// Those from outside RapidOCR's release, at the commit they were measured at.
+		if ( model == "Kellenok/manga_PP-OCRv6_rec_small.onnx" )
+		{
+			const std::string repository = "https://huggingface.co/Kellenok/PP-OCRv6_manga/resolve/d65838996a00ef6b1c73ca3a700d7a8c5fbbef8a/";
+			return { .url = repository + "rec/manga_rec.onnx", .characters = repository + "ppocrv6_dict.txt" };
+		}
+		if ( model == "metrika-labs/cyrillic_PP-OCRv6_rec_small.onnx" )
+		{
+			return { .url = "https://huggingface.co/metrika-labs/PP-OCRv6_small_rec_cyrillic_onnx/resolve/38d4ce346f2308f392bda631ace4046ad977fb67/inference.onnx", .characters = {} };
+		}
+		return { .url = std::string( "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/" ).append( model ), .characters = {} };
+	}
+
 	std::vector<std::string> languagesOffUntilChosen()
 	{
 		std::vector<std::string> codes;

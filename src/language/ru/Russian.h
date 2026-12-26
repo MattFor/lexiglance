@@ -37,7 +37,7 @@ namespace lexiglance::lang::ru
 
 		[[nodiscard]] OcrModels ocrModels() const noexcept override
 		{
-			return { .paddle = "PP-OCRv5/rec/eslav_PP-OCRv5_rec_mobile.onnx", .tesseract = "rus", .tesseract_vertical = {} };
+			return { .paddle = "metrika-labs/cyrillic_PP-OCRv6_rec_small.onnx", .replaces = "rec-eslav_PP-OCRv5_rec_mobile.onnx", .tesseract = "rus", .tesseract_vertical = {} };
 		}
 
 		// Printed Russian mostly writes ё as е, and stressed vowels have precomposed forms.
