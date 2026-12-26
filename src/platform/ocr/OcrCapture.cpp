@@ -511,11 +511,13 @@ namespace lexiglance::platform
 		std::string dumpSymbols( const std::vector<OcrSymbol>& symbols )
 		{
 			std::string out;
+			std::string text;
 			for ( const OcrSymbol& s : symbols )
 			{
-				std::format_to( std::back_inserter( out ), "{}@{},{},{}x{}#{}~{:.0f} ", s.text, s.box.x, s.box.y, s.box.width, s.box.height, s.line, s.confidence );
+				std::format_to( std::back_inserter( out ), "{},{},{}x{}#{}~{:.0f} ", s.box.x, s.box.y, s.box.width, s.box.height, s.line, s.confidence );
+				text.append( s.text );
 			}
-			return out;
+			return out + "«" + text + "»";
 		}
 
 		Rect unite( const Rect& a, const Rect& b )
@@ -3674,7 +3676,7 @@ namespace lexiglance::platform
 				if ( log::enabled( log::Level::Debug ) )
 				{
 					const std::string_view placed = recognition.words ? "word" : ( plausible ? "character" : "evenly split" );
-					log::debug( "ocr: line «{}» ({} boxes), reading from #{}: «{}»", sentence, placed, start, text );
+					log::debug( "ocr: line of {} boxes, reading from #{}: «{}» in «{}»", placed, start, text, sentence );
 				}
 
 				// How sure Tesseract was of what is looked up; marks recovered from the ink and spaces carry no confidence of

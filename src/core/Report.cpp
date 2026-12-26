@@ -57,6 +57,20 @@ namespace lexiglance::report
 			return line.size() < text.size() ? line + "…" : line;
 		}
 
+		// The health report's checks. Two of them can quote what was looked up: the last lookup, and the log's problems.
+		std::vector<health::Check> checksOf( const json::Value& report )
+		{
+			auto checks = health::read( report );
+			for ( health::Check& check : checks )
+			{
+				if ( check.id == "last-capture" || check.id == "log" )
+				{
+					check.detail = withoutScreenText( check.detail );
+				}
+			}
+			return checks;
+		}
+
 		std::string percentEncoded( std::string_view text )
 		{
 			std::string out;
@@ -247,6 +261,31 @@ namespace lexiglance::report
 		return text;
 	}
 
+	std::string withoutScreenText( std::string_view text )
+	{
+		constexpr std::string_view opening = "«";
+		constexpr std::string_view closing = "»";
+		std::string                out;
+		while ( true )
+		{
+			const auto from = text.find( opening );
+			if ( from == std::string_view::npos )
+			{
+				return out.append( text );
+			}
+			out.append( text.substr( 0, from ) ).append( "«…»" );
+			// To the last » of the line, as the text may hold some of its own; text of several lines ends in a later one.
+			std::size_t line = from;
+			std::size_t to   = 0;
+			do
+			{
+				line = std::min( text.find( '\n', line + 1 ), text.size() );
+				to   = text.substr( from, line - from ).rfind( closing );
+			} while ( to == std::string_view::npos && line < text.size() );
+			text.remove_prefix( to == std::string_view::npos ? text.size() : from + to + closing.size() );
+		}
+	}
+
 	std::vector<std::string> tail( const std::filesystem::path& file, std::size_t count )
 	{
 		std::ifstream           in( file, std::ios::binary );
@@ -295,7 +334,7 @@ namespace lexiglance::report
 		}
 		if ( input.health != nullptr )
 		{
-			const auto checks   = health::read( *input.health );
+			const auto checks   = checksOf( *input.health );
 			const auto errors   = std::ranges::count( checks, health::Severity::Error, &health::Check::status );
 			const auto warnings = std::ranges::count( checks, health::Severity::Warning, &health::Check::status );
 			lines.push_back( std::format( "Health: {} errors, {} warnings", errors, warnings ) );
@@ -321,7 +360,12 @@ namespace lexiglance::report
 			}
 		};
 		add_json( input.status, "status.json", "The daemon's status: versions, backend, text capture, scale" );
-		add_json( input.health, "health.json", "The health report" );
+		if ( input.health != nullptr )
+		{
+			json::Writer checks;
+			health::write( checks, checksOf( *input.health ) );
+			out.push_back( { .name = "health.json", .title = "The health report", .contents = withoutHome( checks.take() ) + "\n" } );
+		}
 
 		if ( std::filesystem::is_regular_file( paths::configFile() ) )
 		{
@@ -343,7 +387,7 @@ namespace lexiglance::report
 			const auto lines = tail( paths::stateDir() / file, input.log_lines );
 			if ( !lines.empty() )
 			{
-				out.push_back( { .name = file, .title = std::format( "{} (the last {} lines)", title, lines.size() ), .contents = withoutHome( join( lines, "\n" ) ) + "\n" } );
+				out.push_back( { .name = file, .title = std::format( "{}, without the text read (the last {} lines)", title, lines.size() ), .contents = withoutHome( withoutScreenText( join( lines, "\n" ) ) ) + "\n" } );
 			}
 		};
 		add_log( "daemon.log", "The daemon's log" );

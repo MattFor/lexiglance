@@ -29,16 +29,17 @@ The report holds:
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `report.txt`       | what happened, and the summary: versions, system (OS, desktop, X11 or Wayland), backend, text capture, scale, languages, dictionaries, the health report's errors and warnings |
 | `status.json`      | the daemon's status (versions, backend, capture methods and what is missing, scale, theme)                                                                                     |
-| `health.json`      | the health report, the last lookup on screen among it                                                                                                                          |
+| `health.json`      | the health report, the last lookup on screen among it (without its text)                                                                                                       |
 | `config.json`      | the settings, with the AnkiConnect key, passwords in addresses and secret URL parameters removed                                                                               |
 | `dictionaries.txt` | the installed dictionaries' names, kinds and languages, not their contents                                                                                                     |
-| `daemon.log`       | the last 1500 lines of the daemon's log (each lookup on screen is a line in it)                                                                                                |
+| `daemon.log`       | the last 1500 lines of the daemon's log (each lookup on screen is a line in it), with the text read written as `«…»`                                                           |
 | `application.log`  | the last 1500 lines of the settings application's log                                                                                                                          |
-| `traces.jsonl`     | the Developer page's trace (the text read at each lookup, where, in which window, the timings), only when ticked                                                                                                                       |
+| `traces.jsonl`     | the Developer page's trace (the text read at each lookup, where, in which window, the timings), only when ticked                                                               |
 | `popup.png`        | the latest popup, when ticked                                                                                                                                                  |
 
 Your home folder is written as `~` throughout. `src/core/Report.cpp` builds all of it; `tests/TestReport.cpp` checks
-that no secret gets through.
+that no secret gets through. A log line writes text from the screen between `«` and `»`, which is what the
+report takes out.
 
 ## Developer mode
 

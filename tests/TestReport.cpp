@@ -87,6 +87,38 @@ namespace
 		setEnvironment( "LEXIGLANCE_HOME", home_before );
 	} );
 
+	// The logs quote what was read off the screen and searched for, which can be anything.
+	const lg::test::Registrar report_screen_text( "a problem report holds no text read off the screen", [] {
+		const std::string home_before = environment( "LEXIGLANCE_HOME" );
+		const auto        home        = lg::test::scratch( "report-text" );
+		setEnvironment( "LEXIGLANCE_HOME", home.string() );
+		std::filesystem::create_directories( home / "state" );
+		std::ofstream( home / "state" / "daemon.log" ) << "[info] lookup: «hunter2» read through OCR in 12 ms: 0 entries at 10,20 in kitty\n"
+		                                               << "[debug] ocr: line of 3 boxes, reading from #1: «a «hunter2» b» in «x\nhunter2» hunter2»\n"
+		                                               << "[warn] audio: «hunter2» not played: No audio for this word\n"
+		                                               << "[info] cut off: «hunter2\n";
+		std::ofstream( home / "state" / "application.log" ) << "[warn] cannot show «hunter2» now\n";
+		const auto health = lg::json::Document::parse( R"({"checks":[{"id":"last-capture","title":"Last lookup","status":"info","detail":"«say \"hunter2\"» read through OCR (at 1,2), 5 s ago."},{"id":"log","title":"Recent problems","status":"warning","detail":"One problem. Latest: audio: «hunter2» not played."},{"id":"capture","title":"OCR","status":"warning","detail":"Test reading: Japanese «猫»"}]})" );
+		if ( !lg::test::expect( health.has_value() ) )
+		{
+			return;
+		}
+		const lg::report::Input input{ .what = "«It» stopped", .program = "test", .health = &health->root() };
+		std::string             all;
+		for ( const auto& part : lg::report::parts( input ) )
+		{
+			lg::test::expect( !part.contents.contains( "hunter2" ) );
+			all += part.contents;
+		}
+		lg::test::expect( !lg::report::summary( input ).contains( "hunter2" ) );
+		// The rest of each line, a test reading and what the person wrote stay.
+		for ( const std::string_view kept : { "lookup: «…» read through OCR in 12 ms: 0 entries at 10,20 in kitty", "ocr: line of 3 boxes, reading from #1: «…»", "audio: «…» not played: No audio", "cannot show «…» now", "cut off: «…»", "«…» read through OCR (at 1,2), 5 s ago.", "Japanese «猫»", "«It» stopped" } )
+		{
+			lg::test::expect( all.contains( kept ) );
+		}
+		setEnvironment( "LEXIGLANCE_HOME", home_before );
+	} );
+
 	const lg::test::Registrar report_helpers( "a report names no home folder, keeps the end of a log and fits the issue link", [] {
 #ifdef _WIN32
 		const std::string home = environment( "USERPROFILE" );

@@ -1008,11 +1008,11 @@ namespace lexiglance::daemon
 			const auto took   = std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - started );
 			if ( played )
 			{
-				log::info( "audio: played {} in {} ms", term.expression, took.count() );
+				log::info( "audio: played «{}» in {} ms", term.expression, took.count() );
 				stats_.recordAudio();
 				return;
 			}
-			log::warn( "audio: {} not played: {}", term.expression, played.error().message );
+			log::warn( "audio: «{}» not played: {}", term.expression, played.error().message );
 			if ( report )
 			{
 				backend_->post( [this, message = played.error().message] { backend_->showBadge( message, std::chrono::milliseconds( 1800 ) ); } );
@@ -1062,7 +1062,7 @@ namespace lexiglance::daemon
 			std::string message = added ? std::string( "Added to Anki ✓" ) : added.error().message;
 			if ( added )
 			{
-				log::info( "anki: added {} to {} ({})", term.expression, cfg->anki.deck, cfg->anki.model );
+				log::info( "anki: added «{}» to {} ({})", term.expression, cfg->anki.deck, cfg->anki.model );
 				stats_.recordAnki();
 			}
 			else

@@ -53,6 +53,9 @@ namespace lexiglance::report
 	// `text` with the home folder written as ~, so paths and log lines do not name the person.
 	[[nodiscard]] std::string withoutHome( std::string text );
 
+	// `text` without what was read off the screen or searched for, which log lines write between « and ».
+	[[nodiscard]] std::string withoutScreenText( std::string_view text );
+
 	// The last `count` lines of a text file, oldest first.
 	[[nodiscard]] std::vector<std::string> tail( const std::filesystem::path& file, std::size_t count );
 
@@ -61,7 +64,7 @@ namespace lexiglance::report
 	[[nodiscard]] std::string summary( const Input& input );
 
 	// The report's files: what happened with the summary, the daemon's status and health report, the settings, the
-	// dictionaries (names and languages, not their contents) and the end of each log.
+	// dictionaries (names and languages, not their contents) and the end of each log without the text read.
 	[[nodiscard]] std::vector<Part> parts( const Input& input );
 
 	// GitHub's new issue form for bug reports, filled in; under 7 KB, so every browser opens it.

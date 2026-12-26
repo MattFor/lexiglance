@@ -370,7 +370,7 @@ namespace
 			if ( !( updated || making_way ) || waited >= 40 )
 			{
 				const QString request = query.isEmpty() ? QStringLiteral( "show %1\n" ).arg( page ) : QStringLiteral( "find %1\n" ).arg( query );
-				lexiglance::log::info( "another settings window is open: asked it to {}", request.trimmed().toStdString() );
+				lexiglance::log::info( "another settings window is open: asked it to come forward" );
 #ifdef _WIN32
 				// This start is what the user just did: the window asked to come forward may, rather than flash in the
 				// taskbar.
