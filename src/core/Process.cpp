@@ -801,7 +801,7 @@ namespace lexiglance::process
 			{
 				end += std::wcslen( end ) + 1;
 			}
-			block.assign( own, end );
+			block.assign( own, static_cast<std::size_t>( end - own ) );
 			FreeEnvironmentStringsW( own );
 		}
 		for ( const std::string& variable : environment )
