@@ -46,6 +46,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
 // The settings application's parts, off screen and in a home of their own, with a daemon of the test's.
 namespace
@@ -109,6 +110,7 @@ namespace
 			return;
 		}
 		QLocalSocket* daemon = nullptr;
+		QByteArray    held;
 		QObject::connect( &server, &QLocalServer::newConnection, &server, [&] {
 			daemon = server.nextPendingConnection();
 			QObject::connect( daemon, &QLocalSocket::readyRead, daemon, [&] {
@@ -124,7 +126,8 @@ namespace
 					}
 					else if ( method == "dictionaries.sort" )
 					{
-						answer = lg::ipc::response( id, R"({"order":[)" + dictionary + "]}" );
+						held = QByteArray::fromStdString( lg::ipc::response( id, R"({"order":[)" + dictionary + "]}" ) );
+						continue;
 					}
 					else if ( method == "dictionaries.remove" )
 					{
@@ -164,9 +167,15 @@ namespace
 		// The questions and errors, each answered as soon as it shows: yes to Remove, no to Sort.
 		QStringList asked;
 		QTimer      answer;
-		QObject::connect( &answer, &QTimer::timeout, &answer, [&asked] {
+		QObject::connect( &answer, &QTimer::timeout, &answer, [&] {
 			if ( auto* box = dynamic_cast<QMessageBox*>( QApplication::activeModalWidget() ); box != nullptr )
 			{
+				// The order for Sort arrives while the error of Remove shows.
+				if ( !held.isEmpty() )
+				{
+					daemon->write( std::exchange( held, {} ) );
+					return;
+				}
 				asked << shown( box->text() ) + shown( box->informativeText() );
 				const auto buttons = box->standardButtons();
 				box->button( buttons.testFlag( QMessageBox::No ) ? QMessageBox::Yes : buttons.testFlag( QMessageBox::Cancel ) ? QMessageBox::Cancel

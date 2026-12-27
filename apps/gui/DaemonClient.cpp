@@ -115,46 +115,50 @@ namespace lexiglance::gui
 
 	void DaemonClient::read()
 	{
-		const QByteArray data = socket_->readAll();
-		bytes_received_ += static_cast<std::uint64_t>( data.size() );
-		buffer_.append( std::string_view( data.constData(), static_cast<std::size_t>( data.size() ) ) );
-		if ( buffer_.overflowed() )
+		// Again after each round: an answer can open a dialog, and Qt does not report what arrives while it is open.
+		while ( socket_->bytesAvailable() > 0 )
 		{
-			socket_->abort();
-			return;
-		}
-
-		while ( auto line = buffer_.next() )
-		{
-			auto message = json::Document::parse( std::move( *line ) );
-			if ( !message )
+			const QByteArray data = socket_->readAll();
+			bytes_received_ += static_cast<std::uint64_t>( data.size() );
+			buffer_.append( std::string_view( data.constData(), static_cast<std::size_t>( data.size() ) ) );
+			if ( buffer_.overflowed() )
 			{
-				continue;
+				socket_->abort();
+				return;
 			}
-			const json::Value& root = message->root();
-			if ( const auto* name = root.find( "event" ); name != nullptr )
+
+			while ( auto line = buffer_.next() )
 			{
-				for ( const auto& handler : event_handlers_ )
+				auto message = json::Document::parse( std::move( *line ) );
+				if ( !message )
 				{
-					handler( name->asString(), root["params"] );
+					continue;
 				}
-				continue;
-			}
+				const json::Value& root = message->root();
+				if ( const auto* name = root.find( "event" ); name != nullptr )
+				{
+					for ( const auto& handler : event_handlers_ )
+					{
+						handler( name->asString(), root["params"] );
+					}
+					continue;
+				}
 
-			const auto it = pending_.find( root["id"].asInt( -1 ) );
-			if ( it == pending_.end() )
-			{
-				continue;
-			}
-			const Reply reply = std::move( it->second );
-			pending_.erase( it );
-			if ( const auto* error = root.find( "error" ); error != nullptr )
-			{
-				reply( nullptr, qs( ( *error )["message"].asString( "request failed" ) ) );
-			}
-			else
-			{
-				reply( &root["result"], {} );
+				const auto it = pending_.find( root["id"].asInt( -1 ) );
+				if ( it == pending_.end() )
+				{
+					continue;
+				}
+				const Reply reply = std::move( it->second );
+				pending_.erase( it );
+				if ( const auto* error = root.find( "error" ); error != nullptr )
+				{
+					reply( nullptr, qs( ( *error )["message"].asString( "request failed" ) ) );
+				}
+				else
+				{
+					reply( &root["result"], {} );
+				}
 			}
 		}
 	}
