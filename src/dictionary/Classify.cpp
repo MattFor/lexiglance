@@ -1,6 +1,7 @@
 #include <lexiglance/dictionary/Classify.h>
 
 #include <lexiglance/core/Json.h>
+#include <lexiglance/core/MappedFile.h>
 #include <lexiglance/core/Utf8.h>
 #include <lexiglance/dictionary/Dictionary.h>
 #include <lexiglance/language/Language.h>
@@ -221,10 +222,18 @@ namespace lexiglance::dict
 		std::vector<std::string_view> headwords;
 		const auto                    sample = [&]( const auto& records ) {
 			const std::size_t step = std::max<std::size_t>( 1, records.size() / 64 );
+			ReadAhead         pages;
+			for ( std::size_t i = 0; i < records.size(); i += step )
+			{
+				pages.add( records.subspan( i, 1 ) );
+			}
+			pages.start();
 			for ( std::size_t i = 0; i < records.size(); i += step )
 			{
 				headwords.push_back( dictionary.string( records[i].expression ) );
+				pages.add( std::span( headwords.back() ) );
 			}
+			pages.start();
 		};
 		// Frequency and pitch lists by the words they rank.
 		dictionary.terms().empty() ? sample( dictionary.meta() ) : sample( dictionary.terms() );
