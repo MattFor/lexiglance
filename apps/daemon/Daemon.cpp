@@ -361,6 +361,11 @@ namespace lexiglance::daemon
 		// Whatever was counted since the last write is kept.
 		stats_.save();
 		log::setTap( {} );
+		// Requests being worked on end with the socket, and may be waiting for a translation.
+		if ( translation_ )
+		{
+			translation_->stop();
+		}
 		// The socket goes first: a new daemon can take over at once, and no request reaches a half torn down one.
 		ipc_.stop();
 #ifndef _WIN32

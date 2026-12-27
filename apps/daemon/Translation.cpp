@@ -132,6 +132,7 @@ namespace lexiglance::daemon
 
 	TranslationService::~TranslationService()
 	{
+		stop();
 		thread_.request_stop();
 		wake_.notify_all();
 	}
@@ -181,7 +182,7 @@ namespace lexiglance::daemon
 			const std::scoped_lock lock( mutex_ );
 			jobs_.emplace_back( [this, &language, text = std::move( text ), promise] {
 				last_used_ = std::chrono::steady_clock::now();
-				promise->set_value( translate( language, text, {} ) );
+				promise->set_value( translate( language, text, [this] { return stopping_.load(); } ) );
 			} );
 		}
 		wake_.notify_all();
@@ -478,7 +479,7 @@ namespace lexiglance::daemon
 			const auto started    = std::chrono::steady_clock::now();
 			auto       translated = translate( *request->language, request->text, [&] {
 				const std::scoped_lock lock( mutex_ );
-				return dropped = dropped || pending_.has_value();
+				return dropped = dropped || stopping_ || pending_.has_value();
 			} );
 			const auto took       = std::chrono::duration_cast<std::chrono::microseconds>( std::chrono::steady_clock::now() - started );
 			if ( dropped && !translated )
@@ -486,7 +487,7 @@ namespace lexiglance::daemon
 				log::debug( "translation: given up after {} ms for a newer text", took.count() / 1000 );
 				const std::scoped_lock lock( mutex_ );
 				// Asked for again just now, in place of that newer text: translated after all.
-				if ( !pending_ )
+				if ( !pending_ && !stopping_ )
 				{
 					pending_ = std::move( active_ );
 				}
@@ -536,6 +537,7 @@ namespace lexiglance::daemon
 			const std::scoped_lock lock( mutex_ );
 			jobs_.emplace_back( [this, with_model, promise, engine = engine_] {
 				std::vector<Outcome> outcomes;
+				const auto           given_up = [this] { return stopping_.load(); };
 				for ( const lang::Language* language : with_model )
 				{
 					const bool covered = ChatModel::covers( engine, *language );
@@ -548,10 +550,10 @@ namespace lexiglance::daemon
 					const auto translated = [&]() -> Result<std::string> {
 						if ( covered )
 						{
-							return chat_.translate( *language, language->exampleSentence(), {} );
+							return chat_.translate( *language, language->exampleSentence(), given_up );
 						}
 						auto loaded = model( *language );
-						return loaded ? ( *loaded )->translate( language->exampleSentence() ) : Result<std::string>( std::unexpected( loaded.error() ) );
+						return loaded ? ( *loaded )->translate( language->exampleSentence(), given_up ) : Result<std::string>( std::unexpected( loaded.error() ) );
 					}();
 					const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - started ).count();
 					if ( translated && !translated->empty() )

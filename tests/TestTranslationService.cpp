@@ -239,6 +239,38 @@ namespace
 		test::expectEqual( service.cached( *xx, "книга" ).value_or( "" ), std::string( "book" ) );
 	} );
 
+	const test::Registrar translation_quits( "quitting does not wait for a translation", [] {
+		const auto xx = withoutModel();
+		for ( const bool waited_for : { false, true } )
+		{
+			const Server server( "книга" );
+			if ( !server.reachable() )
+			{
+				return;
+			}
+			auto service = std::make_unique<daemon::TranslationService>( []( std::uint64_t, lg::Result<std::string>, std::chrono::microseconds ) {} );
+			service->setEngine( server.settings );
+			std::future<lg::Result<std::string>> answer;
+			if ( waited_for )
+			{
+				answer = std::async( std::launch::async, [&] { return service->translateNow( *xx, "книга", std::chrono::seconds( 50 ) ); } );
+			}
+			else
+			{
+				service->request( 1, *xx, "книга" );
+			}
+			server.wait();
+			const auto started = std::chrono::steady_clock::now();
+			service->stop();
+			if ( waited_for )
+			{
+				test::expect( !answer.get().has_value() );
+			}
+			service.reset();
+			test::expect( std::chrono::steady_clock::now() - started < std::chrono::seconds( 20 ) );
+		}
+	} );
+
 	const test::Registrar translation_applies( "lookups do not wait for the model that new settings end", [] {
 		const auto xx    = withoutModel();
 		bool       quick = false;

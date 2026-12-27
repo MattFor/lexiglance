@@ -10,6 +10,7 @@
 #include <lexiglance/language/Language.h>
 #include <lexiglance/translate/Model.h>
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -86,6 +87,12 @@ namespace lexiglance::daemon
 		TranslationService( TranslationService&& )                 = delete;
 		TranslationService& operator=( TranslationService&& )      = delete;
 
+		// Gives up what is being translated and all that is asked for from now on: whoever waits for it waits no longer.
+		void stop() noexcept
+		{
+			stopping_ = true;
+		}
+
 		// A translation already made of `text`, if there is one.
 		[[nodiscard]] std::optional<std::string> cached( const lang::Language& language, std::string_view text );
 
@@ -148,7 +155,8 @@ namespace lexiglance::daemon
 		// The request being translated.
 		std::optional<Request> active_;
 		std::deque<Task>       jobs_;
-		bool                   reload_ = false;
+		bool                   reload_   = false;
+		std::atomic<bool>      stopping_ = false;
 		// A warm() waiting to be done: the scans of a key held down ask again and again.
 		bool warming_ = false;
 		// A loaded model, which weights it came from (a language given the others is loaded afresh) and when it last
