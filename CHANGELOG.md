@@ -75,6 +75,7 @@
   rights as soon as it starts. It loads no library and starts no program from a folder that other programs can change.
 - **Run as administrator** is turned off once by this update when an older version turned it on. Health says so, and
   turning it on again takes one Windows prompt. Windows also asks again after each update.
+- While Lexiglance runs as administrator, other programs are not told what is looked up over a program that also does.
 - After an import, only a file that Lexiglance itself put there for the import is deleted.
 - While Lexiglance runs as administrator, developer mode is off, and keys typed into a program that runs as
   administrator are not recorded.
