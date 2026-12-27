@@ -91,6 +91,13 @@ namespace
 		test::expect( !lg::lang::parseLanguage( R"({"code": "xx", "script": ["0061-007A"], "spellings": {"a": "b"}})" ).has_value() );
 		test::expect( !lg::lang::parseLanguage( R"({"code": "xx", "script": ["0400"], "rules": [{"inflected": "a", "dictionary": "b", "class": "nonsense"}]})" ).has_value() );
 		test::expect( !lg::lang::parseLanguage( "not json" ).has_value() );
+		// Thousands of spellings would make a lookup take minutes.
+		std::string many;
+		for ( int i = 0; i < 33; ++i )
+		{
+			many.append( std::format( R"({}"a{:02}": "b")", i == 0 ? "" : ", ", i ) );
+		}
+		test::expect( !lg::lang::parseLanguage( std::format( R"({{"code": "xx", "script": ["0061-007A"], "spellings": {{{}}}}})", many ) ).has_value() );
 	} );
 
 	const test::Registrar builtin_language_files( "the built-in languages and their dictionaries", [] {

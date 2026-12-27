@@ -27,6 +27,9 @@ namespace lexiglance::lang
 		// Rules for the text as written (bits 24-31 are the deinflector's), unless they name the class they follow.
 		constexpr std::uint32_t surface = 1U << 31U;
 
+		// Every lookup spells its text once for each of them, going through all of them each time.
+		constexpr std::size_t max_spellings = 32;
+
 		// "0400-04FF" or "3005", in hexadecimal.
 		std::optional<std::pair<char32_t, char32_t>> codeRange( std::string_view text )
 		{
@@ -225,6 +228,10 @@ namespace lexiglance::lang
 					return fail( R"({}: a spelling turns several letters into one, not "{}" into "{}")", code, spelling.key, spelling.value.asString() );
 				}
 				language->spellings_.push_back( { .letters = std::move( letters ), .letter = letter.front() } );
+			}
+			if ( language->spellings_.size() > max_spellings )
+			{
+				return fail( R"({}: it has {} "spellings", and {} at most are allowed)", code, language->spellings_.size(), max_spellings );
 			}
 
 			for ( const json::Value& word : root["sample_words"].items() )
