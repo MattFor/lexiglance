@@ -924,6 +924,10 @@ namespace lexiglance::lang::addon
 			auto used = modelPaths( *language );
 			// Or the older one, until its own is downloaded.
 			used.push_back( paths::ocrDir() / "paddle" / language->ocrModels().replaces );
+			for ( const TranslationModel& older : language->translationModel().replaces )
+			{
+				used.push_back( paths::translationDir() / older.directory() );
+			}
 			// Not by name: Windows and macOS take one in other capitals for the same file.
 			std::erase_if( models, [&]( const fs::path& model ) {
 				return std::ranges::any_of( used, [&]( const fs::path& other ) {

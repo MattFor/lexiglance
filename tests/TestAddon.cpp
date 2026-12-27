@@ -250,7 +250,10 @@ namespace
 		const auto best  = write( lg::paths::ocrDir() / "best" / "kat.traineddata", "x" );
 		const auto file  = write( home.folder / "mine.json", R"({"code":"be","script":["0400-052F"],"ocr":{"paddle":"PP-OCRv5/rec/eslav_PP-OCRv5_rec_mobile.onnx"}})" );
 		const auto other = write( home.folder / "other.json", R"({"code":"ka","script":["10A0-10FF"],"ocr":{"paddle":"x/ka.onnx","tesseract":"kat"}})" );
-		for ( const auto& path : { file, other } )
+		// The model Japanese had before translates until its own is downloaded.
+		const auto older = write( lg::paths::translationDir() / "opus-mt-ja-en" / "config.json", "{}" );
+		const auto third = write( home.folder / "third.json", R"({"code":"ain","script":["30A0-30FF"],"translation":{"model":"Xenova/opus-mt-ja-en"}})" );
+		for ( const auto& path : { file, other, third } )
 		{
 			auto opened = addon::Addon::open( path );
 			test::expect( opened && opened->contents().downloads.size() == 1 && opened->install().has_value() );
@@ -261,6 +264,7 @@ namespace
 		}
 		// Russian reads with the first; nobody with the others.
 		test::expect( fs::exists( eslav ) && !fs::exists( extra ) && !fs::exists( best ) );
+		test::expect( fs::exists( older ) );
 	} );
 
 	const test::Registrar add_on_folders( "removing a language keeps the language models beside its own", [] {
