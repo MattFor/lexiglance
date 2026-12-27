@@ -35,6 +35,9 @@ namespace lexiglance::gui
 	namespace
 	{
 
+		// Room for the highlight on both backgrounds.
+		constexpr int preview_minimum_width = 400;
+
 		QSpinBox* spin( int min, int max, const QString& suffix = QString(), const QString& special = QString() )
 		{
 			auto* box = new QSpinBox();
@@ -356,6 +359,7 @@ namespace lexiglance::gui
 		preview_column->setContentsMargins( 12, 20, 12, 20 );
 		preview_column->addWidget( new QLabel( tr( "<b>Live preview</b>" ) ) );
 		preview_text_->setPlaceholderText( tr( "Word to preview (empty: one from the dictionaries)" ) );
+		preview_text_->setMaximumWidth( 440 );
 		preview_column->addWidget( preview_text_ );
 		highlight_preview_->setAlignment( Qt::AlignLeft | Qt::AlignTop );
 		highlight_preview_->setToolTip( tr( "The highlight on a light and a dark background" ) );
@@ -367,13 +371,15 @@ namespace lexiglance::gui
 		preview_scroll_->setWidget( preview_ );
 		preview_scroll_->setWidgetResizable( true );
 		preview_scroll_->setFrameShape( QFrame::NoFrame );
-		preview_scroll_->setMinimumWidth( 440 );
+		preview_scroll_->setMinimumWidth( preview_minimum_width );
+		preview_scroll_->setMaximumWidth( 440 );
 		preview_column->addWidget( preview_scroll_, 1 );
 
 		auto* outer = new QHBoxLayout( this );
 		outer->setContentsMargins( 0, 0, 0, 0 );
 		outer->addWidget( scroll, 1 );
-		outer->addLayout( preview_column, 0 );
+		// The preview takes its full width first and gives way in a narrow window.
+		outer->addLayout( preview_column, 1000 );
 
 		preview_timer_->setSingleShot( true );
 		preview_timer_->setInterval( 150 );
@@ -679,8 +685,10 @@ namespace lexiglance::gui
 			preview_->setPixmap( image );
 			// The column is as wide as the popup and its scroll bar, so nothing is left over beside it, and the word to
 			// preview ends where the previews do.
-			const int width = static_cast<int>( image.deviceIndependentSize().width() );
-			preview_scroll_->setFixedWidth( width + preview_scroll_->verticalScrollBar()->sizeHint().width() );
+			const int width  = static_cast<int>( image.deviceIndependentSize().width() );
+			const int column = width + preview_scroll_->verticalScrollBar()->sizeHint().width();
+			preview_scroll_->setMinimumWidth( std::min( column, preview_minimum_width ) );
+			preview_scroll_->setMaximumWidth( column );
 			preview_text_->setMaximumWidth( width );
 		} );
 		client().call( "highlight.preview", request, [this]( const json::Value* result, const QString& ) {
