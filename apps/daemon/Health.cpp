@@ -6,6 +6,7 @@
 #include <lexiglance/core/Paths.h>
 #include <lexiglance/core/Process.h>
 #include <lexiglance/core/Report.h>
+#include <lexiglance/core/Text.h>
 #include <lexiglance/core/Version.h>
 #include <lexiglance/dictionary/Classify.h>
 #include <lexiglance/language/Language.h>
@@ -37,23 +38,25 @@ namespace lexiglance::daemon
 		using Clock = std::chrono::steady_clock;
 		using health::Check;
 		using health::Severity;
+		using text::both;
+		using text::joined;
 
-		std::string readableDuration( std::chrono::seconds time )
+		text::Both readableDuration( std::chrono::seconds time )
 		{
 			const auto s = time.count();
 			if ( s < 60 )
 			{
-				return std::format( "{} s", s );
+				return both( "{} s", s );
 			}
 			if ( s < 3600 )
 			{
-				return std::format( "{} min", s / 60 );
+				return both( "{} min", s / 60 );
 			}
 			if ( s < 86400 )
 			{
-				return std::format( "{} h {} min", s / 3600, ( s % 3600 ) / 60 );
+				return both( "{} h {} min", s / 3600, ( s % 3600 ) / 60 );
 			}
-			return std::format( "{} days {} h", s / 86400, ( s % 86400 ) / 3600 );
+			return both( "{} d {} h", s / 86400, ( s % 86400 ) / 3600 );
 		}
 
 		std::chrono::milliseconds busyFor( const std::atomic<Clock::rep>& since )
@@ -89,20 +92,6 @@ namespace lexiglance::daemon
 			}
 		}
 
-		std::string joined( const auto& items, std::string_view separator )
-		{
-			std::string out;
-			for ( const auto& item : items )
-			{
-				if ( !out.empty() )
-				{
-					out.append( separator );
-				}
-				out.append( std::format( "{}", item ) );
-			}
-			return out;
-		}
-
 		bool directoryWritable( const std::filesystem::path& directory )
 		{
 			std::error_code ec;
@@ -123,33 +112,33 @@ namespace lexiglance::daemon
 
 		void appendEnabledLanguages( std::vector<health::Check>& checks, const config::Config& cfg )
 		{
-			Check                    check{ .id = "languages", .title = "Languages" };
-			const auto               enabled = lang::enabledLanguages( cfg.disabled_languages );
-			std::vector<std::string> names;
+			Check                   check{ .id = "languages", .title = both( "Languages" ) };
+			const auto              enabled = lang::enabledLanguages( cfg.disabled_languages );
+			std::vector<text::Both> names;
 			names.reserve( enabled.size() );
 			for ( const lang::Language* language : enabled )
 			{
-				names.emplace_back( language->name() );
+				names.push_back( text::known( language->name() ) );
 			}
 			if ( enabled.empty() )
 			{
 				check.status = Severity::Error;
-				check.detail = "All languages are turned off, so Lexiglance can't recognise any text. Turn at least one on in Scanning.";
+				check.detail = both( "All languages are turned off, so Lexiglance can't recognise any text. Turn at least one on in Scanning." );
 				check.fix    = "open-scanning";
 			}
 			else
 			{
-				check.detail = std::format( "{} on: {}.", names.size() == 1 ? "One language" : std::format( "{} languages", names.size() ), joined( names, ", " ) );
+				check.detail = both( "Languages turned on ({}): {}.", names.size(), joined( names, ", " ) );
 				if ( !cfg.language.empty() && std::ranges::none_of( enabled, [&]( const lang::Language* language ) { return language->code() == cfg.language; } ) )
 				{
 					check.status = Severity::Warning;
 					if ( const lang::Language* preferred = lang::findLanguage( cfg.language ) )
 					{
-						check.detail += std::format( " The preferred language, {}, is turned off.", preferred->name() );
+						check.detail.add( both( "The preferred language, {}, is turned off.", text::known( preferred->name() ) ) );
 					}
 					else
 					{
-						check.detail += std::format( " The preferred language code \"{}\" is unknown or turned off.", cfg.language );
+						check.detail.add( both( "The preferred language code \"{}\" is unknown or turned off.", cfg.language ) );
 					}
 					check.fix = "open-scanning";
 				}
@@ -170,11 +159,11 @@ namespace lexiglance::daemon
 #else
 			const int pid = ::getpid();
 #endif
-			check.detail = std::format( "Version {}, pid {}, running for {} ({}).", version, pid, readableDuration( uptime ), process::executable().string() );
+			check.detail = both( "Version {}, pid {}, running for {} ({}).", version, pid, readableDuration( uptime ), process::executable().string() );
 			if ( process::executableReplaced() )
 			{
 				check.status = Severity::Warning;
-				check.detail += " The program changed on disk after it started (an update or a rebuild). Restart it to run the new version.";
+				check.detail.add( both( "The program changed on disk after it started (an update or a rebuild). Restart it to run the new version." ) );
 				check.fix = "restart";
 			}
 			checks.push_back( std::move( check ) );
@@ -186,15 +175,9 @@ namespace lexiglance::daemon
 		{
 			checks.push_back(
 					{ .id     = "instances",
-					  .title  = "Other copies of Lexiglance",
+					  .title  = both( "Other copies of Lexiglance" ),
 					  .status = Severity::Warning,
-					  .detail = std::format(
-							  "{} more {} running (pid {}), with {} own settings and popups. Quit any you don't use.",
-							  others.size(),
-							  others.size() == 1 ? "copy of Lexiglance is" : "copies of Lexiglance are",
-							  joined( others, ", " ),
-							  others.size() == 1 ? "its" : "their"
-					  ) }
+					  .detail = both( "Other copies of Lexiglance running: {} (pid {}). Each has its own settings and popups. Quit those not in use.", others.size(), joined( others, ", " ) ) }
 			);
 		}
 
@@ -202,14 +185,14 @@ namespace lexiglance::daemon
 			const std::scoped_lock lock( problems_mutex_ );
 			for ( const auto& [problem, fix] : startup_problems_ )
 			{
-				checks.push_back( { .id = "startup", .title = "Start-up", .status = Severity::Error, .detail = problem, .fix = fix } );
+				checks.push_back( { .id = "startup", .title = both( "Start-up" ), .status = Severity::Error, .detail = problem, .fix = fix } );
 			}
 		}
 
 		if ( cfg.paused )
 		{
 			checks.push_back(
-					{ .id = "paused", .title = "Scanning", .status = Severity::Warning, .detail = "Scanning is paused, so holding the trigger does nothing.", .fix = "resume" }
+					{ .id = "paused", .title = both( "Scanning" ), .status = Severity::Warning, .detail = both( "Scanning is paused, so holding the trigger does nothing." ), .fix = "resume" }
 			);
 		}
 
@@ -217,17 +200,17 @@ namespace lexiglance::daemon
 		if ( !backend_ )
 		{
 #ifdef _WIN32
-			constexpr std::string_view desktop = "the Windows desktop";
+			constexpr std::string_view desktop = "Windows";
 #elifdef __APPLE__
-			constexpr std::string_view desktop = "the macOS desktop";
+			constexpr std::string_view desktop = "macOS";
 #else
-			constexpr std::string_view desktop = "the desktop (X11)";
+			constexpr std::string_view desktop = "X11";
 #endif
 			checks.push_back(
 					{ .id     = "desktop",
-					  .title  = "Desktop",
+					  .title  = both( "Desktop" ),
 					  .status = Severity::Error,
-					  .detail = std::format( "Lexiglance isn't connected to {}, so the trigger and popups can't work. It may have been started outside your desktop session: restart it.", desktop ),
+					  .detail = both( "Lexiglance isn't connected to the desktop ({}), so the trigger and popups can't work. It may have been started outside the desktop session: restart it.", desktop ),
 					  .fix    = "restart" }
 			);
 		}
@@ -250,7 +233,7 @@ namespace lexiglance::daemon
 					{
 						if ( check.id == "elevated" )
 						{
-							check.detail += " Run as administrator is already on but didn't take effect (see Start-up): click Run as administrator to set it up again.";
+							check.detail.add( both( "Run as administrator is already on but didn't take effect (see Start-up): click Run as administrator to set it up again." ) );
 						}
 					}
 				}
@@ -261,9 +244,9 @@ namespace lexiglance::daemon
 			{
 				checks.push_back(
 						{ .id     = "desktop",
-						  .title  = "Desktop",
+						  .title  = both( "Desktop" ),
 						  .status = Severity::Error,
-						  .detail = "The desktop thread isn't responding, so no popups can be shown. Restart Lexiglance.",
+						  .detail = both( "The desktop thread isn't responding, so no popups can be shown. Restart Lexiglance." ),
 						  .fix    = "restart" }
 				);
 			}
@@ -291,24 +274,24 @@ namespace lexiglance::daemon
 			kanji += loaded.dictionary->kanji().empty() ? 0 : 1;
 			meta += loaded.dictionary->meta().empty() ? 0 : 1;
 		}
-		Check check{ .id = "dictionaries", .title = "Dictionaries" };
+		Check check{ .id = "dictionaries", .title = both( "Dictionaries" ) };
 		if ( words == 0 )
 		{
 			check.status = Severity::Error;
-			check.detail = set->all().empty() ? "No dictionary is enabled, so nothing can be looked up. Install or enable one on the Dictionaries page."
-			                                  : "Only kanji dictionaries or frequency lists are enabled, so words can't be looked up. Install or enable a word dictionary.";
+			check.detail = set->all().empty() ? both( "No dictionary is enabled, so nothing can be looked up. Install or enable one on the Dictionaries page." )
+			                                  : both( "Only kanji dictionaries or frequency lists are enabled, so words can't be looked up. Install or enable a word dictionary." );
 			check.fix    = "open-dictionaries";
 		}
 		else
 		{
-			check.detail = std::format( "{} enabled: {} with words, {} with kanji, {} with frequencies or pitch accents.", set->all().size(), words, kanji, meta );
+			check.detail = both( "Enabled dictionaries: {}. With words: {}, with kanji: {}, with frequencies or pitch accents: {}.", set->all().size(), words, kanji, meta );
 		}
 		{
 			const std::scoped_lock lock( problems_mutex_ );
 			if ( !load_errors_.empty() )
 			{
 				check.status = std::max( check.status, Severity::Warning );
-				check.detail += std::format( " {} could not be opened: {}", load_errors_.size(), joined( std::span( load_errors_ ).first( std::min<std::size_t>( 2, load_errors_.size() ) ), "; " ) );
+				check.detail.add( both( "Dictionaries that could not be opened: {} ({})", load_errors_.size(), joined( std::span( load_errors_ ).first( std::min<std::size_t>( 2, load_errors_.size() ) ), "; " ) ) );
 				check.fix = "open-dictionaries";
 			}
 		}
@@ -321,7 +304,7 @@ namespace lexiglance::daemon
 
 		// Not ipc_translator_: the check runs on a worker, beside the IPC thread.
 		lookup::Translator       translator;
-		Check                    lookup{ .id = "lookup", .title = "Looking words up" };
+		Check                    lookup{ .id = "lookup", .title = both( "Looking words up" ) };
 		const auto               started = Clock::now();
 		std::size_t              found   = 0;
 		std::vector<std::string> tried;
@@ -338,12 +321,12 @@ namespace lexiglance::daemon
 		if ( found == 0 )
 		{
 			lookup.status = Severity::Warning;
-			lookup.detail = std::format( "None of these everyday words is in the enabled dictionaries: {}. Check that the right dictionaries are enabled.", joined( tried, ", " ) );
+			lookup.detail = both( "None of these everyday words is in the enabled dictionaries: {}. Check that the right dictionaries are enabled.", joined( tried, ", " ) );
 			lookup.fix    = "open-dictionaries";
 		}
 		else
 		{
-			lookup.detail = std::format( "Everyday words are found ({} µs for {} lookups).", elapsed, tried.size() );
+			lookup.detail = both( "Everyday words are found (lookups: {}, together {} µs).", tried.size(), elapsed );
 		}
 		checks.push_back( std::move( lookup ) );
 	}
@@ -387,7 +370,7 @@ namespace lexiglance::daemon
 		if ( offered > 0 && missing.empty() )
 		{
 			checks.push_back(
-					{ .id = "recommended-dictionaries", .title = "Recommended dictionaries", .detail = std::format( "The recommended dictionaries for {} are installed.", preferred->name() ) }
+					{ .id = "recommended-dictionaries", .title = both( "Recommended dictionaries" ), .detail = both( "The recommended dictionaries for {} are installed.", text::known( preferred->name() ) ) }
 			);
 		}
 		else if ( !missing.empty() )
@@ -395,14 +378,10 @@ namespace lexiglance::daemon
 			const bool none = missing.size() == offered;
 			checks.push_back(
 					{ .id     = "recommended-dictionaries",
-					  .title  = "Recommended dictionaries",
+					  .title  = both( "Recommended dictionaries" ),
 					  .status = none ? Severity::Warning : Severity::Info,
-					  .detail = none ? std::format(
-											   "None of the recommended dictionaries for {} are installed ({}). Get them on the Dictionaries page.",
-											   preferred->name(),
-											   joined( missing, ", " )
-									   )
-					                 : std::format( "Still missing for {}: {}. Get them on the Dictionaries page.", preferred->name(), joined( missing, ", " ) ),
+					  .detail = none ? both( "None of the recommended dictionaries for {} are installed ({}). Get them on the Dictionaries page.", text::known( preferred->name() ), joined( missing, ", " ) )
+					                 : both( "Still missing for {}: {}. Get them on the Dictionaries page.", text::known( preferred->name() ), joined( missing, ", " ) ),
 					  .fix    = "open-dictionaries" }
 			);
 		}
@@ -410,38 +389,38 @@ namespace lexiglance::daemon
 
 	void Daemon::checkFonts( std::vector<health::Check>& checks, const config::Config& cfg )
 	{
-		const auto               languages = languagesInUse( cfg );
-		Check                    check{ .id = "font", .title = "Fonts" };
-		std::vector<std::string> drawn;
-		std::vector<std::string> missing;
-		std::vector<std::string> borrowed;
+		const auto              languages = languagesInUse( cfg );
+		Check                   check{ .id = "font", .title = both( "Fonts" ) };
+		std::vector<text::Both> drawn;
+		std::vector<text::Both> missing;
+		std::vector<text::Both> borrowed;
 		drawn.reserve( languages.size() );
 		for ( const lang::Language* language : languages )
 		{
 			const auto coverage = render::checkFont( language->sampleText(), cfg.popup.font_family );
 			if ( coverage.missing > 0 )
 			{
-				missing.emplace_back( language->name() );
+				missing.push_back( text::known( language->name() ) );
 				continue;
 			}
-			drawn.push_back( std::format( "{} with {}", language->name(), coverage.family.empty() ? std::string( "the default font" ) : coverage.family ) );
+			drawn.push_back( both( "{}: {}", text::known( language->name() ), coverage.family.empty() ? both( "the default font" ) : text::Both( coverage.family ) ) );
 			if ( !cfg.popup.font_family.empty() && !coverage.family.empty() && coverage.family != cfg.popup.font_family )
 			{
-				borrowed.emplace_back( language->name() );
+				borrowed.push_back( text::known( language->name() ) );
 			}
 		}
 		if ( !missing.empty() )
 		{
 			check.status = Severity::Error;
-			check.detail = std::format( "No installed font has all the characters of {} text, so popups show boxes instead. Install one that does, such as Noto Sans (Noto Sans CJK JP for Japanese).", joined( missing, " and " ) );
+			check.detail = both( "No installed font has all the characters for these languages, so popups show boxes instead: {}. Install one that has them, such as Noto Sans (Noto Sans CJK JP for Japanese).", joined( missing, ", " ) );
 		}
 		else
 		{
-			check.detail = std::format( "Popups draw {}.", joined( drawn, "; " ) );
+			check.detail = both( "Fonts in popups: {}.", joined( drawn, "; " ) );
 			if ( !borrowed.empty() )
 			{
 				check.status = Severity::Info;
-				check.detail += std::format( " The chosen font, {}, has no {} characters, so another font fills in.", cfg.popup.font_family, joined( borrowed, " or " ) );
+				check.detail.add( both( "The chosen font, {}, lacks characters for these languages, so another font fills in: {}.", cfg.popup.font_family, joined( borrowed, ", " ) ) );
 			}
 		}
 		checks.push_back( std::move( check ) );
@@ -456,9 +435,9 @@ namespace lexiglance::daemon
 			{
 				checks.push_back(
 						{ .id     = "accessibility-setting",
-						  .title  = "Accessibility for Qt and Chromium",
+						  .title  = both( "Accessibility for Qt and Chromium" ),
 						  .status = Severity::Warning,
-						  .detail = "Qt, Chromium and Electron applications aren't asked to expose their text, so only OCR can read it, which is slower and less exact.",
+						  .detail = both( "Qt, Chromium and Electron applications aren't asked to expose their text, so only OCR can read it, which is slower and less exact." ),
 						  .fix    = "enable-accessibility" }
 				);
 			}
@@ -467,9 +446,9 @@ namespace lexiglance::daemon
 			{
 				checks.push_back(
 						{ .id     = "capture",
-						  .title  = "Text capture",
+						  .title  = both( "Text capture" ),
 						  .status = Severity::Error,
-						  .detail = std::format( "Reading the text under the pointer has been stuck for {} s, most likely waiting on an application that isn't responding. Restart Lexiglance.", busy.count() / 1000 ),
+						  .detail = both( "Reading the text under the pointer has been stuck for {} s, most likely waiting on an application that isn't responding. Restart Lexiglance.", busy.count() / 1000 ),
 						  .fix    = "restart" }
 				);
 			}
@@ -501,10 +480,10 @@ namespace lexiglance::daemon
 				{
 					checks.push_back(
 							{ .id     = "capture",
-							  .title  = "Text capture",
+							  .title  = both( "Text capture" ),
 							  .status = replaced ? Severity::Warning : Severity::Error,
-							  .detail = replaced ? "Text capture was busy with lookups. Check again without holding the trigger."
-							                     : "Text capture didn't respond within 8 s. Restart Lexiglance.",
+							  .detail = replaced ? both( "Text capture was busy with lookups. Check again without holding the trigger." )
+							                     : both( "Text capture didn't respond within 8 s. Restart Lexiglance." ),
 							  .fix    = replaced ? "" : "restart" }
 					);
 				}
@@ -513,7 +492,7 @@ namespace lexiglance::daemon
 			if ( const auto busy = busyFor( render_busy_since_ ); busy > std::chrono::seconds( 3 ) )
 			{
 				checks.push_back(
-						{ .id = "render", .title = "Drawing popups", .status = Severity::Error, .detail = std::format( "Drawing a popup has been stuck for {} s. Restart Lexiglance.", busy.count() / 1000 ), .fix = "restart" }
+						{ .id = "render", .title = both( "Drawing popups" ), .status = Severity::Error, .detail = both( "Drawing a popup has been stuck for {} s. Restart Lexiglance.", busy.count() / 1000 ), .fix = "restart" }
 				);
 			}
 
@@ -522,15 +501,15 @@ namespace lexiglance::daemon
 			if ( !last_capture_.empty() )
 			{
 				const auto ago = std::chrono::duration_cast<std::chrono::seconds>( Clock::now() - last_capture_time_ );
-				checks.push_back( { .id = "last-capture", .title = "Last lookup on screen", .status = Severity::Info, .detail = std::format( "{}, {} ago.", last_capture_, readableDuration( ago ) ) } );
+				checks.push_back( { .id = "last-capture", .title = both( "Last lookup on screen" ), .status = Severity::Info, .detail = both( "{} ({} ago)", last_capture_, readableDuration( ago ) ) } );
 			}
 			else
 			{
 				checks.push_back(
 						{ .id     = "last-capture",
-						  .title  = "Last lookup on screen",
+						  .title  = both( "Last lookup on screen" ),
 						  .status = Severity::Info,
-						  .detail = "none since Lexiglance started: hold the trigger over a word to try one." }
+						  .detail = both( "none since Lexiglance started: hold the trigger over a word to try one." ) }
 				);
 			}
 		}
@@ -542,57 +521,45 @@ namespace lexiglance::daemon
 		std::vector<Check> checks;
 		// What is about to be looked at, so the settings application can say so instead of only "Checking...". Some of it
 		// takes seconds (reading the screen, translating a test sentence).
-		std::vector<std::string_view> steps{ "Lexiglance itself", "languages and dictionaries", "how the screen is read" };
-		if ( translation_ )
-		{
-			steps.emplace_back( "how sentences are translated" );
-		}
-		if ( cfg->audio.enabled && !cfg->audio.sources.empty() )
-		{
-			steps.emplace_back( "audio" );
-		}
-		if ( cfg->anki.enabled )
-		{
-			steps.emplace_back( "Anki" );
-		}
-		steps.emplace_back( "settings and folders" );
-		std::size_t done = 0;
-		const auto  step = [&]( std::string_view what ) {
+		const bool    audio = cfg->audio.enabled && !cfg->audio.sources.empty();
+		const auto    total = std::uint64_t{ 4 } + ( translation_ ? 1U : 0U ) + ( audio ? 1U : 0U ) + ( cfg->anki.enabled ? 1U : 0U );
+		std::uint64_t done  = 0;
+		const auto    step  = [&]( std::string_view what ) {
 			json::Writer out;
-			out.beginObject().field( "checking", what ).field( "done", static_cast<std::uint64_t>( ++done ) ).field( "total", static_cast<std::uint64_t>( steps.size() ) ).endObject();
+			out.beginObject().field( "checking", what ).field( "done", ++done ).field( "total", total ).endObject();
 			ipc_.broadcast( "health.progress", out.str() );
 		};
 
-		step( steps[0] );
+		step( text::tr( "Checking Lexiglance itself…" ) );
 		checkDaemon( checks, *cfg, interactive );
-		step( steps[1] );
+		step( text::tr( "Checking the languages and dictionaries…" ) );
 		checkLanguages( checks, *cfg );
-		step( steps[2] );
+		step( text::tr( "Checking how the screen is read…" ) );
 		checkScreen( checks, *cfg );
 		if ( translation_ )
 		{
-			step( "how sentences are translated" );
+			step( text::tr( "Checking how sentences are translated…" ) );
 			auto translated = languagesInUse( *cfg );
 			std::erase_if( translated, [&]( const lang::Language* language ) { return !cfg->translation.translates( language->code() ); } );
 			translation_->diagnose( translated, cfg->translation.enabled, checks );
 		}
 
-		if ( cfg->audio.enabled && !cfg->audio.sources.empty() )
+		if ( audio )
 		{
-			step( "audio" );
-			Check check{ .id = "audio", .title = "Audio" };
+			step( text::tr( "Checking the audio…" ) );
+			Check check{ .id = "audio", .title = both( "Audio" ) };
 #ifdef _WIN32
-			check.detail = "Pronunciations play through Windows (MCI); clips in formats other than MP3 and WAV need ffplay or mpv on PATH.";
+			check.detail = both( "Pronunciations play through Windows (MCI); clips in formats other than MP3 and WAV need ffplay or mpv on PATH." );
 #else
 			const auto player = audioPlayer();
 			if ( player.empty() )
 			{
 				check.status = Severity::Warning;
-				check.detail = "No audio player is installed, so pronunciations cannot play. Install ffmpeg (ffplay) or mpv.";
+				check.detail = both( "No audio player is installed, so pronunciations can't play. Install ffmpeg (ffplay) or mpv." );
 			}
 			else
 			{
-				check.detail = std::format( "Pronunciations play with {}.", player );
+				check.detail = both( "Pronunciations play with {}.", player );
 			}
 #endif
 			checks.push_back( std::move( check ) );
@@ -600,70 +567,63 @@ namespace lexiglance::daemon
 
 		if ( cfg->anki.enabled )
 		{
-			step( "Anki" );
+			step( text::tr( "Checking Anki…" ) );
 			Check check{ .id = "anki", .title = "Anki" };
 			if ( const auto anki = ankiVersion( cfg->anki ) )
 			{
-				check.detail = std::format( "AnkiConnect (version {}) answers at {}.", *anki, report::withoutSecrets( cfg->anki.url ) );
+				check.detail = both( "AnkiConnect (version {}) answers at {}.", *anki, report::withoutSecrets( cfg->anki.url ) );
 				if ( cfg->anki.deck.empty() || cfg->anki.model.empty() )
 				{
 					check.status = Severity::Warning;
-					check.detail += " Choose a deck and a note type to add notes.";
+					check.detail.add( both( "Choose a deck and a note type to add notes." ) );
 					check.fix = "open-anki";
 				}
 			}
 			else
 			{
 				check.status = Severity::Warning;
-				check.detail = std::format( "Couldn't reach AnkiConnect at {} ({}). Start Anki with the AnkiConnect add-on, or turn off the \"add to Anki\" button.", report::withoutSecrets( cfg->anki.url ), anki.error().message );
+				check.detail = both( "Couldn't reach AnkiConnect at {} ({}). Start Anki with the AnkiConnect add-on, or turn off the \"add to Anki\" button.", report::withoutSecrets( cfg->anki.url ), anki.error().message );
 				check.fix    = "open-anki";
 			}
 			checks.push_back( std::move( check ) );
 		}
 
 		{
-			step( "settings and folders" );
-			Check check{ .id = "config", .title = "Settings file" };
+			step( text::tr( "Checking the settings and folders…" ) );
+			Check check{ .id = "config", .title = both( "Settings file" ) };
 			if ( !directoryWritable( config_path_.parent_path() ) )
 			{
 				check.status = Severity::Error;
-				check.detail = std::format( "Lexiglance can't write to {}, so changed settings are lost when it restarts.", config_path_.parent_path().string() );
+				check.detail = both( "Lexiglance can't write to {}, so changed settings are lost when it restarts.", config_path_.parent_path().string() );
 			}
 			else
 			{
-				check.detail = std::format( "Saved in {}.", config_path_.string() );
+				check.detail = both( "Saved in {}.", config_path_.string() );
 			}
 			checks.push_back( std::move( check ) );
 		}
 
 		{
-			Check                                                            check{ .id = "folders", .title = "Data folders" };
-			const std::vector<std::pair<const char*, std::filesystem::path>> folders{
-				{ "dictionaries and OCR", paths::dataDir() },
-				{ "logs", paths::stateDir() },
-				{ "downloads", paths::cacheDir() },
+			Check                                                           check{ .id = "folders", .title = both( "Data folders" ) };
+			const std::vector<std::pair<text::Both, std::filesystem::path>> folders{
+				{ both( "dictionaries and OCR" ), paths::dataDir() },
+				{ both( "logs" ), paths::stateDir() },
+				{ both( "downloads" ), paths::cacheDir() },
 			};
-			std::vector<std::string> bad;
-			std::vector<std::string> good;
+			std::vector<text::Both> bad;
+			std::vector<text::Both> good;
 			for ( const auto& [label, directory] : folders )
 			{
-				if ( directoryWritable( directory ) )
-				{
-					good.push_back( std::format( "{} ({})", label, directory.string() ) );
-				}
-				else
-				{
-					bad.push_back( std::format( "{} ({})", label, directory.string() ) );
-				}
+				( directoryWritable( directory ) ? good : bad ).push_back( both( "{} ({})", label, directory.string() ) );
 			}
 			if ( !bad.empty() )
 			{
 				check.status = Severity::Error;
-				check.detail = std::format( "Lexiglance can't write to {}, so it can't save dictionaries, logs or downloads there.", joined( bad, "; " ) );
+				check.detail = both( "Lexiglance can't write to these folders, so nothing can be saved there: {}.", joined( bad, "; " ) );
 			}
 			else
 			{
-				check.detail = std::format( "Writable: {}.", joined( good, "; " ) );
+				check.detail = both( "Writable: {}.", joined( good, "; " ) );
 			}
 			checks.push_back( std::move( check ) );
 		}
@@ -690,9 +650,9 @@ namespace lexiglance::daemon
 				}
 				checks.push_back(
 						{ .id     = "log",
-						  .title  = "Recent problems",
+						  .title  = both( "Recent problems" ),
 						  .status = errors ? Severity::Warning : Severity::Info,
-						  .detail = std::format( "{} logged in the last 30 minutes. Latest: {}.", recent.size() == 1 ? std::string( "One problem" ) : std::format( "{} problems", recent.size() ), latest ) }
+						  .detail = both( "Problems logged in the last 30 minutes: {}. Latest: {}.", recent.size(), latest ) }
 				);
 			}
 		}

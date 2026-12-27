@@ -344,7 +344,7 @@ namespace
 		test::expect( !absent.has_value() );
 		if ( !absent.has_value() )
 		{
-			test::expect( !lg::ocr::loadFailureActionable( absent.error().message ) );
+			test::expect( !lg::ocr::loadFailureActionable( absent.error().message.english ) );
 		}
 
 		// Models without a runtime to run them: as far as the models go this is set up, so the runtime is what answers.
@@ -354,7 +354,7 @@ namespace
 		test::expect( !runtimeless.has_value() );
 		if ( !runtimeless.has_value() && !systemRuntimeInstalled() )
 		{
-			test::expect( !lg::ocr::loadFailureActionable( runtimeless.error().message ) );
+			test::expect( !lg::ocr::loadFailureActionable( runtimeless.error().message.english ) );
 		}
 
 		// Anything else is a reason the user can do something about, so it is the one reported.

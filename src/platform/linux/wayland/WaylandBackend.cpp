@@ -816,55 +816,53 @@ namespace lexiglance::platform
 
 			void diagnose( std::vector<health::Check>& out, bool /*interactive*/ ) override
 			{
-				std::string chord;
-				for ( const config::KeyGroup& group : chord_ )
-				{
-					std::string names;
-					for ( const config::Key key : group )
-					{
-						names.append( names.empty() ? "" : " or " ).append( config::displayKeyName( key ) );
-					}
-					chord.append( chord.empty() ? "" : " + " ).append( names );
-				}
-				health::Check trigger{ .id = "trigger", .title = "Trigger" };
+				health::Check trigger{ .id = "trigger", .title = text::both( "Trigger" ) };
 				if ( chord_.empty() )
 				{
 					trigger.status = health::Severity::Error;
-					trigger.detail = "No trigger is set, so nothing can be looked up. Choose one on the Scanning page.";
+					trigger.detail = text::both( "No trigger is set, so nothing can be looked up. Choose one on the Scanning page." );
 					trigger.fix    = "open-scanning";
 				}
 				else if ( !binds_problem_.empty() )
 				{
 					trigger.status = health::Severity::Error;
-					trigger.detail = std::format( "Hyprland refused the key binds for the trigger ({}), so it can't be seen. Restart Lexiglance.", binds_problem_ );
+					trigger.detail = text::both( "Hyprland refused the key binds for the trigger ({}), so it can't be seen. Restart Lexiglance.", binds_problem_ );
 					trigger.fix    = "restart";
 				}
 				else
 				{
-					trigger.detail = std::format( "Hold {} and point at a word{}. Hyprland passes these keys to Lexiglance through key binds it adds {}.", chord, chordHeld() ? " (held right now)" : "", lua_ ? "while it runs" : "to hyprland.conf's until Hyprland reloads it (they do nothing while Lexiglance isn't running)" );
+					trigger.detail = text::both( "Hold {} and point at a word.", config::chordName( chord_ ) );
+					if ( chordHeld() )
+					{
+						trigger.detail.add( text::both( "It is held right now." ) );
+					}
+					trigger.detail.add(
+							lua_ ? text::both( "Hyprland passes these keys to Lexiglance through key binds that Lexiglance adds while it runs." )
+							     : text::both( "Hyprland passes these keys to Lexiglance through key binds that stay until Hyprland reloads its settings. They do nothing while Lexiglance isn't running." )
+					);
 				}
 				out.push_back( std::move( trigger ) );
 
 				// Only the keys bound are seen: a click doesn't count here, unlike on X11.
-				health::Check input{ .id = "input", .title = "Keyboard and mouse events" };
+				health::Check input{ .id = "input", .title = text::both( "Keyboard and mouse events" ) };
 				const auto    last = lastInput();
 				if ( last == Clock::time_point{} )
 				{
 					input.status = health::Severity::Info;
-					input.detail = "None have arrived since Lexiglance started. Hold the trigger, then check again.";
+					input.detail = text::both( "None have arrived since Lexiglance started. Hold the trigger, then check again." );
 				}
 				else
 				{
 					const auto age = std::chrono::duration_cast<std::chrono::seconds>( Clock::now() - last ).count();
-					input.detail   = age < 2 ? std::string( "Arriving from Hyprland." ) : std::format( "Arriving from Hyprland (the last one {} s ago).", age );
+					input.detail   = age < 2 ? text::both( "Arriving from Hyprland." ) : text::both( "Arriving from Hyprland (the last one {} s ago).", age );
 				}
 				out.push_back( std::move( input ) );
 
 				const auto monitors = hyprland::monitors();
 				out.push_back(
 						{ .id     = "desktop",
-						  .title  = "Desktop",
-						  .detail = std::format( "Hyprland {} on Wayland, {} monitor{}, scale {}x.", hyprland_version_, monitors.size(), monitors.size() == 1 ? "" : "s", scaleFactor() ) }
+						  .title  = text::both( "Desktop" ),
+						  .detail = text::both( "Hyprland {} on Wayland, monitors: {}, scale {}x.", hyprland_version_, monitors.size(), scaleFactor() ) }
 				);
 			}
 
@@ -875,7 +873,7 @@ namespace lexiglance::platform
 				accessibility = createAtspiCapture( config.scan.accessibility );
 #endif
 				std::unique_ptr<TextCapture> ocr;
-				std::string                  ocr_state = "OCR off";
+				text::Both                   ocr_state = text::both( "OCR off" );
 				if ( config.scan.ocr != config::OcrMode::Off )
 				{
 					// Small text reads better in device pixels; mixed scales are read in logical pixels, which suit them all.
@@ -905,7 +903,7 @@ namespace lexiglance::platform
 					}
 					else
 					{
-						ocr_state = "OCR unavailable: " + created.error().message;
+						ocr_state = text::both( "OCR unavailable: {}", created.error().message );
 					}
 				}
 				return std::make_unique<ChainCapture>( std::move( accessibility ), std::move( ocr ), config, std::move( ocr_state ) );
@@ -1184,7 +1182,8 @@ namespace lexiglance::platform
 				                                       ::getpid() ) );
 				bound_.clear();
 				prepared_      = answer && *answer == "ok";
-				binds_problem_ = prepared_ ? std::string() : answer.value_or( "no answer" );
+				binds_problem_ = prepared_ ? text::Both() : answer ? text::Both( *answer )
+				                                                   : text::both( "no answer" );
 				return prepared_;
 			}
 
@@ -1329,12 +1328,12 @@ namespace lexiglance::platform
 				const auto answer = eval( lua );
 				if ( !answer || *answer != "ok" )
 				{
-					binds_problem_ = answer.value_or( "no answer" );
+					binds_problem_ = answer ? text::Both( *answer ) : text::both( "no answer" );
 					log::error( "wayland: Hyprland refused the key binds: {}", binds_problem_ );
 					return;
 				}
-				binds_problem_.clear();
-				bound_ = std::move( wanted );
+				binds_problem_ = {};
+				bound_         = std::move( wanted );
 			}
 
 			// hyprland.conf configurations have no Lua, so binds are made with keyword. Hyprland can't remove one there
@@ -1361,8 +1360,8 @@ namespace lexiglance::platform
 						scroll_delay_ = parsed->root()["int"].asInt( scroll_delay_ );
 					}
 				}
-				prepared_ = true;
-				binds_problem_.clear();
+				prepared_      = true;
+				binds_problem_ = {};
 				return true;
 			}
 
@@ -1373,13 +1372,13 @@ namespace lexiglance::platform
 				auto binds = hyprland::request( "j/binds" );
 				if ( !binds )
 				{
-					binds_problem_ = "Hyprland doesn't list its binds";
+					binds_problem_ = text::both( "Hyprland doesn't list its binds" );
 					return false;
 				}
 				const auto document = json::Document::parse( std::move( *binds ) );
 				if ( !document )
 				{
-					binds_problem_ = "Hyprland's list of binds can't be read";
+					binds_problem_ = text::both( "Hyprland's list of binds can't be read" );
 					return false;
 				}
 				saved_delay_.reset();
@@ -1494,14 +1493,14 @@ namespace lexiglance::platform
 				const bool ok = answer && std::ranges::all_of( std::views::split( std::string_view( *answer ), '\n' ), []( const auto& line ) { return line.empty() || std::string_view( line.begin(), line.end() ) == "ok"; } );
 				if ( !ok )
 				{
-					binds_problem_ = answer.value_or( "no answer" );
+					binds_problem_ = answer ? text::Both( *answer ) : text::both( "no answer" );
 					log::error( "wayland: Hyprland refused the key binds: {}", binds_problem_ );
 					// Some may have been made all the same.
 					( void )readBinds();
 					kept_ = hyprland::request( "submap" ).value_or( "" ).starts_with( keep_submap );
 					return;
 				}
-				binds_problem_.clear();
+				binds_problem_ = {};
 				present_.insert( made.begin(), made.end() );
 				kept_  = keep;
 				bound_ = std::move( wanted );
@@ -2140,7 +2139,7 @@ namespace lexiglance::platform
 				const auto* region = popup_.image ? popup_.image->regionAt( content_y ) : nullptr;
 				if ( region != nullptr && !region->text.empty() && setClipboard( region->text ) )
 				{
-					showBadge( "Copied ✓", std::chrono::milliseconds( 900 ) );
+					showBadge( text::tr( "Copied ✓" ), std::chrono::milliseconds( 900 ) );
 				}
 			}
 
@@ -2198,7 +2197,7 @@ namespace lexiglance::platform
 				{
 					if ( std::string text = popup_.image->selectedText( *select_anchor_, *select_focus_ ); !text.empty() && setClipboard( std::move( text ) ) )
 					{
-						showBadge( "Copied ✓", std::chrono::milliseconds( 900 ) );
+						showBadge( text::tr( "Copied ✓" ), std::chrono::milliseconds( 900 ) );
 						return;
 					}
 				}
@@ -2376,7 +2375,7 @@ namespace lexiglance::platform
 			bool                        kept_         = false;
 			std::int64_t                scroll_delay_ = 300;
 			std::optional<std::int64_t> saved_delay_;
-			std::string                 binds_problem_;
+			text::Both                  binds_problem_;
 
 			bool                       popup_visible_ = false;
 			PopupContent               popup_;

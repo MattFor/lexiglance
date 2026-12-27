@@ -19,7 +19,7 @@ namespace lexiglance::ipc
 		return out.take() + '\n';
 	}
 
-	std::string errorResponse( std::int64_t id, std::string_view message )
+	std::string errorResponse( std::int64_t id, const text::Both& message )
 	{
 		json::Writer out;
 		out.beginObject().field( "id", id ).key( "error" ).beginObject().field( "message", message ).endObject().endObject();

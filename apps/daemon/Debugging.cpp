@@ -92,12 +92,12 @@ namespace lexiglance::daemon
 		);
 	}
 
-	void Daemon::writeSimulated( json::Writer& out, std::string_view real ) const
+	void Daemon::writeSimulated( json::Writer& out, const text::Both& real ) const
 	{
 		const std::scoped_lock lock( problems_mutex_ );
 		// A simulated OCR or permission problem is what the Overview and the Scanning page show the capture lacking.
 		const auto capture = std::ranges::find_if( simulated_, []( const health::Check& check ) { return check.id == "ocr" || check.id == "accessibility"; } );
-		out.field( "capture_problem", capture != simulated_.end() ? std::string_view( capture->detail ) : real );
+		out.field( "capture_problem", capture != simulated_.end() ? capture->detail : real );
 		if ( !simulated_names_.empty() )
 		{
 			out.key( "simulated" ).beginArray();

@@ -57,7 +57,7 @@ namespace lexiglance::lang::addon
 			translate::source_vocabulary,
 		};
 
-		constexpr std::string_view dictionary_title = "the name of one of its dictionaries is too long, or has characters that it cannot have";
+		constexpr std::string_view dictionary_title = text::mark( "the name of one of its dictionaries is too long, or has characters that it cannot have" );
 
 		// The names of the models that come with an add-on, which no download has.
 		std::string bundledName( std::string_view code )
@@ -410,9 +410,10 @@ namespace lexiglance::lang::addon
 			std::vector<std::pair<fs::path, fs::path>> done_;
 		};
 
-		std::string withVersion( const OwnLanguage& own )
+		text::Both withVersion( const OwnLanguage& own )
 		{
-			return own.name + ( own.version.empty() ? std::string() : " " + own.version ) + ( own.author.empty() ? std::string() : " by " + own.author );
+			const std::string name = own.name + ( own.version.empty() ? std::string() : " " + own.version );
+			return own.author.empty() ? text::Both( name ) : text::both( "{} by {}", name, own.author );
 		}
 
 		Contents contentsOf( const json::Value& root, const Language* language, std::vector<std::string> dictionaries )
@@ -429,16 +430,16 @@ namespace lexiglance::lang::addon
 			{
 				if ( own.code == out.code )
 				{
-					out.replaces.push_back( std::format( "{}, installed before", withVersion( own ) ) );
+					out.replaces.push_back( text::both( "{}, installed before", withVersion( own ) ) );
 				}
 			}
 			if ( writtenInCode( out.code ) )
 			{
-				out.replaces.push_back( std::format( "The dictionaries and the translation model offered for the built-in {}", findLanguage( out.code )->name() ) );
+				out.replaces.push_back( text::both( "The dictionaries and the translation model offered for the built-in {}", text::known( findLanguage( out.code )->name() ) ) );
 			}
 			else if ( out.replaces.empty() && builtIn( out.code ) )
 			{
-				out.replaces.push_back( std::format( "The built-in {}, which is back once this one is removed", findLanguage( out.code )->name() ) );
+				out.replaces.push_back( text::both( "The built-in {}, which is back once this one is removed", text::known( findLanguage( out.code )->name() ) ) );
 			}
 			for ( const Recommendation& dictionary : recommendationsOf( root ) )
 			{
@@ -450,14 +451,14 @@ namespace lexiglance::lang::addon
 			}
 			if ( const auto paddle = language != nullptr ? language->ocrModels().paddle : std::string_view(); paddle.contains( '/' ) )
 			{
-				out.downloads.emplace_back( "OCR model", paddleSource( paddle ).url );
+				out.downloads.emplace_back( text::both( "OCR model" ), paddleSource( paddle ).url );
 			}
 			if ( const TranslationModel model = translationModelOf( root ); model.repository.contains( '/' ) )
 			{
-				out.downloads.emplace_back( "Translation model", "https://huggingface.co/" + model.repository );
+				out.downloads.emplace_back( text::both( "Translation model" ), "https://huggingface.co/" + model.repository );
 				if ( !model.vocabulary_repository.empty() )
 				{
-					out.downloads.emplace_back( "Its vocabulary", "https://huggingface.co/" + model.vocabulary_repository );
+					out.downloads.emplace_back( text::both( "Vocabulary of the translation model" ), "https://huggingface.co/" + model.vocabulary_repository );
 				}
 			}
 			return out;
@@ -487,7 +488,7 @@ namespace lexiglance::lang::addon
 				links.push_back( dictionary["homepage"].asString() );
 				if ( !showable( dictionary["name"].asString(), 200 ) || !showable( dictionary["title"].asString(), 200 ) )
 				{
-					return fail( "{}", dictionary_title );
+					return fail( "{}", text::known( dictionary_title ) );
 				}
 			}
 			for ( const std::string_view link : links )
@@ -739,7 +740,7 @@ namespace lexiglance::lang::addon
 			}
 			if ( !showable( *title, 200 ) )
 			{
-				return fail( "{}", dictionary_title );
+				return fail( "{}", text::known( dictionary_title ) );
 			}
 			dictionaries.push_back( *title );
 		}
@@ -750,13 +751,13 @@ namespace lexiglance::lang::addon
 		// Those that came with it are nowhere to be had again.
 		if ( ( !recogniser && fs::exists( bundledRecogniser( code ), ec ) ) || ( addon.contents_.translation == 0 && fs::exists( bundledTranslation( code ), ec ) ) )
 		{
-			addon.contents_.replaces.emplace_back( "Its models that are not in this file are deleted" );
+			addon.contents_.replaces.push_back( text::both( "Its models that are not in this file are deleted" ) );
 		}
 		for ( const std::string& title : addon.contents_.dictionaries )
 		{
 			if ( fs::exists( dict::DictionaryStore( paths::dictionariesDir() ).fileFor( title ), ec ) )
 			{
-				addon.contents_.replaces.push_back( std::format( "The installed dictionary {}", title ) );
+				addon.contents_.replaces.push_back( text::both( "The installed dictionary {}", title ) );
 			}
 		}
 		if ( auto written = writeText( folder / language_name, installed ); !written )
@@ -818,51 +819,44 @@ namespace lexiglance::lang::addon
 		return dictionaries;
 	}
 
-	std::vector<std::pair<std::string, std::string>> describe( const Contents& contents )
+	std::vector<std::pair<text::Both, text::Both>> describe( const Contents& contents )
 	{
-		std::vector<std::pair<std::string, std::string>> out;
-		const auto                                       lines = []( const auto& items ) {
-			std::string text;
-			for ( const std::string& item : items )
+		using text::both;
+		std::vector<std::pair<text::Both, text::Both>> out;
+		const auto                                     add = [&out]( text::Both heading, text::Both value ) {
+			if ( !value.empty() )
 			{
-				text.append( text.empty() ? "" : "\n" ).append( item );
-			}
-			return text;
-		};
-		const auto add = [&out]( std::string_view heading, std::string text ) {
-			if ( !text.empty() )
-			{
-				out.emplace_back( heading, std::move( text ) );
+				out.emplace_back( std::move( heading ), std::move( value ) );
 			}
 		};
-		add( "Language", std::format( "{} ({})", contents.name, contents.code ) );
-		add( "Author", contents.author );
-		add( "Version", contents.version );
-		add( "Home page", contents.homepage );
-		std::vector<std::string> inside;
+		add( both( "Language" ), std::format( "{} ({})", contents.name, contents.code ) );
+		add( both( "Author" ), contents.author );
+		add( both( "Version" ), contents.version );
+		add( both( "Home page" ), contents.homepage );
+		std::vector<text::Both> inside;
 		if ( contents.recogniser > 0 )
 		{
-			inside.push_back( std::format( "An OCR model ({})", readable( contents.recogniser ) ) );
+			inside.push_back( both( "OCR model ({})", readable( contents.recogniser ) ) );
 		}
 		if ( contents.translation > 0 )
 		{
-			inside.push_back( std::format( "A translation model ({})", readable( contents.translation ) ) );
+			inside.push_back( both( "Translation model ({})", readable( contents.translation ) ) );
 		}
 		for ( const std::string& title : contents.dictionaries )
 		{
-			inside.push_back( "Dictionary: " + title );
+			inside.push_back( both( "Dictionary: {}", title ) );
 		}
-		add( "Comes with", inside.empty() ? std::string( "The language only, no models or dictionaries" ) : lines( inside ) );
-		add( "Replaces", lines( contents.replaces ) );
-		std::vector<std::string> downloads;
+		add( both( "Comes with" ), inside.empty() ? both( "The language only, no models or dictionaries" ) : text::joined( inside, "\n" ) );
+		add( both( "Replaces" ), text::joined( contents.replaces, "\n" ) );
+		std::vector<text::Both> downloads;
 		for ( const auto& [what, address] : contents.downloads )
 		{
-			downloads.push_back( std::format( "{}: {}", what, address ) );
+			downloads.push_back( both( "{}: {}", what, address ) );
 		}
-		add( "Offers to download", lines( downloads ) );
+		add( both( "Offers to download" ), text::joined( downloads, "\n" ) );
 		if ( contents.ignored > 0 )
 		{
-			add( "Left out", std::format( "{} other {} in the zip", contents.ignored, contents.ignored == 1 ? "file" : "files" ) );
+			add( both( "Left out" ), both( "Other files in the zip: {}", contents.ignored ) );
 		}
 		return out;
 	}

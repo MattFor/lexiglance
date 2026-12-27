@@ -527,12 +527,12 @@ namespace lexiglance::platform
 
 			void diagnose( std::vector<health::Check>& out ) override
 			{
-				health::Check check{ .id = "accessibility", .title = "Text in applications (accessibility)" };
+				health::Check check{ .id = "accessibility", .title = text::both( "Text in applications (accessibility)" ) };
 				if ( !desktop_ )
 				{
 					check.status = health::Severity::Error;
-					check.detail = "Lexiglance can't reach the accessibility bus (AT-SPI), so it can't read text in ordinary applications. Check that at-spi2-core "
-								   "is installed and your session starts at-spi-bus-launcher, then restart Lexiglance.";
+					check.detail = text::both( "Lexiglance can't reach the accessibility bus (AT-SPI), so it can't read text in ordinary applications. Check that at-spi2-core "
+					                           "is installed and your session starts at-spi-bus-launcher, then restart Lexiglance." );
 					check.fix    = "restart";
 					out.push_back( std::move( check ) );
 					return;
@@ -550,26 +550,26 @@ namespace lexiglance::platform
 				if ( !listed )
 				{
 					check.status = health::Severity::Error;
-					check.detail = "The accessibility registry isn't responding, so text in ordinary applications can't be read. Restart Lexiglance to "
-								   "reconnect.";
+					check.detail = text::both( "The accessibility registry isn't responding, so text in ordinary applications can't be read. Restart Lexiglance to "
+					                           "reconnect." );
 					check.fix    = "restart";
 				}
 				else
 				{
 					check.status = elapsed > 250 || !kept_up ? health::Severity::Warning : health::Severity::Ok;
-					check.detail = std::format( "{} applications expose their text. The accessibility bus answered in {} ms ({} events handled).", applications, elapsed, dispatched_ );
+					check.detail = text::both( "{} applications expose their text. The accessibility bus answered in {} ms ({} events handled).", applications, elapsed, dispatched_ );
 					if ( !kept_up )
 					{
-						check.detail += " Applications are sending accessibility events faster than Lexiglance can handle them.";
+						check.detail.add( text::both( "Applications are sending accessibility events faster than Lexiglance can handle them." ) );
 					}
 					else if ( elapsed > 250 )
 					{
-						check.detail += " That's slow, so lookups in applications will lag.";
+						check.detail.add( text::both( "That's slow, so lookups in applications will lag." ) );
 					}
 				}
 				if ( toolkits_asked_ && !toolkits_enabled_ )
 				{
-					check.detail += " Lexiglance couldn't ask Qt and Chromium applications to expose their text (no session bus).";
+					check.detail.add( text::both( "Lexiglance couldn't ask Qt and Chromium applications to expose their text (no session bus)." ) );
 				}
 				out.push_back( std::move( check ) );
 			}

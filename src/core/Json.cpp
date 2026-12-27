@@ -697,7 +697,7 @@ namespace lexiglance::json
 
 	} // namespace
 
-	void serialize( std::string& out, const Value& value )
+	void serialize( std::string& out, const Value& value, std::string_view left_out )
 	{
 		switch ( value.type() )
 		{
@@ -724,7 +724,7 @@ namespace lexiglance::json
 						out.push_back( ',' );
 					}
 					first = false;
-					serialize( out, item );
+					serialize( out, item, left_out );
 				}
 				out.push_back( ']' );
 				break;
@@ -735,6 +735,10 @@ namespace lexiglance::json
 				bool first = true;
 				for ( const Member& member : value.members() )
 				{
+					if ( !left_out.empty() && member.key.starts_with( left_out ) )
+					{
+						continue;
+					}
 					if ( !first )
 					{
 						out.push_back( ',' );
@@ -742,7 +746,7 @@ namespace lexiglance::json
 					first = false;
 					escape( out, member.key );
 					out.push_back( ':' );
-					serialize( out, member.value );
+					serialize( out, member.value, left_out );
 				}
 				out.push_back( '}' );
 				break;
@@ -750,11 +754,16 @@ namespace lexiglance::json
 		}
 	}
 
-	std::string serialize( const Value& value )
+	std::string serialize( const Value& value, std::string_view left_out )
 	{
 		std::string out;
-		serialize( out, value );
+		serialize( out, value, left_out );
 		return out;
+	}
+
+	text::Both bothIn( const Value& object, std::string_view name )
+	{
+		return { std::string( object[name].asString() ), std::string( object[std::string( shown_prefix ).append( name )].asString() ) };
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------------

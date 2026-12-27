@@ -2,6 +2,7 @@
 #define LEXIGLANCE_CONFIG_KEYS_H
 
 #include <lexiglance/core/Error.h>
+#include <lexiglance/core/Text.h>
 
 #include <cstdint>
 #include <span>
@@ -82,6 +83,9 @@ namespace lexiglance::config
 
 	// Any name parseKey accepts, spelled as this platform's users know the key. Unknown names come back unchanged.
 	[[nodiscard]] std::string displayName( std::string_view name );
+
+	// A chord as the interface words it: "Left Super + Left Alt", "Left Shift or Right Shift".
+	[[nodiscard]] text::Both chordName( const KeyChord& chord );
 
 	[[nodiscard]] bool isMouseButton( Key key ) noexcept;
 

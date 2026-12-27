@@ -58,7 +58,7 @@ namespace lexiglance::daemon
 		bool plain_ = false;
 		// A server that did not answer is left alone until then: each try may take seconds.
 		std::optional<std::chrono::steady_clock::time_point> retry_;
-		std::string                                          problem_;
+		text::Both                                           problem_;
 
 		process::Child child_;
 		int            port_  = 0;

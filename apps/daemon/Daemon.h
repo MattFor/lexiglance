@@ -56,7 +56,7 @@ namespace lexiglance::daemon
 
 		// Something that went wrong before the daemon ran (e.g. an unreadable configuration), for the health report, and
 		// the settings application's action that puts it right, if any.
-		void noteStartupProblem( std::string problem, std::string fix = {} );
+		void noteStartupProblem( text::Both problem, std::string fix = {} );
 
 #ifdef _WIN32
 		// Whether this daemon runs as administrator, whether Run as administrator is set up, and the user's own program
@@ -272,7 +272,7 @@ namespace lexiglance::daemon
 		// looking up took.
 		void traceLookup( const CaptureRequest& request, const platform::CapturedText& captured, const lookup::LookupResult& result, std::string_view source, std::string_view unread, std::chrono::microseconds took );
 		// The status's capture_problem, as simulated or `real`, and the names of the problems simulated.
-		void                      writeSimulated( json::Writer& out, std::string_view real ) const;
+		void                      writeSimulated( json::Writer& out, const text::Both& real ) const;
 		[[nodiscard]] std::string statusJson() const;
 		// Runs every self-check (see Health.cpp); called on an IPC worker, under health_mutex_. `interactive`: started by a
 		// click.
@@ -344,9 +344,9 @@ namespace lexiglance::daemon
 		std::atomic<std::uint64_t> lookup_nanoseconds_{ 0 };
 		std::atomic<std::uint64_t> capture_resets_{ 0 };
 		mutable std::mutex         capture_status_mutex_;
-		std::string                capture_status_ = "starting";
+		text::Both                 capture_status_ = text::both( "starting" );
 		// Why a part of the capture is not working, in full; the status only summarises it.
-		std::string                           capture_problem_;
+		text::Both                            capture_problem_;
 		std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
 		// Since when the capture and render threads work on their current item (steady clock ticks; 0 while idle): one
 		// stuck in a call to a hung application shows in the health report.
@@ -359,10 +359,10 @@ namespace lexiglance::daemon
 #endif
 		mutable std::mutex problems_mutex_;
 		// Each with its fix.
-		std::vector<std::pair<std::string, std::string>> startup_problems_;
-		std::vector<std::string>                         load_errors_;
-		std::string                                      last_capture_;
-		std::chrono::steady_clock::time_point            last_capture_time_;
+		std::vector<std::pair<text::Both, std::string>> startup_problems_;
+		std::vector<text::Both>                         load_errors_;
+		text::Both                                      last_capture_;
+		std::chrono::steady_clock::time_point           last_capture_time_;
 		// Problems made up by developer mode (debug.simulate), by name and as checks.
 		std::vector<std::string>   simulated_names_;
 		std::vector<health::Check> simulated_;

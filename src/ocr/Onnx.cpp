@@ -43,7 +43,7 @@ namespace lexiglance::ocr
 #endif
 
 		// Why the library at `candidate` did not load, in words the user can act on.
-		std::string loadError( [[maybe_unused]] const std::filesystem::path& candidate )
+		text::Both loadError( [[maybe_unused]] const std::filesystem::path& candidate )
 		{
 #ifdef _WIN32
 			const DWORD       code    = GetLastError();
@@ -52,25 +52,25 @@ namespace lexiglance::ocr
 			{
 				// What to do about it on a line of its own: the settings application installs it at a click, and the
 				// address is for anyone reading this outside it. Short first line, so it reads at a glance.
-				return std::format(
+				return text::both(
 						"ONNX Runtime needs {}, which this computer does not have ({} cannot be found).\n"
 						"Lexiglance can install it: Overview, Check health, Download and install. By hand: {}",
-						vc_runtime_absent,
+						text::known( vc_runtime_absent ),
 						missing,
 						vc_redist_url
 				);
 			}
-			return std::format( "cannot load {} (Windows error {})", candidate.filename().string(), code );
+			return text::both( "cannot load {} (Windows error {})", candidate.filename().string(), code );
 #else
 			const char* reason = dlerror();
-			return reason != nullptr ? std::string( reason ) : std::string( runtime_absent );
+			return reason != nullptr ? text::Both( reason ) : text::known( runtime_absent );
 #endif
 		}
 
 		struct Entry
 		{
-			void*       symbol = nullptr;
-			std::string error;
+			void*      symbol = nullptr;
+			text::Both error;
 		};
 
 		// ONNX Runtime's entry point, from our own copy of the library or else the system's. Not on Windows: the
@@ -110,7 +110,7 @@ namespace lexiglance::ocr
 			{
 				std::error_code ec;
 				const bool      waiting = process::guarded() && std::filesystem::exists( paths::ocrDir() / "runtime" / library_names.front(), ec );
-				entry.error             = waiting ? std::format( "{}, so it isn't loaded. Click Run as administrator to add it: Windows asks once more", runtime_not_approved ) : std::string( runtime_absent );
+				entry.error             = waiting ? text::both( "{}, so it isn't loaded. Click Run as administrator to add it: Windows asks once more", text::known( runtime_not_approved ) ) : text::known( runtime_absent );
 			}
 			return entry;
 		}
@@ -119,7 +119,7 @@ namespace lexiglance::ocr
 		{
 			const OrtApi* api = nullptr;
 			OrtEnv*       env = nullptr;
-			std::string   error;
+			text::Both    error;
 		};
 
 		// One runtime and environment for the whole process; the library stays loaded until exit. Until one has loaded
@@ -144,7 +144,7 @@ namespace lexiglance::ocr
 			const OrtApi* api = get != nullptr ? get()->GetApi( api_version ) : nullptr;
 			if ( api == nullptr )
 			{
-				instance.error = "ONNX Runtime is too old (1.16 or newer is needed)";
+				instance.error = text::both( "ONNX Runtime is too old (1.16 or newer is needed)" );
 				return instance;
 			}
 			if ( OrtStatus* status = api->CreateEnv( ORT_LOGGING_LEVEL_ERROR, "lexiglance", &instance.env ); status != nullptr )

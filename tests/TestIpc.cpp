@@ -98,7 +98,7 @@ namespace
 			}
 		}
 		const auto failed = first->call( "fail" );
-		lg::test::expect( !failed.has_value() && failed.error().message == "on purpose" );
+		lg::test::expect( !failed.has_value() && failed.error().message.english == "on purpose" );
 		lg::test::expect( !second->call( "no.such.method" ).has_value() );
 
 		// An event sent before a request reaches the client before the answer.

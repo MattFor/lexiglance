@@ -15,16 +15,16 @@ namespace lexiglance::platform
 	class ChainCapture final : public TextCapture
 	{
 	public:
-		ChainCapture( std::unique_ptr<TextCapture> accessibility, std::unique_ptr<TextCapture> ocr, const config::Config& config, std::string ocr_state );
+		ChainCapture( std::unique_ptr<TextCapture> accessibility, std::unique_ptr<TextCapture> ocr, const config::Config& config, text::Both ocr_state );
 
-		[[nodiscard]] std::string problem() const override;
+		[[nodiscard]] text::Both problem() const override;
 
 		[[nodiscard]] std::string_view name() const noexcept override
 		{
 			return "chain";
 		}
 
-		[[nodiscard]] std::string describe() const override;
+		[[nodiscard]] text::Both describe() const override;
 
 		[[nodiscard]] std::optional<CapturedText> capture( Point point, const WindowInfo& window, CaptureScope scope ) override;
 
@@ -42,7 +42,7 @@ namespace lexiglance::platform
 		std::unique_ptr<TextCapture> ocr_;
 		config::OcrMode              mode_;
 		std::vector<std::string>     ocr_windows_;
-		std::string                  ocr_state_;
+		text::Both                   ocr_state_;
 		// Those whose text needs no OCR: all but the ones in Latin letters that are off, whose script is that of English.
 		std::vector<const lang::Language*> languages_;
 	};

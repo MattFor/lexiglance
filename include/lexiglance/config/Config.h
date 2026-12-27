@@ -341,6 +341,9 @@ namespace lexiglance::config
 		// Text is looked up in the language of its script; this one wins when several languages share a script (or when
 		// the text matches none of theirs). Must be one of the enabled languages; the Scanning page keeps it so.
 		std::string language = "ja";
+		// The language the interface is shown in (text::resolve): "" follows the system, else "en" or the code of a
+		// translation.
+		std::string interface_language;
 		// Languages not looked up (codes), so text is only told apart among the others and OCR only reads those. The file
 		// names the ones that are off until chosen (German, Polish) when they are on, so an update that brings one
 		// switches nothing on.

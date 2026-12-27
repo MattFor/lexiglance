@@ -135,7 +135,7 @@ namespace
 			return;
 		}
 		const auto refused = client->call( "events.subscribe", R"({"events":["trace"]})" );
-		lg::test::expect( !refused.has_value() && refused.error().message == "developer mode is off" );
+		lg::test::expect( !refused.has_value() && refused.error().message.english == "developer mode is off" );
 		lg::test::expect( client->call( "events.subscribe", R"({"events":[]})" ).has_value() );
 		allowed = true;
 		lg::test::expect( client->call( "events.subscribe", R"({"events":["trace"]})" ).has_value() && server.listening( lg::daemon::IpcServer::Topic::Trace ) );

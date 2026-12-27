@@ -127,27 +127,27 @@ namespace lexiglance::config
 		// Windows labels this key with a logo, not with X11's name for it; configuration files keep the canonical
 		// spelling above, which parseKey accepts everywhere. What the UI shows is the everyday name.
 #ifdef _WIN32
-		constexpr std::string_view super_either = "Win";
-		constexpr std::string_view super_left   = "Left Win";
-		constexpr std::string_view super_right  = "Right Win";
+		constexpr std::string_view super_either = text::mark( "Win" );
+		constexpr std::string_view super_left   = text::mark( "Left Win" );
+		constexpr std::string_view super_right  = text::mark( "Right Win" );
 #elifdef __APPLE__
 		// Mac keyboards label them Command and Option.
-		constexpr std::string_view super_either = "Cmd";
-		constexpr std::string_view super_left   = "Left Cmd";
-		constexpr std::string_view super_right  = "Right Cmd";
+		constexpr std::string_view super_either = text::mark( "Cmd" );
+		constexpr std::string_view super_left   = text::mark( "Left Cmd" );
+		constexpr std::string_view super_right  = text::mark( "Right Cmd" );
 #else
-		constexpr std::string_view super_either = "Super";
-		constexpr std::string_view super_left   = "Left Super";
-		constexpr std::string_view super_right  = "Right Super";
+		constexpr std::string_view super_either = text::mark( "Super" );
+		constexpr std::string_view super_left   = text::mark( "Left Super" );
+		constexpr std::string_view super_right  = text::mark( "Right Super" );
 #endif
 #ifdef __APPLE__
-		constexpr std::string_view alt_either = "Option";
-		constexpr std::string_view alt_left   = "Left Option";
-		constexpr std::string_view alt_right  = "Right Option";
+		constexpr std::string_view alt_either = text::mark( "Option" );
+		constexpr std::string_view alt_left   = text::mark( "Left Option" );
+		constexpr std::string_view alt_right  = text::mark( "Right Option" );
 #else
-		constexpr std::string_view alt_either = "Alt";
-		constexpr std::string_view alt_left   = "Left Alt";
-		constexpr std::string_view alt_right  = "Right Alt";
+		constexpr std::string_view alt_either = text::mark( "Alt" );
+		constexpr std::string_view alt_left   = text::mark( "Left Alt" );
+		constexpr std::string_view alt_right  = text::mark( "Right Alt" );
 #endif
 
 		constexpr std::array<std::string_view, 17> suggestions{
@@ -254,13 +254,13 @@ namespace lexiglance::config
 		switch ( key )
 		{
 			case Key::ShiftL:
-				return "Left Shift";
+				return text::mark( "Left Shift" );
 			case Key::ShiftR:
-				return "Right Shift";
+				return text::mark( "Right Shift" );
 			case Key::ControlL:
-				return "Left Ctrl";
+				return text::mark( "Left Ctrl" );
 			case Key::ControlR:
-				return "Right Ctrl";
+				return text::mark( "Right Ctrl" );
 			case Key::AltL:
 				return alt_left;
 			case Key::AltR:
@@ -270,17 +270,17 @@ namespace lexiglance::config
 			case Key::SuperR:
 				return super_right;
 			case Key::CapsLock:
-				return "Caps Lock";
+				return text::mark( "Caps Lock" );
 			case Key::MouseLeft:
-				return "Left click";
+				return text::mark( "Left click" );
 			case Key::MouseMiddle:
-				return "Middle click";
+				return text::mark( "Middle click" );
 			case Key::MouseRight:
-				return "Right click";
+				return text::mark( "Right click" );
 			case Key::MouseBack:
-				return "Back";
+				return text::mark( "Back" );
 			case Key::MouseForward:
-				return "Forward";
+				return text::mark( "Forward" );
 			default:
 				return keyName( key );
 		}
@@ -295,11 +295,11 @@ namespace lexiglance::config
 		}
 		if ( *group == KeyGroup{ Key::ShiftL, Key::ShiftR } )
 		{
-			return "Shift";
+			return std::string( text::mark( "Shift" ) );
 		}
 		if ( *group == KeyGroup{ Key::ControlL, Key::ControlR } )
 		{
-			return "Ctrl";
+			return std::string( text::mark( "Ctrl" ) );
 		}
 		if ( *group == KeyGroup{ Key::AltL, Key::AltR } )
 		{
@@ -314,6 +314,22 @@ namespace lexiglance::config
 			return std::string( displayKeyName( group->front() ) );
 		}
 		return std::string( name );
+	}
+
+	text::Both chordName( const KeyChord& chord )
+	{
+		text::Both name;
+		for ( const KeyGroup& group : chord )
+		{
+			text::Both keys;
+			for ( const Key key : group )
+			{
+				const auto shown = text::known( displayKeyName( key ) );
+				keys             = keys.empty() ? shown : text::both( "{} or {}", keys, shown );
+			}
+			name.add( keys, name.empty() ? "" : " + " );
+		}
+		return name;
 	}
 
 	bool isMouseButton( Key key ) noexcept

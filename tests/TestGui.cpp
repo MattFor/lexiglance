@@ -5,6 +5,7 @@
 #include "DaemonClient.h"
 #include "DictionariesPage.h"
 #include "Downloader.h"
+#include "InterfaceLanguage.h"
 #include "LanguageGroup.h"
 #include "LanguageModelGroup.h"
 #include "LanguageOverlay.h"
@@ -21,6 +22,7 @@
 #include <lexiglance/language/Language.h>
 
 #include <QApplication>
+#include <QDialogButtonBox>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -31,6 +33,7 @@
 #include <QMessageBox>
 #include <QNetworkProxy>
 #include <QProcess>
+#include <QPushButton>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTextDocument>
@@ -810,6 +813,27 @@ namespace
 	}
 
 	const test::Registrar german_later( "gui: German turned on after Japanese asks for the default OCR model", &germanLater );
+
+	// Qt's own buttons too, whose translations no package brings.
+	void interfaceLanguage()
+	{
+		const Application application;
+		const auto        folder = lg::paths::configDir() / "interface";
+		std::filesystem::create_directories( folder );
+		std::ofstream( folder / "fa-x.json" ) << R"({"name":"Own","english":"Own","texts":{"Cancel":"laghv","Close":"bastan"}})";
+		gui::useInterfaceLanguage( "fa-x" );
+		const QDialogButtonBox buttons( QDialogButtonBox::Cancel );
+		test::expectEqual( buttons.button( QDialogButtonBox::Cancel )->text().toStdString(), "laghv" );
+		test::expectEqual( gui::tr( "Close" ).toStdString(), "bastan" );
+		test::expectEqual( gui::tr( "No such text" ).toStdString(), "No such text" );
+		test::expect( QGuiApplication::isRightToLeft() );
+		gui::useInterfaceLanguage( "en" );
+		test::expectEqual( gui::tr( "Close" ).toStdString(), "Close" );
+		test::expect( !QGuiApplication::isRightToLeft() );
+		std::filesystem::remove_all( folder );
+	}
+
+	const test::Registrar interface_language( "gui: the interface language, in Qt's buttons too", &interfaceLanguage );
 
 	// A new version of a download needs its checksum.
 	const test::Registrar known_checksums( "gui: every OCR download has a checksum", [] {

@@ -24,6 +24,7 @@ add_executable(
     TestDictionary.cpp
     TestGuard.cpp
     TestHealth.cpp
+    TestInterface.cpp
     TestLanguage.cpp
     TestLanguageFiles.cpp
     TestLatin.cpp
@@ -37,8 +38,10 @@ add_executable(
 add_dependencies(lexiglance_tests lexiglance_fixture)
 
 target_compile_definitions(
-    lexiglance_tests PRIVATE LEXIGLANCE_TEST_DATA="${FIXTURE_DIR}"
-                             LEXIGLANCE_TEST_ZIP="${FIXTURE_ZIP}")
+    lexiglance_tests
+    PRIVATE LEXIGLANCE_TEST_DATA="${FIXTURE_DIR}"
+            LEXIGLANCE_TEST_ZIP="${FIXTURE_ZIP}"
+            LEXIGLANCE_INTERFACE="${PROJECT_SOURCE_DIR}/data/interface")
 
 target_link_libraries(
     lexiglance_tests PRIVATE lexiglance::core lexiglance::ocr
@@ -112,6 +115,7 @@ if(TARGET lexiglance AND NOT WIN32)
         ${GUI_DIR}/DaemonClient.cpp
         ${GUI_DIR}/DictionariesPage.cpp
         ${GUI_DIR}/Downloader.cpp
+        ${GUI_DIR}/InterfaceLanguage.cpp
         ${GUI_DIR}/LanguageGroup.cpp
         ${GUI_DIR}/LanguageModelGroup.cpp
         ${GUI_DIR}/LanguageOverlay.cpp

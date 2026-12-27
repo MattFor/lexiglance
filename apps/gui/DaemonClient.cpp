@@ -35,7 +35,7 @@ namespace lexiglance::gui
 			notifyConnection( true );
 		} );
 		connect( socket_, &QLocalSocket::disconnected, this, [this] {
-			failPending( QStringLiteral( "Lost the connection to Lexiglance" ) );
+			failPending( tr( "Lost the connection to Lexiglance" ) );
 			notifyConnection( false );
 			retry_->start();
 		} );
@@ -90,7 +90,7 @@ namespace lexiglance::gui
 		{
 			if ( reply )
 			{
-				reply( nullptr, QStringLiteral( "Lexiglance is not running" ) );
+				reply( nullptr, tr( "Lexiglance is not running" ) );
 			}
 			return;
 		}
@@ -104,7 +104,7 @@ namespace lexiglance::gui
 					const Reply late = std::move( it->second );
 					pending_.erase( it );
 					log::warn( "the daemon did not answer {} within {} ms", method, timeout_ms );
-					late( nullptr, QStringLiteral( "Lexiglance didn't answer in time" ) );
+					late( nullptr, tr( "Lexiglance didn't answer in time" ) );
 				}
 			} );
 		}
@@ -153,7 +153,8 @@ namespace lexiglance::gui
 				pending_.erase( it );
 				if ( const auto* error = root.find( "error" ); error != nullptr )
 				{
-					reply( nullptr, qs( ( *error )["message"].asString( "request failed" ) ) );
+					const auto why = json::bothIn( *error, "message" );
+					reply( nullptr, why.english.empty() ? tr( "The request failed." ) : qs( why ) );
 				}
 				else
 				{

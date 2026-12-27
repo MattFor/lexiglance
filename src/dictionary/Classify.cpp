@@ -2,6 +2,7 @@
 
 #include <lexiglance/core/Json.h>
 #include <lexiglance/core/MappedFile.h>
+#include <lexiglance/core/Text.h>
 #include <lexiglance/core/Utf8.h>
 #include <lexiglance/dictionary/Dictionary.h>
 #include <lexiglance/language/Language.h>
@@ -281,25 +282,25 @@ namespace lexiglance::dict
 		switch ( kind )
 		{
 			case Kind::Words:
-				return "Words";
+				return text::mark( "Words" );
 			case Kind::Names:
-				return "Names";
+				return text::mark( "Names" );
 			case Kind::Grammar:
-				return "Grammar";
+				return text::mark( "Grammar" );
 			case Kind::Specialized:
-				return "Specialized";
+				return text::mark( "Specialized" );
 			case Kind::Monolingual:
-				return "Monolingual";
+				return text::mark( "Monolingual" );
 			case Kind::Kanji:
-				return "Kanji";
+				return text::mark( "Kanji" );
 			case Kind::Frequency:
-				return "Frequency";
+				return text::mark( "Frequency" );
 			case Kind::Pitch:
-				return "Pitch accent";
+				return text::mark( "Pitch accent" );
 			case Kind::Other:
 				break;
 		}
-		return "Other";
+		return text::mark( "Other" );
 	}
 
 	std::vector<std::size_t> smartOrder( std::span<const Profile> profiles )

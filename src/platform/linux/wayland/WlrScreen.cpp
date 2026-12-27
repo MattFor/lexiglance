@@ -421,12 +421,12 @@ namespace lexiglance::platform
 				return ocr_->name();
 			}
 
-			[[nodiscard]] std::string describe() const override
+			[[nodiscard]] text::Both describe() const override
 			{
 				return ocr_->describe();
 			}
 
-			[[nodiscard]] std::string problem() const override
+			[[nodiscard]] text::Both problem() const override
 			{
 				return ocr_->problem();
 			}

@@ -2,6 +2,7 @@
 #define LEXIGLANCE_CORE_HEALTH_H
 
 #include <lexiglance/core/Json.h>
+#include <lexiglance/core/Text.h>
 
 #include <cstdint>
 #include <string>
@@ -24,9 +25,9 @@ namespace lexiglance::health
 	struct Check
 	{
 		std::string id;
-		std::string title;
+		text::Both  title;
 		Severity    status = Severity::Ok;
-		std::string detail;
+		text::Both  detail;
 		// The action that fixes it, understood by the settings application: "restart", "resume", "enable-ocr",
 		// "enable-accessibility", "install-vcredist" (Windows), "run-as-administrator" (Windows, which asks first, so only
 		// its own button does it), "open-dictionaries", "open-scanning", "open-anki", "open-privacy-accessibility",
@@ -41,7 +42,7 @@ namespace lexiglance::health
 
 	[[nodiscard]] Severity parseStatus( std::string_view name ) noexcept;
 
-	// {"checks": [{id, title, status, detail, fix, simulated?}], "errors": n, "warnings": n}
+	// {"checks": [{id, title, shown_title?, status, detail, shown_detail?, fix, simulated?}], "errors": n, "warnings": n}
 	void write( json::Writer& out, const std::vector<Check>& checks );
 
 	// The checks of a written report.

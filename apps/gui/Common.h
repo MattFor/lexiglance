@@ -1,12 +1,15 @@
 #ifndef LEXIGLANCE_GUI_COMMON_H
 #define LEXIGLANCE_GUI_COMMON_H
 
+#include <lexiglance/core/Text.h>
+
 #include <QProgressBar>
 #include <QSettings>
 #include <QString>
 #include <QStringList>
 #include <QWidget>
 
+#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <utility>
@@ -35,9 +38,29 @@ namespace lexiglance::gui
 		return text.toStdString();
 	}
 
+	// A text of the interface in its language; in a QObject its own tr() does the same.
+	[[nodiscard]] inline QString tr( const char* text )
+	{
+		return QObject::tr( text );
+	}
+
+	[[nodiscard]] QString qs( const std::same_as<text::Both> auto& text )
+	{
+		return qs( text.shown() );
+	}
+
+	// A text that is marked where it is written (text::mark), or the name of a language.
+	[[nodiscard]] inline QString known( std::string_view text )
+	{
+		return qs( text::known( text ) );
+	}
+
 	[[nodiscard]] QString formatBytes( std::uint64_t bytes );
 
 	[[nodiscard]] QString chordText( const std::vector<std::string>& keys );
+
+	// Where something is, one step inside the other, in the reading direction: "Overview → Startup".
+	[[nodiscard]] QString pathText( const QStringList& steps );
 
 	// The http(s) addresses in already escaped text, as links to follow. Trailing punctuation stays out of them, so a
 	// sentence ending in an address still reads.

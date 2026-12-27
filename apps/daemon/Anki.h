@@ -43,6 +43,8 @@ namespace lexiglance::daemon
 	[[nodiscard]] Result<std::int64_t> addNote( const config::AnkiSettings& settings, const lookup::LookupResult& result, const lookup::TermEntry& entry, const NoteContext& context );
 
 	// AnkiConnect's API version, asked with a short timeout: whether Anki is running with the add-on.
+	inline constexpr std::string_view already_in_anki = text::mark( "Already in Anki" );
+
 	[[nodiscard]] Result<std::int64_t> ankiVersion( const config::AnkiSettings& settings );
 
 } // namespace lexiglance::daemon

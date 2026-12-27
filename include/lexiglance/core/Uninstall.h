@@ -1,6 +1,8 @@
 #ifndef LEXIGLANCE_CORE_UNINSTALL_H
 #define LEXIGLANCE_CORE_UNINSTALL_H
 
+#include <lexiglance/core/Text.h>
+
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -64,7 +66,7 @@ namespace lexiglance::uninstall
 	[[nodiscard]] Plan plan( const Places& places, bool keep_data );
 
 	// What a plan does, a line for each part, for the user to confirm.
-	[[nodiscard]] std::vector<std::string> describe( const Plan& plan );
+	[[nodiscard]] std::vector<text::Both> describe( const Plan& plan );
 
 	// Whether deleting `path` takes root: its folder is not this user's to change.
 	[[nodiscard]] bool needsRoot( const std::filesystem::path& path );

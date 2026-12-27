@@ -5,6 +5,7 @@
 #include <lexiglance/core/Compat.h>
 #include <lexiglance/core/Error.h>
 #include <lexiglance/core/Health.h>
+#include <lexiglance/core/Text.h>
 #include <lexiglance/render/Highlight.h>
 #include <lexiglance/render/PopupRenderer.h>
 
@@ -134,13 +135,13 @@ namespace lexiglance::platform
 
 		// State shown in the settings application, e.g. "at-spi + OCR (jpn, fast)". A summary: it sits in a small tile,
 		// so the reason a part is missing belongs in problem() and the health report, not here.
-		[[nodiscard]] virtual std::string describe() const
+		[[nodiscard]] virtual text::Both describe() const
 		{
-			return std::string( name() );
+			return name();
 		}
 
 		// Why a part of this capture is not working, in full, or empty when everything it was asked for runs.
-		[[nodiscard]] virtual std::string problem() const
+		[[nodiscard]] virtual text::Both problem() const
 		{
 			return {};
 		}

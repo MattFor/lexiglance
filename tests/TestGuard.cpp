@@ -102,7 +102,7 @@ namespace
 		const auto loaded = lg::ocr::OnnxModel::load( home / "model.onnx", lg::paths::onnxRuntimeDir(), 1 );
 		test::expect( !loaded );
 #ifdef _WIN32
-		test::expect( loaded.error().message.contains( lg::ocr::runtime_not_approved ) );
+		test::expect( loaded.error().message.english.contains( lg::ocr::runtime_not_approved ) );
 #endif
 	} );
 

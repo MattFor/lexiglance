@@ -2,6 +2,7 @@
 #define LEXIGLANCE_CORE_JSON_H
 
 #include <lexiglance/core/Error.h>
+#include <lexiglance/core/Text.h>
 
 #include <charconv>
 #include <concepts>
@@ -128,9 +129,13 @@ namespace lexiglance::json
 
 	void escape( std::string& out, std::string_view text );
 
-	void serialize( std::string& out, const Value& value );
+	// Members whose names start with `left_out` are left out, when it is not empty.
+	void                      serialize( std::string& out, const Value& value, std::string_view left_out = {} );
+	[[nodiscard]] std::string serialize( const Value& value, std::string_view left_out = {} );
 
-	[[nodiscard]] std::string serialize( const Value& value );
+	// A text written by Writer::field( name, Both ).
+	inline constexpr std::string_view shown_prefix = "shown_";
+	[[nodiscard]] text::Both          bothIn( const Value& object, std::string_view name );
 
 	// Streaming writer producing compact (or indented) JSON.
 	class Writer
@@ -176,8 +181,17 @@ namespace lexiglance::json
 			requires( !std::is_convertible_v<const T&, std::string_view> )
 		Writer& field( std::string_view name, const T& v )
 		{
-			key( name );
-			return value( v );
+			// In English, and in "shown_NAME" as the interface shows it where that differs.
+			if constexpr ( std::same_as<T, text::Both> )
+			{
+				field( name, v.english );
+				return v.translated.empty() ? *this : field( std::string( shown_prefix ).append( name ), v.translated );
+			}
+			else
+			{
+				key( name );
+				return value( v );
+			}
 		}
 
 		[[nodiscard]] const std::string& str() const noexcept

@@ -44,7 +44,7 @@ namespace
 			lg::json::Writer out;
 			out.beginObject().key( "choices" ).beginArray().beginObject().key( "message" ).beginObject().field( "content", content ).endObject().endObject().endArray().endObject();
 			const auto translated = tr::chatAnswer( out.str(), text );
-			return translated ? *translated : "error: " + translated.error().message;
+			return translated ? *translated : "error: " + translated.error().message.english;
 		};
 		test::expectEqual( answer( " That's right.\n" ), std::string( "That's right." ) );
 		test::expectEqual( answer( "<think>\nsou ya...\n</think>\n\nThat's right." ), std::string( "That's right." ) );
@@ -56,8 +56,8 @@ namespace
 
 		test::expectEqual( answer( std::string( 100000, 'a' ) ).size(), std::size_t{ 4012 } );
 
-		test::expect( tr::chatAnswer( R"({"error":{"message":"model not found"}})", "" ).error().message == "«model not found»" );
-		test::expect( tr::chatAnswer( R"({"error":"no such model"})", "" ).error().message == "«no such model»" );
+		test::expect( tr::chatAnswer( R"({"error":{"message":"model not found"}})", "" ).error().message.english == "«model not found»" );
+		test::expect( tr::chatAnswer( R"({"error":"no such model"})", "" ).error().message.english == "«no such model»" );
 		test::expect( !tr::chatAnswer( "<html>", "" ).has_value() );
 		test::expect( !tr::chatAnswer( "{}", "" ).has_value() );
 	} );

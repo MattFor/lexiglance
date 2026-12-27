@@ -5,6 +5,7 @@
 #include "AppearancePage.h"
 #include "DesktopEntry.h"
 #include "DictionariesPage.h"
+#include "InterfaceLanguage.h"
 #include "OverviewPage.h"
 #include "ScanningPage.h"
 #include "SearchPage.h"
@@ -14,6 +15,7 @@
 
 #include <lexiglance/config/Keys.h>
 #include <lexiglance/core/Glob.h>
+#include <lexiglance/core/Interface.h>
 #include <lexiglance/core/Log.h>
 #include <lexiglance/core/Version.h>
 
@@ -40,6 +42,7 @@
 #include <QVBoxLayout>
 
 #include <span>
+#include <utility>
 
 #ifdef _WIN32
 	#ifndef NOMINMAX
@@ -195,7 +198,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		recent_timer_( new QTimer( this ) ),
 		connection_( new QLabel() ),
 		summary_( new QLabel() ),
-		start_button_( new QPushButton( QStringLiteral( "Start Lexiglance" ) ) )
+		start_button_( new QPushButton( tr( "Start Lexiglance" ) ) )
 	{
 		qApp->installEventFilter( new WheelGuard( this ) );
 		static const bool accessible = ( QAccessible::installFactory( accessibleWindow ), true );
@@ -234,10 +237,10 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		sidebar_layout->setContentsMargins( 0, 0, 0, 10 );
 		sidebar_layout->setSpacing( 0 );
 		sidebar_layout->addWidget( navigation_, 1 );
-		auto* help = new QPushButton( QIcon::fromTheme( QStringLiteral( "help-contents" ) ), QStringLiteral( "Help" ) );
+		auto* help = new QPushButton( QIcon::fromTheme( QStringLiteral( "help-contents" ) ), tr( "Help" ) );
 		help->setObjectName( QStringLiteral( "sidebarButton" ) );
 		help->setIconSize( QSize( 20, 20 ) );
-		help->setToolTip( QStringLiteral( "What Lexiglance can do and where to find it" ) );
+		help->setToolTip( tr( "What Lexiglance can do and where to find it" ) );
 		sidebar_layout->addWidget( help );
 		connect( help, &QPushButton::clicked, this, [this] { showHelp(); } );
 
@@ -259,19 +262,19 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 				this
 		);
 		const Context context = this->context();
-		addPage( new OverviewPage( context ), QStringLiteral( "Overview" ), QStringLiteral( "dialog-information" ) );
+		addPage( new OverviewPage( context ), tr( "Overview" ), QStringLiteral( "dialog-information" ) );
 		dictionaries_page_ = new DictionariesPage( context );
 		search_page_       = new SearchPage( context );
-		addPage( dictionaries_page_, QStringLiteral( "Dictionaries" ), QStringLiteral( "accessories-dictionary" ) );
-		addPage( new ScanningPage( context ), QStringLiteral( "Scanning" ), QStringLiteral( "input-keyboard" ) );
-		addPage( new TranslationPage( context ), QStringLiteral( "Translation" ), QStringLiteral( "preferences-desktop-locale" ) );
-		addPage( new AppearancePage( context ), QStringLiteral( "Appearance" ), QStringLiteral( "preferences-desktop-theme" ) );
-		addPage( search_page_, QStringLiteral( "Search" ), QStringLiteral( "edit-find" ) );
-		addPage( new AnkiPage( context ), QStringLiteral( "Anki" ), QStringLiteral( "document-send" ) );
-		addPage( new StatisticsPage( context ), QStringLiteral( "Statistics" ), QStringLiteral( "office-chart-bar" ) );
-		addPage( new AboutPage( context ), QStringLiteral( "About" ), QStringLiteral( "help-about" ) );
+		addPage( dictionaries_page_, tr( "Dictionaries" ), QStringLiteral( "accessories-dictionary" ) );
+		addPage( new ScanningPage( context ), tr( "Scanning" ), QStringLiteral( "input-keyboard" ) );
+		addPage( new TranslationPage( context ), tr( "Translation" ), QStringLiteral( "preferences-desktop-locale" ) );
+		addPage( new AppearancePage( context ), tr( "Appearance" ), QStringLiteral( "preferences-desktop-theme" ) );
+		addPage( search_page_, tr( "Search" ), QStringLiteral( "edit-find" ) );
+		addPage( new AnkiPage( context ), tr( "Anki" ), QStringLiteral( "document-send" ) );
+		addPage( new StatisticsPage( context ), tr( "Statistics" ), QStringLiteral( "office-chart-bar" ) );
+		addPage( new AboutPage( context ), tr( "About" ), QStringLiteral( "help-about" ) );
 		developer_ = new DeveloperPage( context, { .show_setup = [this] { showSetup( 0, true ); }, .show_changes = [this]( const QString& changed ) { showChanges( changed ); } } );
-		addPage( developer_, QStringLiteral( "Developer" ), QStringLiteral( "applications-development" ) );
+		addPage( developer_, tr( "Developer" ), QStringLiteral( "applications-development" ) );
 		// The bundled icons have none for it; the desktop's theme may.
 		navigation_->item( navigation_->count() - 1 )->setIcon( QIcon::fromTheme( QStringLiteral( "applications-development" ), QIcon::fromTheme( QStringLiteral( "network-connect" ) ) ) );
 		navigation_->item( navigation_->count() - 1 )->setHidden( true );
@@ -301,6 +304,12 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		connect( start_button_, &QPushButton::clicked, this, [this] { client_->startDaemon( true ); } );
 
 		settings_->onChanged( [this] {
+			if ( other_language_ && settings_->loaded() && text::resolve( settings_->config().interface_language ) != interfaceLanguage() )
+			{
+				// Once the click that chose it is over: this window goes.
+				QTimer::singleShot( 0, this, std::exchange( other_language_, {} ) );
+				return;
+			}
 			updateDeveloper();
 			updateTray();
 			for ( Page* page : page_list_ )
@@ -311,7 +320,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		} );
 
 		client_->onConnection( [this]( bool connected ) {
-			connection_->setText( connected ? QStringLiteral( "Lexiglance is running" ) : QStringLiteral( "Lexiglance isn't running" ) );
+			connection_->setText( connected ? tr( "Lexiglance is running" ) : tr( "Lexiglance isn't running" ) );
 			start_button_->setVisible( !connected );
 			if ( connected )
 			{
@@ -354,7 +363,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		setAcceptDrops( true );
 
 		setupTray();
-		connection_->setText( QStringLiteral( "Connecting..." ) );
+		connection_->setText( tr( "Connecting..." ) );
 		start_button_->hide();
 		client_->connectNow();
 
@@ -531,7 +540,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 			);
 		}
 		const auto& translation = settings_->config().translation;
-		help_->open( chordText( settings_->config().scan.trigger ), translation.enabled && !translation.sentence_key.empty() ? qs( config::displayName( translation.sentence_key ) ) : QString(), first );
+		help_->open( chordText( settings_->config().scan.trigger ), translation.enabled && !translation.sentence_key.empty() ? known( config::displayName( translation.sentence_key ) ) : QString(), first );
 	}
 
 	void MainWindow::showSetup( int lock_seconds, bool reinstall, bool required )
@@ -606,6 +615,33 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		replace_other_ = true;
 	}
 
+	void MainWindow::onOtherLanguage( std::function<void()> handler )
+	{
+		other_language_ = std::move( handler );
+	}
+
+	std::unique_ptr<MainWindow> MainWindow::renewed()
+	{
+		useInterfaceLanguage( settings_->config().interface_language );
+		auto window            = std::make_unique<MainWindow>();
+		window->replace_other_ = replace_other_;
+		window->last_window_   = last_window_;
+		window->tried_start_   = tried_start_;
+		// With what was just changed and is not at the daemon yet.
+		window->settings_->replace( settings_->config() );
+		window->navigation_->setCurrentRow( navigation_->currentRow() );
+		window->restoreGeometry( saveGeometry() );
+		if ( isVisible() )
+		{
+			window->present();
+			if ( setup_ != nullptr && setup_->isVisible() )
+			{
+				window->showSetup( 0, setup_->reinstall(), setup_->required() );
+			}
+		}
+		return window;
+	}
+
 	void MainWindow::setupTray()
 	{
 		if ( !QSystemTrayIcon::isSystemTrayAvailable() )
@@ -628,7 +664,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		tray_->setToolTip( QStringLiteral( "Lexiglance" ) );
 
 		auto* menu    = new QMenu( this );
-		pause_action_ = menu->addAction( QStringLiteral( "Pause scanning" ) );
+		pause_action_ = menu->addAction( tr( "Pause scanning" ) );
 		pause_action_->setCheckable( true );
 		connect( pause_action_, &QAction::triggered, this, [this]( bool paused ) { client_->call( "scan.pause", paused ? "{\"paused\":true}" : "{\"paused\":false}" ); } );
 		// The window of the latest lookup, in Scanning -> Ignored windows or out of it at a click.
@@ -657,15 +693,15 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 				showPage( QStringLiteral( "scanning" ) );
 			}
 		} );
-		recent_menu_ = menu->addMenu( QStringLiteral( "Recent lookups" ) );
+		recent_menu_ = menu->addMenu( tr( "Recent lookups" ) );
 		recent_menu_->menuAction()->setEnabled( false );
-		menu->addAction( QStringLiteral( "Search..." ), this, [this] { showPage( QStringLiteral( "search" ) ); } );
-		menu->addAction( QStringLiteral( "Settings..." ), this, [this] { present(); } );
+		menu->addAction( tr( "Search..." ), this, [this] { showPage( QStringLiteral( "search" ) ); } );
+		menu->addAction( tr( "Settings..." ), this, [this] { present(); } );
 		menu->addSeparator();
-		menu->addAction( QStringLiteral( "Report a problem..." ), this, [this] { showPage( QStringLiteral( "report" ) ); } );
+		menu->addAction( tr( "Report a problem..." ), this, [this] { showPage( QStringLiteral( "report" ) ); } );
 		menu->addSeparator();
-		menu->addAction( QStringLiteral( "Stop Lexiglance" ), this, [this] { client_->call( "shutdown" ); } );
-		menu->addAction( QStringLiteral( "Quit (lookups keep working)" ), qApp, &QApplication::quit );
+		menu->addAction( tr( "Stop Lexiglance" ), this, [this] { client_->call( "shutdown" ); } );
+		menu->addAction( tr( "Quit (lookups keep working)" ), qApp, &QApplication::quit );
 		tray_->setContextMenu( menu );
 		// Whatever the latest lookup missed (the statistics just forgotten, say).
 		connect( menu, &QMenu::aboutToShow, this, [this] { refreshRecent(); } );
@@ -747,14 +783,14 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		const auto& config = settings_->config();
 		if ( paused )
 		{
-			tray_->setToolTip( QStringLiteral( "Lexiglance: scanning paused" ) );
+			tray_->setToolTip( tr( "Lexiglance: scanning paused" ) );
 		}
 		else
 		{
-			tray_->setToolTip( settings_->loaded() ? QStringLiteral( "Lexiglance: hold %1 and point at a word" ).arg( chordText( config.scan.trigger ) ) : QStringLiteral( "Lexiglance" ) );
+			tray_->setToolTip( settings_->loaded() ? tr( "Lexiglance: hold %1 and point at a word" ).arg( chordText( config.scan.trigger ) ) : QStringLiteral( "Lexiglance" ) );
 		}
 		QString window = last_window_.size() > 40 ? last_window_.left( 39 ) + QStringLiteral( "…" ) : last_window_;
-		ignore_action_->setText( QStringLiteral( "Don't scan in %1" ).arg( window.replace( '&', QStringLiteral( "&&" ) ) ) );
+		ignore_action_->setText( tr( "Don't scan in %1" ).arg( window.replace( '&', QStringLiteral( "&&" ) ) ) );
 		ignore_action_->setVisible( !last_window_.isEmpty() );
 		ignore_action_->setEnabled( settings_->loaded() );
 		ignore_action_->setChecked( std::ranges::any_of( config.scan.ignored_windows, [window = ss( last_window_ )]( const std::string& pattern ) { return globMatch( pattern, window ); } ) );
@@ -826,30 +862,26 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		{
 			if ( seconds < 60 )
 			{
-				return QStringLiteral( "%1 s" ).arg( seconds );
+				return tr( "%1 s" ).arg( seconds );
 			}
 			if ( seconds < 3600 )
 			{
-				return QStringLiteral( "%1 min" ).arg( seconds / 60 );
+				return tr( "%1 min" ).arg( seconds / 60 );
 			}
-			return QStringLiteral( "%1 h %2 min" ).arg( seconds / 3600 ).arg( ( seconds % 3600 ) / 60 );
+			return tr( "%1 h %2 min" ).arg( seconds / 3600 ).arg( ( seconds % 3600 ) / 60 );
 		}
 
 		// The daemon at a glance: which one, how long it has run, what it has done, and what went over the socket.
 		QString statusLine( const json::Value& status, std::uint64_t sent, std::uint64_t received )
 		{
 			const auto lookups = status["lookups"].asInt();
-			QString    line    = QStringLiteral( "Connected to the daemon %1 · pid %2 · up %3 · %4 dictionaries · %5 lookups" )
-			                             .arg( qs( status["version"].asString() ) )
-			                             .arg( status["pid"].asInt() )
-			                             .arg( uptimeText( status["uptime"].asInt() ) )
-			                             .arg( status["dictionaries"].asInt() )
-			                             .arg( lookups );
+			QString    counted = QString::number( lookups );
 			if ( lookups > 0 )
 			{
-				line += QStringLiteral( " (%1 µs each)" ).arg( status["average_lookup_us"].asDouble(), 0, 'f', 1 );
+				counted += QStringLiteral( " (%1 µs)" ).arg( status["average_lookup_us"].asDouble(), 0, 'f', 1 );
 			}
-			return line + QStringLiteral( " · %1 sent, %2 received" ).arg( formatBytes( sent ), formatBytes( received ) );
+			return tr( "Connected to Lexiglance %1 · process %2 · running for %3 · dictionaries: %4 · lookups: %5 · sent: %6 · received: %7" )
+			        .arg( qs( status["version"].asString() ), QString::number( status["pid"].asInt() ), uptimeText( status["uptime"].asInt() ), QString::number( status["dictionaries"].asInt() ), counted, formatBytes( sent ), formatBytes( received ) );
 		}
 
 	} // namespace

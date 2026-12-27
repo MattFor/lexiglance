@@ -156,25 +156,26 @@ namespace lexiglance::daemon
 			return out;
 		}
 
-		std::string friendlyError( std::string_view message )
+		std::unexpected<Error> friendlyError( const text::Both& error )
 		{
+			const std::string_view message = error.english;
 			if ( message.contains( "duplicate" ) )
 			{
-				return "Already in Anki";
+				return fail( "{}", text::known( already_in_anki ) );
 			}
 			if ( message.contains( "Couldn't connect" ) || message.contains( "Could not connect" ) || message.contains( "Connection refused" ) )
 			{
-				return "Anki isn't running (AnkiConnect didn't answer)";
+				return fail( "Anki isn't running (AnkiConnect didn't answer)" );
 			}
 			if ( message.contains( "deck was not found" ) )
 			{
-				return "That deck isn't in Anki. Choose another on the Anki page.";
+				return fail( "That deck isn't in Anki. Choose another on the Anki page." );
 			}
 			if ( message.contains( "model was not found" ) )
 			{
-				return "That note type isn't in Anki. Choose another on the Anki page.";
+				return fail( "That note type isn't in Anki. Choose another on the Anki page." );
 			}
-			return std::string( message );
+			return fail( "{}", error );
 		}
 
 		// Sends an AnkiConnect request; the reply's "error" becomes a friendly error.
@@ -183,7 +184,7 @@ namespace lexiglance::daemon
 			auto response = net::fetch( { .url = settings.url, .body = std::move( body ), .timeout = timeout, .direct = translate::onThisComputer( settings.url ) } );
 			if ( !response )
 			{
-				return fail( "{}", friendlyError( response.error().message ) );
+				return friendlyError( response.error().message );
 			}
 			auto document = json::Document::parse( std::move( response->body ) );
 			if ( !document || !document->root().isObject() )
@@ -192,7 +193,7 @@ namespace lexiglance::daemon
 			}
 			if ( const auto& error = document->root()["error"]; error.isString() )
 			{
-				return fail( "{}", friendlyError( error.asString() ) );
+				return friendlyError( std::string( error.asString() ) );
 			}
 			return document;
 		}

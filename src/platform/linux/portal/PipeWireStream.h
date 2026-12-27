@@ -36,7 +36,7 @@ namespace lexiglance::platform
 	};
 
 	// Whether libpipewire can be loaded; empty when it can, else why not.
-	[[nodiscard]] std::string pipeWireProblem();
+	[[nodiscard]] text::Both pipeWireProblem();
 
 	// Takes `fd`, the PipeWire connection the portal opened. `changed` runs on PipeWire's thread on the first frame and on
 	// every move of the pointer.

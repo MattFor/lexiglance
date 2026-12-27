@@ -2,6 +2,7 @@
 #define LEXIGLANCE_LANGUAGE_ADDON_H
 
 #include <lexiglance/core/Error.h>
+#include <lexiglance/core/Text.h>
 #include <lexiglance/language/Language.h>
 
 #include <cstddef>
@@ -37,9 +38,9 @@ namespace lexiglance::lang::addon
 		// The titles of the dictionaries in it.
 		std::vector<std::string> dictionaries;
 		// What of this computer's it takes the place of.
-		std::vector<std::string> replaces;
+		std::vector<text::Both> replaces;
 		// What it has Lexiglance offer to download, and from where.
-		std::vector<std::pair<std::string, std::string>> downloads;
+		std::vector<std::pair<text::Both, std::string>> downloads;
 		// Files in it that are none of the above, and are left out.
 		std::size_t ignored = 0;
 
@@ -50,7 +51,7 @@ namespace lexiglance::lang::addon
 	};
 
 	// The same as text: a heading and what goes under it, each.
-	[[nodiscard]] std::vector<std::pair<std::string, std::string>> describe( const Contents& contents );
+	[[nodiscard]] std::vector<std::pair<text::Both, text::Both>> describe( const Contents& contents );
 
 	// To be read before an add-on with models is installed.
 	inline constexpr std::string_view trust_models = "It has models, which run inside Lexiglance. Install it only if it comes from someone trusted.";

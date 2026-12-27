@@ -202,7 +202,7 @@ namespace
 		if ( test::expect( client.has_value() ) )
 		{
 			const auto reply = client->call( "status" );
-			test::expect( !reply.has_value() && reply.error().message.contains( "timed out" ) );
+			test::expect( !reply.has_value() && reply.error().message.english.contains( "timed out" ) );
 			test::expect( std::chrono::steady_clock::now() - started < std::chrono::seconds( 3 ) );
 		}
 		// No server at all: refused at once.
@@ -226,7 +226,7 @@ namespace
 		if ( test::expect( client.has_value() ) )
 		{
 			const auto reply = client->call( "status" );
-			test::expect( !reply.has_value() && reply.error().message.contains( "timed out" ) );
+			test::expect( !reply.has_value() && reply.error().message.english.contains( "timed out" ) );
 			test::expect( std::chrono::steady_clock::now() - started < std::chrono::seconds( 2 ) );
 		}
 		// A listener that is alive but stuck still counts as another instance.

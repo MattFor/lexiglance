@@ -1,7 +1,9 @@
 #include "DesktopEntry.h"
+#include "InterfaceLanguage.h"
 #include "MainWindow.h"
 #include "UpdateGroup.h"
 
+#include <lexiglance/config/Config.h>
 #include <lexiglance/core/Log.h>
 #include <lexiglance/core/Paths.h>
 #include <lexiglance/core/Process.h>
@@ -23,6 +25,8 @@
 #include <cstdio>
 #include <exception>
 #include <filesystem>
+#include <functional>
+#include <memory>
 #include <print>
 #include <string>
 #include <string_view>
@@ -142,7 +146,7 @@ namespace
 
 	// Another start of Lexiglance reaching this window: it is told which copy this is, and may then ask it to come to the
 	// front on a page, to search, or to make way for its own window.
-	void serveRequests( QLocalServer& server, lexiglance::gui::MainWindow& window )
+	void serveRequests( QLocalServer& server, const std::unique_ptr<lexiglance::gui::MainWindow>& window )
 	{
 		while ( QLocalSocket* connection = server.nextPendingConnection() )
 		{
@@ -164,14 +168,14 @@ namespace
 				}
 				else if ( requested.startsWith( QStringLiteral( "find " ) ) )
 				{
-					window.search( requested.mid( 5 ) );
+					window->search( requested.mid( 5 ) );
 				}
 				else if ( requested.startsWith( QStringLiteral( "show" ) ) )
 				{
-					window.showPage( requested.mid( 5 ).trimmed() );
+					window->showPage( requested.mid( 5 ).trimmed() );
 				}
 			};
-			QObject::connect( connection, &QLocalSocket::readyRead, &window, answer );
+			QObject::connect( connection, &QLocalSocket::readyRead, connection, answer );
 			answer();
 		}
 	}
@@ -252,6 +256,7 @@ namespace
 
 		const QStringList arguments = QApplication::arguments();
 		startLogging( arguments );
+		lexiglance::gui::useInterfaceLanguage( lexiglance::config::Config::load( lexiglance::paths::configFile() ).value_or( lexiglance::config::Config{} ).interface_language );
 		// In the Dock only once the window shows (macOS): never when started in the menu bar or to update in the background.
 		lexiglance::gui::showInDock( false );
 
@@ -399,25 +404,33 @@ namespace
 
 		// The autostart and the menu entry (DesktopEntry.h); not for the offscreen runs of checks and tests. Before the
 		// window, whose Startup options show them.
-		const bool                  installed = QGuiApplication::platformName() != QStringLiteral( "offscreen" ) && lexiglance::gui::desktop::maintain();
-		lexiglance::gui::MainWindow window;
+		const bool installed = QGuiApplication::platformName() != QStringLiteral( "offscreen" ) && lexiglance::gui::desktop::maintain();
+		auto       window    = std::make_unique<lexiglance::gui::MainWindow>();
 		if ( installed )
 		{
-			window.replaceOtherDaemon();
+			window->replaceOtherDaemon();
 		}
-		QObject::connect( &server, &QLocalServer::newConnection, &window, [&server, &window] { serveRequests( server, window ); } );
+		const std::function<void()> renew = [&window, &renew] {
+			auto next = window->renewed();
+			next->onOtherLanguage( renew );
+			// The old one is still in the handler that called this.
+			window.release()->deleteLater();
+			window = std::move( next );
+		};
+		window->onOtherLanguage( renew );
+		QObject::connect( &server, &QLocalServer::newConnection, &server, [&server, &window] { serveRequests( server, window ); } );
 
 		if ( !arguments.contains( QStringLiteral( "--tray" ) ) )
 		{
 			if ( query.isEmpty() )
 			{
-				window.showPage( page );
+				window->showPage( page );
 			}
 			else
 			{
-				window.search( query );
+				window->search( query );
 			}
-			window.welcome();
+			window->welcome();
 		}
 		return QApplication::exec();
 	}

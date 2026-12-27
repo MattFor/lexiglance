@@ -162,7 +162,7 @@ namespace lexiglance::ocr
 			const auto                        output = model.run( blank, shape );
 			if ( !output )
 			{
-				return fail( "it is not a PaddleOCR text detection model ({})", firstLine( output.error().message ) );
+				return fail( "it is not a PaddleOCR text detection model ({})", firstLine( output.error().message.english ) );
 			}
 			return output->shape == std::vector<std::int64_t>{ 1, 1, 64, 64 } ? Result<>() : fail( "it is not a PaddleOCR text detection model" );
 		}
@@ -542,7 +542,7 @@ namespace lexiglance::ocr
 		// Nothing downloaded yet: no runtime is loaded either, so the one downloaded with the models is the one used.
 		if ( std::error_code ec; !std::filesystem::exists( directory / "det.onnx", ec ) )
 		{
-			return fail( "{}", paddle_absent );
+			return fail( "{}", text::known( paddle_absent ) );
 		}
 		auto detector = OnnxModel::load( directory / "det.onnx", runtime_dir, threads );
 		if ( !detector )
@@ -556,11 +556,14 @@ namespace lexiglance::ocr
 		const auto                         all    = languages.empty() ? lang::languages() : languages;
 		std::vector<const lang::Language*> wanted( all.begin(), all.end() );
 		std::error_code                    missing;
-		const auto                         unused = [&]( std::string_view file, std::string_view reason ) {
+		const auto                         unused = [&]( std::string_view file, text::Both reason ) {
 			// ONNX Runtime ends its messages with a full stop.
-			reason.remove_suffix( reason.ends_with( '.' ) ? 1 : 0 );
+			for ( std::string* part : { &reason.english, &reason.translated } )
+			{
+				part->resize( part->size() - ( part->ends_with( '.' ) ? 1 : 0 ) );
+			}
 			log::warn( "ocr: the own model {} is not used: {}", file, reason );
-			ocr->problem_ += std::format( "{}The own OCR model {} is not used: {}. The default one reads in its place.", ocr->problem_.empty() ? "" : "\n", file, reason );
+			ocr->problem_.add( text::both( "The own OCR model {} is not used: {}. The default one reads in its place.", file, reason ), ocr->problem_.empty() ? "" : "\n" );
 		};
 		if ( std::filesystem::exists( custom / "det.onnx", missing ) )
 		{
@@ -649,7 +652,7 @@ namespace lexiglance::ocr
 		const auto                        output = own->model->run( blank, shape );
 		if ( !output )
 		{
-			return fail( "it is not a PaddleOCR text recognition model ({})", firstLine( output.error().message ) );
+			return fail( "it is not a PaddleOCR text recognition model ({})", firstLine( output.error().message.english ) );
 		}
 		// Its classes are the characters, the blank before them and, in most models, the space after them.
 		const auto characters = static_cast<std::int64_t>( own->dictionary.size() );

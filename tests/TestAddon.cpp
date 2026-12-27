@@ -97,7 +97,7 @@ namespace
 	std::string problem( const fs::path& file )
 	{
 		const auto opened = addon::Addon::open( file );
-		return opened ? std::string() : opened.error().message;
+		return opened ? std::string() : opened.error().message.english;
 	}
 
 	const lg::lang::Language* language( std::string_view code )
@@ -141,7 +141,7 @@ namespace
 		test::expect( lg::lang::reload() );
 		test::expect( language( "es" ) == nullptr );
 		test::expectEqual( lg::lang::ownLanguages().size(), std::size_t{ 1 } );
-		test::expect( lg::lang::ownLanguages().front().problem.contains( "what" ) );
+		test::expect( lg::lang::ownLanguages().front().problem.english.contains( "what" ) );
 		write( file, "{" );
 		test::expect( lg::lang::reload() );
 		test::expect( lg::lang::ownLanguages().front().code.empty() && !lg::lang::ownLanguages().front().problem.empty() );
@@ -153,7 +153,7 @@ namespace
 		write( lg::lang::languagesDirectory() / "other.json", R"({"code":"el","name":"New Greek","script":["0370-03FF"]})" );
 		test::expect( lg::lang::reload() );
 		test::expect( language( "el" )->name() == "New Greek" );
-		test::expect( lg::lang::ownLanguages().front().problem.contains( "other.json" ) && lg::lang::ownLanguages().back().problem.empty() );
+		test::expect( lg::lang::ownLanguages().front().problem.english.contains( "other.json" ) && lg::lang::ownLanguages().back().problem.empty() );
 		fs::remove_all( lg::lang::languagesDirectory() );
 		test::expect( lg::lang::reload() );
 		test::expect( language( "el" )->name() == "Greek" && lg::lang::ownLanguages().empty() );
@@ -180,7 +180,7 @@ namespace
 			auto opened = addon::Addon::open( file );
 			if ( !test::expect( opened.has_value() ) )
 			{
-				test::expectEqual( opened.error().message, std::string() );
+				test::expectEqual( opened.error().message.english, std::string() );
 				return;
 			}
 			const auto& contents = opened->contents();
@@ -219,7 +219,7 @@ namespace
 		{
 			const auto whole = addon::Addon::open( home.folder / "whole.zip" );
 			test::expect( whole && whole->contents().recogniser == models.recogniser && whole->contents().translation == models.translation );
-			test::expect( whole && whole->contents().replaces.size() == 1 && whole->contents().replaces.front().contains( "Spanish 1.0 by Ana" ) );
+			test::expect( whole && whole->contents().replaces.size() == 1 && whole->contents().replaces.front().english.contains( "Spanish 1.0 by Ana" ) );
 		}
 		{
 			auto bare = addon::Addon::open( home.folder / "bare.zip" );
@@ -230,7 +230,7 @@ namespace
 		test::expect( lg::dict::DictionaryStore( lg::paths::dictionariesDir() ).install( test::fixtureZip(), {}, false ).has_value() );
 		{
 			const auto again = addon::Addon::open( file );
-			test::expect( again && again->contents().replaces.size() == 2 && again->contents().replaces.back().starts_with( "The installed dictionary" ) );
+			test::expect( again && again->contents().replaces.size() == 2 && again->contents().replaces.back().english.starts_with( "The installed dictionary" ) );
 		}
 		// The models of the earlier one went with it.
 		test::expect( !addon::bringsModels( "es" ) );

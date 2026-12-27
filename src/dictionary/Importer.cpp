@@ -1124,7 +1124,7 @@ namespace lexiglance::dict
 			}
 		};
 
-		report( "reading", 0, 0 );
+		report( text::mark( "reading" ), 0, 0 );
 		auto opened = openSource( source_path );
 		if ( !opened )
 		{
@@ -1247,7 +1247,7 @@ namespace lexiglance::dict
 			fill();
 
 			std::uint64_t done = 0;
-			report( "parsing", 0, banks.size() );
+			report( text::mark( "parsing" ), 0, banks.size() );
 			while ( !pending.empty() )
 			{
 				if ( options.stop.stop_requested() )
@@ -1269,11 +1269,11 @@ namespace lexiglance::dict
 				{
 					return too_many();
 				}
-				report( "parsing", ++done, banks.size() );
+				report( text::mark( "parsing" ), ++done, banks.size() );
 			}
 		}
 
-		report( "indexing", 0, 0 );
+		report( text::mark( "indexing" ), 0, 0 );
 		const auto header = compiler.finish( *index_json, styles );
 		if ( !header )
 		{

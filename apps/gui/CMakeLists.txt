@@ -15,6 +15,7 @@ add_executable(
     DictionariesPage.cpp
     Downloader.cpp
     HelpOverlay.cpp
+    InterfaceLanguage.cpp
     LanguageGroup.cpp
     LanguageOverlay.cpp
     LanguageModelGroup.cpp

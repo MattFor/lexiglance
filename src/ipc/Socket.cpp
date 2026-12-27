@@ -486,7 +486,7 @@ namespace lexiglance::ipc
 		if ( std::filesystem::exists( endpoint, ec ) )
 		{
 			// A listener that is alive but stuck times out instead of blocking; it still counts as running.
-			if ( auto other = connectTo( endpoint, std::chrono::milliseconds( 500 ) ); other || other.error().message.ends_with( "timed out" ) )
+			if ( auto other = connectTo( endpoint, std::chrono::milliseconds( 500 ) ); other || other.error().message.english.ends_with( "timed out" ) )
 			{
 				return fail( "another instance is already listening on {}", endpoint );
 			}
@@ -585,7 +585,8 @@ namespace lexiglance::ipc
 				}
 				if ( const auto* error = root.find( "error" ); error != nullptr )
 				{
-					return fail( "{}", ( *error )["message"].asString( "request failed" ) );
+					const auto message_in = json::bothIn( *error, "message" );
+					return message_in.empty() ? fail( "request failed" ) : fail( "{}", message_in );
 				}
 				return std::move( *message );
 			}

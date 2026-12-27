@@ -438,12 +438,12 @@ namespace lexiglance::platform
 
 			void diagnose( std::vector<health::Check>& out ) override
 			{
-				health::Check check{ .id = "accessibility", .title = "Text in applications (accessibility)" };
+				health::Check check{ .id = "accessibility", .title = text::both( "Text in applications (accessibility)" ) };
 				if ( AXIsProcessTrusted() == 0 )
 				{
 					check.status = health::Severity::Error;
-					check.detail = "Lexiglance doesn't have the Accessibility permission, so it can't read text in applications (only OCR and selections "
-								   "work). Turn Lexiglance on in System Settings -> Privacy & Security -> Accessibility.";
+					check.detail = text::both( "Lexiglance doesn't have the Accessibility permission, so it can't read text in applications (only OCR and selections "
+					                           "work). Turn Lexiglance on in System Settings -> Privacy & Security -> Accessibility." );
 					check.fix    = "open-privacy-accessibility";
 					out.push_back( std::move( check ) );
 					return;
@@ -454,11 +454,11 @@ namespace lexiglance::platform
 				const bool               answered = attribute( front.get(), kAXRoleAttribute ) != nullptr;
 				const auto               elapsed  = std::chrono::duration_cast<std::chrono::milliseconds>( Clock::now() - started ).count();
 				check.status                      = !answered || elapsed > 250 ? health::Severity::Warning : health::Severity::Ok;
-				check.detail                      = answered ? std::format( "The application in front answered in {} ms. Text is read from applications that expose it (AppKit, Safari and other WebKit views, Chromium and Electron, Qt); OCR reads the rest.", elapsed )
-				                                             : std::string( "The application in front didn't answer through accessibility, so OCR reads its text." );
+				check.detail                      = answered ? text::both( "The application in front answered in {} ms. Text is read from applications that expose it (AppKit, Safari and other WebKit views, Chromium and Electron, Qt); OCR reads the rest.", elapsed )
+				                                             : text::both( "The application in front didn't answer through accessibility, so OCR reads its text." );
 				if ( answered && elapsed > 250 )
 				{
-					check.detail += " That's slow, so lookups in applications will lag.";
+					check.detail.add( text::both( "That's slow, so lookups in applications will lag." ) );
 				}
 				out.push_back( std::move( check ) );
 			}

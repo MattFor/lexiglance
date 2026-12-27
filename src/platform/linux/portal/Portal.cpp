@@ -95,7 +95,7 @@ namespace lexiglance::platform
 		{
 			std::uint32_t code = 2;
 			Variant       results;
-			std::string   error;
+			text::Both    error;
 		};
 
 		class DesktopPortal final : public Portal
@@ -113,7 +113,7 @@ namespace lexiglance::platform
 				sender_            = unique != nullptr && *unique == ':' ? unique + 1 : "";
 				std::ranges::replace( sender_, '.', '_' );
 				// No dialog for a cast nothing could receive, and the health check says so from the start.
-				if ( std::string problem = pipeWireProblem(); !problem.empty() )
+				if ( text::Both problem = pipeWireProblem(); !problem.empty() )
 				{
 					log::warn( "portal: no screen cast: {}", problem );
 					cast_final_.store( true, std::memory_order_relaxed );
@@ -308,9 +308,9 @@ namespace lexiglance::platform
 					update( [&]( State& state ) {
 						state.shortcuts = Consent::Unavailable;
 						// No such interface needs no words of D-Bus: the health check says what it means.
-						state.shortcuts_problem = created.error.contains( "UnknownMethod" ) ? ""
-						                        : created.error.empty()                     ? "the desktop wouldn't open a shortcuts session"
-						                                                                    : created.error;
+						state.shortcuts_problem = created.error.english.contains( "UnknownMethod" ) ? text::Both()
+						                        : created.error.empty()                             ? text::both( "the desktop wouldn't open a shortcuts session" )
+						                                                                            : created.error;
 					} );
 					return;
 				}
@@ -342,7 +342,7 @@ namespace lexiglance::platform
 						answer.code == 0 ? "bound"
 						: declined       ? "declined by the user"
 						                 : "unavailable",
-						answer.error.empty() ? "" : ": " + answer.error
+						answer.error.empty() ? "" : ": " + answer.error.english
 				);
 			}
 
@@ -364,7 +364,7 @@ namespace lexiglance::platform
 			{
 				update( []( State& state ) { state.cast = Cast::Opening; } );
 				// Refused or Unavailable is the answer for this run: asked no more. Anything else is tried at the next press.
-				const auto failed = [this]( std::string problem, std::optional<Consent> answer ) {
+				const auto failed = [this]( text::Both problem, std::optional<Consent> answer ) {
 					closeSession( cast_session_ );
 					cast_final_.store( answer.has_value(), std::memory_order_relaxed );
 					log::warn( "portal: no screen cast: {}", problem );
@@ -379,7 +379,7 @@ namespace lexiglance::platform
 				} );
 				if ( created.code != 0 )
 				{
-					failed( created.error.empty() ? "the desktop has no screen cast" : created.error, created.error.contains( "UnknownMethod" ) ? std::optional( Consent::Unavailable ) : std::nullopt );
+					failed( created.error.empty() ? text::both( "the desktop has no screen cast" ) : created.error, created.error.english.contains( "UnknownMethod" ) ? std::optional( Consent::Unavailable ) : std::nullopt );
 					return;
 				}
 				cast_session_ = stringIn( created.results.get(), "session_handle" );
@@ -408,7 +408,7 @@ namespace lexiglance::platform
 				} );
 				if ( selected.code != 0 )
 				{
-					failed( selected.error.empty() ? "the desktop refused the screen" : selected.error, selected.code == 1 ? std::optional( Consent::Refused ) : std::nullopt );
+					failed( selected.error.empty() ? text::both( "the desktop refused the screen" ) : selected.error, selected.code == 1 ? std::optional( Consent::Refused ) : std::nullopt );
 					return;
 				}
 				if ( restore.empty() )
@@ -420,8 +420,8 @@ namespace lexiglance::platform
 				} );
 				if ( started.code != 0 )
 				{
-					failed( started.code == 1 ? "the user didn't share the screen" : started.error.empty() ? "the screen cast didn't start"
-					                                                                                       : started.error,
+					failed( started.code == 1 ? text::both( "the user didn't share the screen" ) : started.error.empty() ? text::both( "the screen cast didn't start" )
+					                                                                                                     : started.error,
 					        started.code == 1 ? std::optional( Consent::Refused ) : std::nullopt );
 					return;
 				}
@@ -433,7 +433,7 @@ namespace lexiglance::platform
 				const Variant streams( g_variant_lookup_value( started.results.get(), "streams", G_VARIANT_TYPE( "a(ua{sv})" ) ) );
 				if ( !streams || g_variant_n_children( streams.get() ) == 0 )
 				{
-					failed( "the screen cast has no stream", std::nullopt );
+					failed( text::both( "the screen cast has no stream" ), std::nullopt );
 					return;
 				}
 				guint32 node = 0;
@@ -476,7 +476,7 @@ namespace lexiglance::platform
 				}
 				if ( fd < 0 )
 				{
-					std::string problem = error != nullptr ? error->message : "no PipeWire connection";
+					text::Both problem = error != nullptr ? text::Both( error->message ) : text::both( "no PipeWire connection" );
 					g_clear_error( &error );
 					failed( std::move( problem ), std::nullopt );
 					return;
@@ -502,7 +502,7 @@ namespace lexiglance::platform
 				update( []( State& state ) {
 					state.cast         = Cast::Live;
 					state.cast_consent = Consent::Given;
-					state.cast_problem.clear();
+					state.cast_problem = {};
 				} );
 			}
 
@@ -559,7 +559,7 @@ namespace lexiglance::platform
 				const Variant reply( g_dbus_connection_call_sync( connection_, desktop_name, desktop_path, interface, method, parameters( token ), nullptr, G_DBUS_CALL_FLAGS_NONE, -1, nullptr, &error ) );
 				if ( !reply )
 				{
-					answer.error = error != nullptr ? error->message : "no answer";
+					answer.error = error != nullptr ? text::Both( error->message ) : text::both( "no answer" );
 					g_clear_error( &error );
 					g_dbus_connection_signal_unsubscribe( connection_, subscription );
 					return answer;
@@ -586,7 +586,7 @@ namespace lexiglance::platform
 				answer.results = std::move( wait.results );
 				if ( !wait.done )
 				{
-					answer.error = std::format( "{} got no answer", method );
+					answer.error = text::both( "{} got no answer", method );
 				}
 				return answer;
 			}
@@ -683,9 +683,9 @@ namespace lexiglance::platform
 	} // namespace
 
 #ifndef LEXIGLANCE_HAVE_PIPEWIRE
-	std::string pipeWireProblem()
+	text::Both pipeWireProblem()
 	{
-		return "this build of Lexiglance has no PipeWire support";
+		return text::both( "this build of Lexiglance has no PipeWire support" );
 	}
 
 	// Takes `changed` by value like the real one, which keeps it.

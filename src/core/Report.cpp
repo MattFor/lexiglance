@@ -57,16 +57,16 @@ namespace lexiglance::report
 			return line.size() < text.size() ? line + "…" : line;
 		}
 
-		// The health report's checks. Two of them can quote what was looked up: the last lookup, and the log's problems.
+		// The health report's checks, in English only. Two of them can quote what was looked up: the last lookup, and the
+		// log's problems.
 		std::vector<health::Check> checksOf( const json::Value& report )
 		{
 			auto checks = health::read( report );
 			for ( health::Check& check : checks )
 			{
-				if ( check.id == "last-capture" || check.id == "log" )
-				{
-					check.detail = withoutScreenText( check.detail );
-				}
+				const bool quotes = check.id == "last-capture" || check.id == "log";
+				check.title       = std::move( check.title.english );
+				check.detail      = quotes ? withoutScreenText( check.detail.english ) : std::move( check.detail.english );
 			}
 			return checks;
 		}
@@ -342,7 +342,7 @@ namespace lexiglance::report
 			{
 				if ( check.status == health::Severity::Error || check.status == health::Severity::Warning )
 				{
-					lines.push_back( std::format( "  {}: {}: {}", health::statusName( check.status ), check.title, shortLine( check.detail, 240 ) ) );
+					lines.push_back( std::format( "  {}: {}: {}", health::statusName( check.status ), check.title, shortLine( check.detail.english, 240 ) ) );
 				}
 			}
 		}
@@ -352,25 +352,25 @@ namespace lexiglance::report
 	std::vector<Part> parts( const Input& input )
 	{
 		std::vector<Part> out;
-		out.push_back( { .name = "report.txt", .title = "What happened, and the key facts", .contents = std::format( "What happened:\n{}\n\n{}\n\nMade {} by {}.\n", input.what.empty() ? std::string( "(not said)" ) : input.what, summary( input ), log::timestamp( std::chrono::system_clock::now() ), input.program ) } );
-		const auto add_json = [&]( const json::Value* value, std::string name, std::string title ) {
+		out.push_back( { .name = "report.txt", .title = text::both( "What happened, and the key facts" ), .contents = std::format( "What happened:\n{}\n\n{}\n\nMade {} by {}.\n", input.what.empty() ? std::string( "(not said)" ) : input.what, summary( input ), log::timestamp( std::chrono::system_clock::now() ), input.program ) } );
+		const auto add_json = [&]( const json::Value* value, std::string name, text::Both title ) {
 			if ( value != nullptr )
 			{
-				out.push_back( { .name = std::move( name ), .title = std::move( title ), .contents = withoutHome( json::serialize( *value ) ) + "\n" } );
+				out.push_back( { .name = std::move( name ), .title = std::move( title ), .contents = withoutHome( json::serialize( *value, json::shown_prefix ) ) + "\n" } );
 			}
 		};
-		add_json( input.status, "status.json", "The daemon's status: versions, backend, text capture, scale" );
+		add_json( input.status, "status.json", text::both( "The daemon's status: versions, backend, text capture, scale" ) );
 		if ( input.health != nullptr )
 		{
 			json::Writer checks;
 			health::write( checks, checksOf( *input.health ) );
-			out.push_back( { .name = "health.json", .title = "The health report", .contents = withoutHome( checks.take() ) + "\n" } );
+			out.push_back( { .name = "health.json", .title = text::both( "The health report" ), .contents = withoutHome( checks.take() ) + "\n" } );
 		}
 
 		if ( std::filesystem::is_regular_file( paths::configFile() ) )
 		{
 			auto config = config::Config::load( paths::configFile() );
-			out.push_back( { .name = "config.json", .title = "Settings, with the AnkiConnect key and other secrets removed", .contents = config ? withoutHome( redactedConfig( std::move( *config ) ) ) + "\n" : "unreadable: " + config.error().message + "\n" } );
+			out.push_back( { .name = "config.json", .title = text::both( "Settings, with the AnkiConnect key and other secrets removed" ), .contents = config ? withoutHome( redactedConfig( std::move( *config ) ) ) + "\n" : "unreadable: " + config.error().message.english + "\n" } );
 		}
 
 		if ( input.dictionaries != nullptr )
@@ -380,18 +380,18 @@ namespace lexiglance::report
 			{
 				list.append( std::format( "{} [{}] {} {}->{}, {} terms, {} kanji, {} frequencies/pitch{}\n", d["title"].asString(), d["revision"].asString(), d["kind"].asString(), d["source_language"].asString( "?" ), d["target_language"].asString( "?" ), d["terms"].asInt(), d["kanji"].asInt(), d["meta"].asInt(), d["enabled"].asBool() ? "" : " (turned off)" ) );
 			}
-			out.push_back( { .name = "dictionaries.txt", .title = "Installed dictionaries: names and languages, not their contents", .contents = list.empty() ? "none\n" : list } );
+			out.push_back( { .name = "dictionaries.txt", .title = text::both( "Installed dictionaries: names and languages, not their contents" ), .contents = list.empty() ? "none\n" : list } );
 		}
 
-		const auto add_log = [&]( const char* file, std::string title ) {
+		const auto add_log = [&]( const char* file, text::Both title ) {
 			const auto lines = tail( paths::stateDir() / file, input.log_lines );
 			if ( !lines.empty() )
 			{
-				out.push_back( { .name = file, .title = std::format( "{}, without the text read (the last {} lines)", title, lines.size() ), .contents = withoutHome( withoutScreenText( join( lines, "\n" ) ) ) + "\n" } );
+				out.push_back( { .name = file, .title = std::move( title ), .contents = withoutHome( withoutScreenText( join( lines, "\n" ) ) ) + "\n" } );
 			}
 		};
-		add_log( "daemon.log", "The daemon's log" );
-		add_log( "application.log", "The settings application's log" );
+		add_log( "daemon.log", text::both( "The latest lines of the daemon's log, without the text read" ) );
+		add_log( "application.log", text::both( "The latest lines of the settings window's log, without the text read" ) );
 		return out;
 	}
 

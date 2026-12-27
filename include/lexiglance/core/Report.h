@@ -22,7 +22,7 @@ namespace lexiglance::report
 	struct Part
 	{
 		std::string name;
-		std::string title;
+		text::Both  title;
 		std::string contents;
 	};
 

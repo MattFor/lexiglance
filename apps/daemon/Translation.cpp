@@ -56,26 +56,16 @@ namespace lexiglance::daemon
 			return static_cast<int>( std::clamp( std::thread::hardware_concurrency() / 4U, 1U, 4U ) );
 		}
 
-		std::string join( const std::vector<std::string>& items, std::string_view separator )
-		{
-			std::string text;
-			for ( const std::string& item : items )
-			{
-				text.append( text.empty() ? "" : separator ).append( item );
-			}
-			return text;
-		}
-
 		// The languages that still translate with the model before their present one. Nothing this large is downloaded
 		// unasked, so it stays in use until someone hears of the newer one.
-		std::vector<std::string> olderModels( std::span<const lang::Language* const> languages )
+		std::vector<text::Both> olderModels( std::span<const lang::Language* const> languages )
 		{
-			std::vector<std::string> older;
+			std::vector<text::Both> older;
 			for ( const lang::Language* language : languages )
 			{
 				if ( &translate::inUse( *language, paths::translationDir() ) != &language->translationModel() )
 				{
-					older.emplace_back( language->name() );
+					older.push_back( text::known( language->name() ) );
 				}
 			}
 			return older;
@@ -193,23 +183,23 @@ namespace lexiglance::daemon
 		return answer.get();
 	}
 
-	std::string TranslationService::unavailable( const lang::Language& language )
+	text::Both TranslationService::unavailable( const lang::Language& language )
 	{
 		const auto& model = language.translationModel();
 		if ( model.empty() )
 		{
-			return std::format( "{} has no translation model.", language.name() );
+			return text::both( "{} has no translation model.", text::known( language.name() ) );
 		}
 		if ( !translate::downloaded( modelDirectory( language ), translate::Precision::Compact ) )
 		{
-			return std::format( "Translating {} needs its model. Download it on the Translation page.", language.name() );
+			return text::both( "Translating {} needs its model. Download it on the Translation page.", text::known( language.name() ) );
 		}
 		return {};
 	}
 
-	std::string TranslationService::problem( const lang::Language& language ) const
+	text::Both TranslationService::problem( const lang::Language& language ) const
 	{
-		std::string problem = unavailable( language );
+		text::Both problem = unavailable( language );
 		if ( problem.empty() )
 		{
 			return problem;
@@ -221,11 +211,11 @@ namespace lexiglance::daemon
 		}
 		if ( engine_.engine == "file" && ChatModel::file( engine_ ).empty() )
 		{
-			return "The model file to translate with is not there. Choose one on the Translation page.";
+			return text::both( "The model file to translate with is not there. Choose one on the Translation page." );
 		}
 		if ( engine_.engine == "file" && ChatModel::runner().empty() )
 		{
-			return "Translating with a model file needs llama.cpp. Download it on the Translation page.";
+			return text::both( "Translating with a model file needs llama.cpp. Download it on the Translation page." );
 		}
 		return {};
 	}
@@ -357,7 +347,7 @@ namespace lexiglance::daemon
 			it->second.used = std::chrono::steady_clock::now();
 			return it->second.model.get();
 		}
-		if ( std::string missing = unavailable( language ); !missing.empty() )
+		if ( const text::Both missing = unavailable( language ); !missing.empty() )
 		{
 			return fail( "{}", missing );
 		}
@@ -505,10 +495,10 @@ namespace lexiglance::daemon
 
 	void TranslationService::diagnose( std::span<const lang::Language* const> languages, bool enabled, std::vector<health::Check>& out )
 	{
-		health::Check check{ .id = "translation", .title = "Translating sentences" };
+		health::Check check{ .id = "translation", .title = text::both( "Translating sentences" ) };
 		if ( !enabled )
 		{
-			check.detail = "Translation is turned off (Translation page).";
+			check.detail = text::both( "Translation is turned off (Translation page)." );
 			out.push_back( std::move( check ) );
 			return;
 		}
@@ -516,7 +506,7 @@ namespace lexiglance::daemon
 		std::ranges::copy_if( languages, std::back_inserter( with_model ), []( const lang::Language* language ) { return !language->translationModel().empty(); } );
 		if ( with_model.empty() )
 		{
-			check.detail = "None of the languages in use has a translation model.";
+			check.detail = text::both( "None of the languages in use has a translation model." );
 			out.push_back( std::move( check ) );
 			return;
 		}
@@ -525,9 +515,9 @@ namespace lexiglance::daemon
 		// may stop waiting before the thread is done.
 		struct Outcome
 		{
-			bool        downloaded = false;
-			bool        works      = false;
-			std::string text;
+			bool       downloaded = false;
+			bool       works      = false;
+			text::Both text;
 			// Asked of the language model.
 			bool covered = false;
 		};
@@ -558,12 +548,12 @@ namespace lexiglance::daemon
 					const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - started ).count();
 					if ( translated && !translated->empty() )
 					{
-						outcomes.push_back( { .downloaded = true, .works = true, .text = std::format( "{} «{}» in {} ms", language->name(), *translated, elapsed ), .covered = covered } );
+						outcomes.push_back( { .downloaded = true, .works = true, .text = text::both( "{} «{}» in {} ms", text::known( language->name() ), *translated, elapsed ), .covered = covered } );
 					}
 					else
 					{
-						const std::string reason = translated ? std::string( "its test sentence came out empty" ) : translated.error().message;
-						outcomes.push_back( { .downloaded = true, .works = false, .text = covered ? reason : std::format( "{} ({})", language->name(), reason ), .covered = covered } );
+						const text::Both reason = translated ? text::both( "the translation of the test sentence is empty" ) : translated.error().message;
+						outcomes.push_back( { .downloaded = true, .works = false, .text = covered ? reason : text::both( "{} ({})", text::known( language->name() ), reason ), .covered = covered } );
 					}
 				}
 				last_used_ = std::chrono::steady_clock::now();
@@ -574,17 +564,17 @@ namespace lexiglance::daemon
 		if ( answer.wait_for( std::chrono::seconds( 90 ) ) != std::future_status::ready )
 		{
 			check.status = health::Severity::Warning;
-			check.detail = "The translation models didn't respond within 90 seconds.";
+			check.detail = text::both( "The translation models didn't respond within 90 seconds." );
 			out.push_back( std::move( check ) );
 			return;
 		}
 		const auto outcomes = answer.get();
 
-		std::vector<std::string> good;
-		std::vector<std::string> bad;
-		std::vector<std::string> missing;
+		std::vector<text::Both> good;
+		std::vector<text::Both> bad;
+		std::vector<text::Both> missing;
 		// Why the language model does not translate; the same for every language as a rule.
-		std::string engine_problem;
+		text::Both engine_problem;
 		// Those the language model leaves to their own models.
 		std::vector<const lang::Language*> own;
 		for ( std::size_t i = 0; i < with_model.size() && i < outcomes.size(); ++i )
@@ -599,7 +589,7 @@ namespace lexiglance::daemon
 			}
 			else if ( !outcomes[i].downloaded )
 			{
-				missing.emplace_back( with_model[i]->name() );
+				missing.push_back( text::known( with_model[i]->name() ) );
 			}
 			else
 			{
@@ -609,40 +599,42 @@ namespace lexiglance::daemon
 		if ( !bad.empty() )
 		{
 			// Windows without Microsoft's runtime, which ONNX Runtime needs: installing that is the fix, not the model.
-			const auto because  = [&]( std::string_view cause ) { return std::ranges::any_of( bad, [&]( const std::string& reason ) { return reason.contains( cause ); } ); };
+			const auto because  = [&]( std::string_view cause ) { return std::ranges::any_of( bad, [&]( const text::Both& reason ) { return reason.english.contains( cause ); } ); };
 			const bool runtime  = because( ocr::vc_runtime_absent );
 			const bool approval = because( ocr::runtime_not_approved );
 			check.status        = health::Severity::Error;
-			check.detail        = runtime || approval ? std::format( "Translation doesn't work: {}.", join( bad, "; " ) )
-			                                          : std::format( "Translation doesn't work for {}. Download the model again.", join( bad, "; " ) );
-			check.fix           = runtime ? "install-vcredist" : approval ? "run-as-administrator"
-			                                                              : "download-translation";
+			check.detail        = text::both( "Translation doesn't work: {}.", text::joined( bad, "; " ) );
+			if ( !runtime && !approval )
+			{
+				check.detail.add( text::both( "Download the model again." ) );
+			}
+			check.fix = runtime ? "install-vcredist" : approval ? "run-as-administrator"
+			                                                    : "download-translation";
 		}
 		else if ( !engine_problem.empty() )
 		{
 			check.status = health::Severity::Warning;
-			check.detail = std::format( "The language model chosen on the Translation page doesn't translate: {}. Each language's own model does instead, where it is downloaded.", engine_problem );
+			check.detail = text::both( "The language model chosen on the Translation page doesn't translate: {}. Each language's own model does instead, where it is downloaded.", engine_problem );
 		}
 		else if ( !missing.empty() )
 		{
 			check.status = health::Severity::Warning;
-			check.detail = missing.size() == 1 ? std::format( "No translation model is downloaded for {}, so its sentences are not translated.", missing.front() )
-			                                   : std::format( "No translation models are downloaded for {}, so their sentences are not translated.", join( missing, ", " ) );
+			check.detail = text::both( "Sentences are not translated from languages without a downloaded translation model: {}.", text::joined( missing ) );
 			if ( !good.empty() )
 			{
-				check.detail += std::format( " Translated test sentences: {}.", join( good, "; " ) );
+				check.detail.add( text::both( "Translated test sentences: {}.", text::joined( good, "; " ) ) );
 			}
 			check.fix = "download-translation";
 		}
 		else
 		{
-			check.detail = std::format( "Translated test sentences: {}.", join( good, "; " ) );
+			check.detail = text::both( "Translated test sentences: {}.", text::joined( good, "; " ) );
 		}
 		out.push_back( std::move( check ) );
 
 		if ( const auto older = olderModels( own ); !older.empty() )
 		{
-			out.push_back( { .id = "translation-model", .title = "Newer translation models", .status = health::Severity::Info, .detail = std::format( "Still translated by an older, less accurate model: {}. A better one can be downloaded.", join( older, ", " ) ), .fix = "update-translation" } );
+			out.push_back( { .id = "translation-model", .title = text::both( "Newer translation models" ), .status = health::Severity::Info, .detail = text::both( "Still translated by an older, less accurate model: {}. A better one can be downloaded.", text::joined( older ) ), .fix = "update-translation" } );
 		}
 	}
 

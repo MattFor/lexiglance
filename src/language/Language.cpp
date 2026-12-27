@@ -104,7 +104,7 @@ namespace lexiglance::lang
 			}
 			else
 			{
-				own.problem = ec ? std::format( "it cannot be read ({})", ec.message() ) : std::string( "it is too large for a language file" );
+				own.problem = ec ? text::both( "it cannot be read ({})", ec.message() ) : text::both( "it is too large for a language file" );
 			}
 			if ( own.problem.empty() )
 			{
@@ -136,7 +136,7 @@ namespace lexiglance::lang
 			{
 				if ( own.problem.empty() && earlier.problem.empty() && earlier.code == own.code )
 				{
-					earlier.problem = std::format( "{} is for the same language and is used instead", file.filename().string() );
+					earlier.problem = text::both( "{} is for the same language and is used instead", file.filename().string() );
 				}
 			}
 			registry.own.push_back( std::move( own ) );

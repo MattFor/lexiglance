@@ -17,8 +17,8 @@ namespace lexiglance::platform
 			return value != nullptr ? std::string_view( value ) : std::string_view();
 		}
 
-		std::mutex  problem_mutex;
-		std::string native_problem;
+		std::mutex problem_mutex;
+		text::Both native_problem;
 
 	} // namespace
 
@@ -45,7 +45,7 @@ namespace lexiglance::platform
 		return session;
 	}
 
-	void noteNativeProblem( std::string problem )
+	void noteNativeProblem( text::Both problem )
 	{
 		const std::scoped_lock lock( problem_mutex );
 		native_problem = std::move( problem );

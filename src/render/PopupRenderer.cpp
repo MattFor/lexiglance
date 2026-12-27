@@ -1,5 +1,6 @@
 #include <lexiglance/render/PopupRenderer.h>
 
+#include <lexiglance/core/Text.h>
 #include <lexiglance/core/Utf8.h>
 #include <lexiglance/dictionary/StructuredContent.h>
 
@@ -664,7 +665,7 @@ namespace lexiglance::render
 				}
 				const std::string shown       = utf8::fromUtf32( characters );
 				const int         top         = 0;
-				auto              note        = impl_->layout( impl_->italic.get(), "No entry covers the whole selection", content_width_ );
+				auto              note        = impl_->layout( impl_->italic.get(), text::tr( "No entry covers the whole selection" ), content_width_ );
 				const int         note_height = PopupRenderer::Impl::size( note.get() ).second;
 				const auto&       ruby        = result_->selected_ruby;
 				if ( style_->show_furigana && std::ranges::any_of( ruby, []( const lang::RubySegment& s ) { return !s.reading.empty(); } ) )
@@ -690,7 +691,7 @@ namespace lexiglance::render
 				// First in the popup: its region takes the margin above it too, as the first entry's does.
 				const int         top     = 0;
 				const bool        pending = translation_->text.empty() && translation_->problem.empty();
-				const std::string caption = pending ? std::string( "Translating…" ) : std::string( "Translation" );
+				const std::string caption = pending ? text::tr( "Translating…" ) : text::tr( "Translation" );
 				auto              label   = impl_->layout( impl_->italic.get(), caption, content_width_ );
 				const int         label_h = PopupRenderer::Impl::size( label.get() ).second;
 				text( std::move( label ), padding_, y_, theme().muted, false );
@@ -1066,7 +1067,7 @@ namespace lexiglance::render
 
 				if ( style_->show_inflection && ( entry.inflection_count > 0 || !entry.form_of.empty() ) )
 				{
-					quietLine( "Form", inflectionPath( result_->inflectionText( entry ) ) );
+					quietLine( text::tr( "Form" ), inflectionPath( result_->inflectionText( entry ) ) );
 				}
 
 				// A soft band behind the word, its labels and how it was conjugated: where each entry starts is plain at a
@@ -1102,7 +1103,7 @@ namespace lexiglance::render
 						}
 						line.append( line.empty() ? "" : " · " ).append( std::format( "{} {}", shortName( ( *set_ )[dictionary].name ), values ) );
 					}
-					quietLine( "Frequency", line );
+					quietLine( text::tr( "Frequency" ), line );
 				}
 				if ( style_->show_pitch && !entry.pitches.empty() )
 				{
@@ -1115,7 +1116,7 @@ namespace lexiglance::render
 							line.append( line.empty() ? "" : " · " ).append( notation );
 						}
 					}
-					quietLine( "Pitch accent", line );
+					quietLine( text::tr( "Pitch accent" ), line );
 				}
 			}
 

@@ -760,26 +760,20 @@ namespace lexiglance::platform
 					DispatchMessageW( &message );
 				}
 
-				std::string chord;
-				for ( const config::KeyGroup& group : chord_ )
-				{
-					std::string names;
-					for ( const config::Key key : group )
-					{
-						names.append( names.empty() ? "" : " or " ).append( config::displayKeyName( key ) );
-					}
-					chord.append( chord.empty() ? "" : " + " ).append( names );
-				}
-				health::Check trigger{ .id = "trigger", .title = "Trigger" };
+				health::Check trigger{ .id = "trigger", .title = text::both( "Trigger" ) };
 				if ( chord_.empty() )
 				{
 					trigger.status = health::Severity::Error;
-					trigger.detail = "No trigger is set, so nothing can be looked up. Choose one on the Scanning page.";
+					trigger.detail = text::both( "No trigger is set, so nothing can be looked up. Choose one on the Scanning page." );
 					trigger.fix    = "open-scanning";
 				}
 				else
 				{
-					trigger.detail = std::format( "Hold {} and point at a word{}.", chord, chordHeld() ? " (held right now)" : "" );
+					trigger.detail = text::both( "Hold {} and point at a word.", config::chordName( chord_ ) );
+					if ( chordHeld() )
+					{
+						trigger.detail.add( text::both( "It is held right now." ) );
+					}
 				}
 				out.push_back( std::move( trigger ) );
 
@@ -792,18 +786,18 @@ namespace lexiglance::platform
 					updateTrigger();
 					out.push_back(
 							{ .id     = "keyboard",
-							  .title  = "Keyboard state",
+							  .title  = text::both( "Keyboard state" ),
 							  .status = health::Severity::Info,
-							  .detail = "Lexiglance thought a key was held when it wasn't (or the other way round). That's fixed now." }
+							  .detail = text::both( "Lexiglance thought a key was held when it wasn't (or the other way round). That's fixed now." ) }
 					);
 				}
 
-				health::Check input{ .id = "input", .title = "Keyboard and mouse events" };
+				health::Check input{ .id = "input", .title = text::both( "Keyboard and mouse events" ) };
 				if ( !rawInputRegistered() )
 				{
 					( void )registerRawInput();
 					input.status = health::Severity::Warning;
-					input.detail = "Lexiglance had stopped receiving keyboard and mouse input, so it couldn't see the trigger. It's receiving it again.";
+					input.detail = text::both( "Lexiglance had stopped receiving keyboard and mouse input, so it couldn't see the trigger. It's receiving it again." );
 				}
 				else
 				{
@@ -812,43 +806,34 @@ namespace lexiglance::platform
 					if ( age < 0 )
 					{
 						input.status = interactive ? health::Severity::Error : health::Severity::Info;
-						input.detail = interactive ? "No keyboard or mouse events reached Lexiglance, not even the click that started this check. Restart Lexiglance."
-						                           : "None have arrived since Lexiglance started. Move the mouse or press a key, then check again.";
+						input.detail = interactive ? text::both( "No keyboard or mouse events reached Lexiglance, not even the click that started this check. Restart Lexiglance." )
+						                           : text::both( "None have arrived since Lexiglance started. Move the mouse or press a key, then check again." );
 						input.fix    = interactive ? "restart" : "";
 					}
 					else if ( interactive && age > 10 )
 					{
 						input.status = health::Severity::Error;
-						input.detail = std::format( "The click that started this check didn't reach Lexiglance (the last event arrived {} s ago). Restart Lexiglance.", age );
+						input.detail = text::both( "The click that started this check didn't reach Lexiglance (the last event arrived {} s ago). Restart Lexiglance.", age );
 						input.fix    = "restart";
 					}
 					else
 					{
-						input.detail = age < 2 ? std::string( "Arriving through Raw Input." ) : std::format( "Arriving through Raw Input (the last one {} s ago).", age );
+						input.detail = age < 2 ? text::both( "Arriving through Raw Input." ) : text::both( "Arriving through Raw Input (the last one {} s ago).", age );
 					}
 				}
 				out.push_back( std::move( input ) );
 
 				if ( !elevated_seen_.empty() )
 				{
-					std::string programs;
-					for ( const std::string& program : elevated_seen_ )
-					{
-						programs.append( programs.empty() ? "" : ", " ).append( program );
-					}
-					const bool one = elevated_seen_.size() == 1;
 					out.push_back(
 							{ .id     = "elevated",
-							  .title  = "Programs run as administrator",
+							  .title  = text::both( "Programs run as administrator" ),
 							  .status = health::Severity::Warning,
-							  .detail = std::format(
-									  "{} ran as administrator, and Lexiglance doesn't. While {} in front, Windows keeps its keys and clicks from "
-									  "Lexiglance, so the trigger does nothing over {}. Start {} without administrator rights, or run Lexiglance as "
-									  "administrator too (Overview -> Startup; Windows asks once).",
-									  programs,
-									  one ? "it is" : "one is",
-									  one ? "it" : "them",
-									  one ? "it" : "them"
+							  .detail = text::both(
+									  "These programs ran as administrator, and Lexiglance doesn't: {}. While one of them is in front, Windows keeps its keys "
+									  "and clicks from Lexiglance, so the trigger does nothing there. Start it without administrator rights, or run Lexiglance "
+									  "as administrator too (Overview -> Startup; Windows asks once).",
+									  text::joined( elevated_seen_ )
 							  ),
 							  .fix = "run-as-administrator" }
 					);
@@ -856,13 +841,13 @@ namespace lexiglance::platform
 
 				out.push_back(
 						{ .id     = "desktop",
-						  .title  = "Desktop",
-						  .detail = std::format(
+						  .title  = text::both( "Desktop" ),
+						  .detail = text::both(
 								  "Windows, {}x{} pixels, scale {}x, {}.",
 								  GetSystemMetrics( SM_CXVIRTUALSCREEN ),
 								  GetSystemMetrics( SM_CYVIRTUALSCREEN ),
 								  scaleFactor(),
-								  supportsTransparency() ? "translucent overlays" : "plain overlays (compositor setting off)"
+								  supportsTransparency() ? text::both( "translucent overlays" ) : text::both( "plain overlays (compositor setting off)" )
 						  ) }
 				);
 			}
@@ -871,7 +856,7 @@ namespace lexiglance::platform
 			{
 				std::unique_ptr<TextCapture> accessibility = createUiaCapture();
 				std::unique_ptr<TextCapture> ocr;
-				std::string                  ocr_state = "OCR off";
+				text::Both                   ocr_state = text::both( "OCR off" );
 				if ( config.scan.ocr != config::OcrMode::Off )
 				{
 					auto created = createOcrCapture(
@@ -891,7 +876,7 @@ namespace lexiglance::platform
 					}
 					else
 					{
-						ocr_state = "OCR unavailable: " + created.error().message;
+						ocr_state = text::both( "OCR unavailable: {}", created.error().message );
 					}
 				}
 				return std::make_unique<ChainCapture>( std::move( accessibility ), std::move( ocr ), config, std::move( ocr_state ) );
@@ -1797,7 +1782,7 @@ namespace lexiglance::platform
 				}
 				if ( writeClipboard( region->text ) )
 				{
-					showBadge( "Copied ✓", std::chrono::milliseconds( 900 ) );
+					showBadge( text::tr( "Copied ✓" ), std::chrono::milliseconds( 900 ) );
 				}
 			}
 
@@ -1872,7 +1857,7 @@ namespace lexiglance::platform
 				{
 					if ( const std::string text = popup_.image->selectedText( *select_anchor_, *select_focus_ ); !text.empty() && writeClipboard( text ) )
 					{
-						showBadge( "Copied ✓", std::chrono::milliseconds( 900 ) );
+						showBadge( text::tr( "Copied ✓" ), std::chrono::milliseconds( 900 ) );
 						return;
 					}
 				}

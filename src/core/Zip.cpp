@@ -172,15 +172,24 @@ namespace lexiglance
 		{
 			return std::unexpected( file.error() );
 		}
+		auto archive = of( file->view(), path.string() );
+		if ( archive )
+		{
+			archive->file_ = std::move( *file );
+		}
+		return archive;
+	}
 
+	Result<ZipArchive> ZipArchive::of( std::string_view data, std::string_view name )
+	{
 		ZipArchive archive;
-		archive.file_ = std::move( *file );
-		const Reader reader( archive.file_.view() );
+		archive.data_ = data;
+		const Reader reader( data );
 
 		const auto eocd = findEndOfDirectory( reader );
 		if ( !eocd )
 		{
-			return failWith( path.string(), eocd.error() );
+			return failWith( name, eocd.error() );
 		}
 
 		std::uint64_t count     = reader.read<std::uint16_t>( *eocd + 10 );
@@ -191,7 +200,7 @@ namespace lexiglance
 			const auto zip64 = reader.read<std::uint64_t>( *eocd - 20 + 8 );
 			if ( !reader.has( zip64, 56 ) || reader.read<std::uint32_t>( zip64 ) != zip64_end_signature )
 			{
-				return fail( "{}: corrupt zip64 end of central directory", path.string() );
+				return fail( "{}: corrupt zip64 end of central directory", name );
 			}
 			count     = reader.read<std::uint64_t>( zip64 + 32 );
 			directory = reader.read<std::uint64_t>( zip64 + 48 );
@@ -205,7 +214,7 @@ namespace lexiglance
 		{
 			if ( !reader.has( pos, 46 ) || reader.read<std::uint32_t>( pos ) != central_header_signature )
 			{
-				return fail( "{}: corrupt central directory", path.string() );
+				return fail( "{}: corrupt central directory", name );
 			}
 
 			const auto name_length    = reader.read<std::uint16_t>( pos + 28 );
@@ -213,7 +222,7 @@ namespace lexiglance
 			const auto comment_length = reader.read<std::uint16_t>( pos + 32 );
 			if ( !reader.has( pos + 46, std::uint64_t{ name_length } + extra_length + comment_length ) )
 			{
-				return fail( "{}: corrupt central directory", path.string() );
+				return fail( "{}: corrupt central directory", name );
 			}
 
 			Entry entry;
@@ -229,7 +238,7 @@ namespace lexiglance
 			// Entries that share their data make a small file unpack to any size.
 			if ( entry.compressed_size > reader.size() - packed )
 			{
-				return fail( "{}: its entries overlap or are cut off", path.string() );
+				return fail( "{}: its entries overlap or are cut off", name );
 			}
 			packed += entry.compressed_size;
 
@@ -248,7 +257,7 @@ namespace lexiglance
 
 	Result<std::string_view> ZipArchive::packed( const Entry& entry ) const
 	{
-		const Reader reader( file_.view() );
+		const Reader reader( data_ );
 
 		if ( ( entry.flags & 0x1U ) != 0 )
 		{

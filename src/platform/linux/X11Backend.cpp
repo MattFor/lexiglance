@@ -389,7 +389,7 @@ namespace lexiglance::platform
 				const char* name = std::getenv( "DISPLAY" );
 				if ( name == nullptr || *name == '\0' )
 				{
-					return fail( "DISPLAY is not set{}", std::getenv( "WAYLAND_DISPLAY" ) != nullptr ? " (native Wayland sessions are not supported yet)" : "" );
+					return std::getenv( "WAYLAND_DISPLAY" ) != nullptr ? fail( "DISPLAY is not set (native Wayland sessions are not supported yet)" ) : fail( "DISPLAY is not set" );
 				}
 				// The OCR reader uses a second connection from the capture thread.
 				XInitThreads();
@@ -820,45 +820,38 @@ namespace lexiglance::platform
 				}
 
 				// Each group of the chord needs a key the keyboard layout has (or a mouse button).
-				std::string              chord;
-				std::vector<std::string> missing;
+				std::vector<text::Both> missing;
 				for ( const config::KeyGroup& group : chord_ )
 				{
-					std::string names;
-					bool        found = false;
-					for ( const config::Key key : group )
-					{
-						names.append( names.empty() ? "" : " or " ).append( config::displayKeyName( key ) );
+					const bool found = std::ranges::any_of( group, [this]( config::Key key ) {
 						const unsigned bit = 1U << static_cast<unsigned>( key );
-						found              = found || config::isMouseButton( key ) || std::ranges::any_of( key_masks_, [bit]( std::uint32_t mask ) { return ( mask & bit ) != 0; } );
-					}
-					chord.append( chord.empty() ? "" : " + " ).append( names );
+						return config::isMouseButton( key ) || std::ranges::any_of( key_masks_, [bit]( std::uint32_t mask ) { return ( mask & bit ) != 0; } );
+					} );
 					if ( !found )
 					{
-						missing.push_back( std::move( names ) );
+						missing.push_back( config::chordName( { group } ) );
 					}
 				}
-				health::Check trigger{ .id = "trigger", .title = "Trigger" };
+				health::Check trigger{ .id = "trigger", .title = text::both( "Trigger" ) };
 				if ( chord_.empty() )
 				{
 					trigger.status = health::Severity::Error;
-					trigger.detail = "No trigger is set, so nothing can be looked up. Choose one on the Scanning page.";
+					trigger.detail = text::both( "No trigger is set, so nothing can be looked up. Choose one on the Scanning page." );
 					trigger.fix    = "open-scanning";
 				}
 				else if ( !missing.empty() )
 				{
-					std::string keys;
-					for ( const auto& name : missing )
-					{
-						keys.append( keys.empty() ? "" : ", " ).append( name );
-					}
 					trigger.status = health::Severity::Error;
-					trigger.detail = std::format( "{} isn't on your keyboard layout, so the trigger ({}) can't be held. Choose other keys on the Scanning page.", keys, chord );
+					trigger.detail = text::both( "The keyboard layout lacks keys of the trigger ({}): {}. Choose other keys on the Scanning page.", config::chordName( chord_ ), text::joined( missing ) );
 					trigger.fix    = "open-scanning";
 				}
 				else
 				{
-					trigger.detail = std::format( "Hold {} and point at a word{}.", chord, chordHeld() ? " (held right now)" : "" );
+					trigger.detail = text::both( "Hold {} and point at a word.", config::chordName( chord_ ) );
+					if ( chordHeld() )
+					{
+						trigger.detail.add( text::both( "It is held right now." ) );
+					}
 				}
 				out.push_back( std::move( trigger ) );
 
@@ -876,19 +869,19 @@ namespace lexiglance::platform
 					updateTrigger();
 					out.push_back(
 							{ .id     = "keyboard",
-							  .title  = "Keyboard state",
+							  .title  = text::both( "Keyboard state" ),
 							  .status = health::Severity::Info,
-							  .detail = "Lexiglance thought a key was held when it wasn't (or the other way round). That's fixed now." }
+							  .detail = text::both( "Lexiglance thought a key was held when it wasn't (or the other way round). That's fixed now." ) }
 					);
 				}
 
-				health::Check input{ .id = "input", .title = "Keyboard and mouse events" };
+				health::Check input{ .id = "input", .title = text::both( "Keyboard and mouse events" ) };
 				if ( !rawEventsSelected() )
 				{
 					selectRawEvents();
 					XFlush( display_ );
 					input.status = health::Severity::Warning;
-					input.detail = "Lexiglance had stopped receiving keyboard and mouse events, so it couldn't see the trigger. It's receiving them again.";
+					input.detail = text::both( "Lexiglance had stopped receiving keyboard and mouse events, so it couldn't see the trigger. It's receiving them again." );
 				}
 				else
 				{
@@ -897,19 +890,19 @@ namespace lexiglance::platform
 					if ( age < 0 )
 					{
 						input.status = interactive ? health::Severity::Error : health::Severity::Info;
-						input.detail = interactive ? "No keyboard or mouse events reached Lexiglance, not even the click that started this check. Restart Lexiglance."
-						                           : "None have arrived since Lexiglance started. Move the mouse or press a key, then check again.";
+						input.detail = interactive ? text::both( "No keyboard or mouse events reached Lexiglance, not even the click that started this check. Restart Lexiglance." )
+						                           : text::both( "None have arrived since Lexiglance started. Move the mouse or press a key, then check again." );
 						input.fix    = interactive ? "restart" : "";
 					}
 					else if ( interactive && age > 10 )
 					{
 						input.status = health::Severity::Error;
-						input.detail = std::format( "The click that started this check didn't reach Lexiglance (the last event arrived {} s ago). Restart Lexiglance.", age );
+						input.detail = text::both( "The click that started this check didn't reach Lexiglance (the last event arrived {} s ago). Restart Lexiglance.", age );
 						input.fix    = "restart";
 					}
 					else
 					{
-						input.detail = age < 2 ? std::string( "Arriving from the X server." ) : std::format( "Arriving from the X server (the last one {} s ago).", age );
+						input.detail = age < 2 ? text::both( "Arriving from the X server." ) : text::both( "Arriving from the X server (the last one {} s ago).", age );
 					}
 				}
 				out.push_back( std::move( input ) );
@@ -922,14 +915,15 @@ namespace lexiglance::platform
 				}
 				else if ( !session.wayland.empty() )
 				{
-					std::string detail = std::format( "{} runs on Wayland, and Lexiglance reaches it through XWayland{}. ", session.wayland, session.forced_x11 ? " (LEXIGLANCE_BACKEND=x11)" : "" );
+					text::Both detail = session.forced_x11 ? text::both( "{} runs on Wayland, and Lexiglance reaches it through XWayland (LEXIGLANCE_BACKEND=x11).", session.wayland )
+					                                       : text::both( "{} runs on Wayland, and Lexiglance reaches it through XWayland.", session.wayland );
 					if ( !session.native_problem.empty() )
 					{
-						detail += std::format( "The native Wayland backend couldn't start: {}. ", session.native_problem );
+						detail.add( text::both( "The native Wayland backend couldn't start: {}.", session.native_problem ) );
 					}
-					detail += "Over native Wayland windows the trigger isn't seen and the pointer position is out of date, so nothing is looked up there. Lookups work over X11 "
-							  "applications only: games under Wine or Proton, and programs started with GDK_BACKEND=x11 or QT_QPA_PLATFORM=xcb.";
-					out.push_back( { .id = "session", .title = "Wayland session", .status = health::Severity::Warning, .detail = std::move( detail ) } );
+					detail.add( text::both( "Over native Wayland windows the trigger isn't seen and the pointer position is out of date, so nothing is looked up there. Lookups work over X11 "
+					                        "applications only: games under Wine or Proton, and programs started with GDK_BACKEND=x11 or QT_QPA_PLATFORM=xcb." ) );
+					out.push_back( { .id = "session", .title = text::both( "Wayland session" ), .status = health::Severity::Warning, .detail = std::move( detail ) } );
 				}
 				// XWayland refuses the screen's pixels (BadMatch) whatever the compositor; the portal's cast has them.
 				if ( XImage* image = XGetImage( display_, root_, 0, 0, 1, 1, AllPlanes, ZPixmap ) )
@@ -940,22 +934,22 @@ namespace lexiglance::platform
 				{
 					out.push_back(
 							{ .id     = "screen",
-							  .title  = "Screen pixels",
+							  .title  = text::both( "Screen pixels" ),
 							  .status = health::Severity::Warning,
-							  .detail = "The X server won't give out the screen's pixels, so OCR can't read games, images or video. XWayland does this under every Wayland desktop." }
+							  .detail = text::both( "The X server won't give out the screen's pixels, so OCR can't read games, images or video. XWayland does this under every Wayland desktop." ) }
 					);
 				}
 
 				out.push_back(
 						{ .id     = "desktop",
-						  .title  = "Desktop",
-						  .detail = std::format(
+						  .title  = text::both( "Desktop" ),
+						  .detail = text::both(
 								  "{}, {}x{} pixels, scale {}x, {}.",
-								  session.wayland.empty() ? std::string( "X11" ) : "XWayland under " + session.wayland,
+								  session.wayland.empty() ? std::string( "X11" ) : std::format( "XWayland ({})", session.wayland ),
 								  DisplayWidth( display_, screen_ ),
 								  DisplayHeight( display_, screen_ ),
 								  scaleFactor(),
-								  transparent_ ? "compositor running (translucent overlays)" : "no compositor (plain overlays)"
+								  transparent_ ? text::both( "translucent overlays" ) : text::both( "plain overlays (no compositor)" )
 						  ) }
 				);
 			}
@@ -967,7 +961,7 @@ namespace lexiglance::platform
 				accessibility = createAtspiCapture( config.scan.accessibility, portal_ != nullptr );
 #endif
 				std::unique_ptr<TextCapture> ocr;
-				std::string                  ocr_state = "OCR off";
+				text::Both                   ocr_state = text::both( "OCR off" );
 				if ( config.scan.ocr != config::OcrMode::Off )
 				{
 					// XWayland gives no pixels: the screen cast has them.
@@ -996,7 +990,7 @@ namespace lexiglance::platform
 					}
 					else
 					{
-						ocr_state = "OCR unavailable: " + created.error().message;
+						ocr_state = text::both( "OCR unavailable: {}", created.error().message );
 					}
 				}
 				return std::make_unique<ChainCapture>( std::move( accessibility ), std::move( ocr ), config, std::move( ocr_state ) );
@@ -1075,11 +1069,11 @@ namespace lexiglance::platform
 				std::vector<Portal::Shortcut> shortcuts;
 				if ( !trigger.empty() )
 				{
-					shortcuts.push_back( { .id = trigger_id_, .description = "Look up the word under the pointer", .trigger = trigger } );
+					shortcuts.push_back( { .id = trigger_id_, .description = text::tr( "Look up the word under the pointer" ), .trigger = trigger } );
 				}
 				if ( !sentence.empty() )
 				{
-					shortcuts.push_back( { .id = sentence_id_, .description = "Translate the sentence under the pointer", .trigger = sentence } );
+					shortcuts.push_back( { .id = sentence_id_, .description = text::tr( "Translate the sentence under the pointer" ), .trigger = sentence } );
 				}
 				portal_->bindShortcuts( std::move( shortcuts ) );
 			}
@@ -1409,43 +1403,40 @@ namespace lexiglance::platform
 			[[nodiscard]] health::Check kwinKeys() const
 			{
 				using config::Key;
-				health::Check       check{ .id = "portal-keys", .title = "Trigger on Wayland" };
+				health::Check       check{ .id = "portal-keys", .title = text::both( "Trigger on Wayland" ) };
 				const KwinEavesdrop kwin     = readKwinrc();
 				const auto          withheld = withheldKeys( kwin, chord_, sentence_key_ );
 				if ( withheld.empty() )
 				{
-					check.detail = "KWin passes the trigger and the sentence key on to Lexiglance over every window, and every key still reaches the program you use.";
+					check.detail = text::both( "KWin passes the trigger and the sentence key on to Lexiglance over every window, and every key still reaches the program in front." );
 					if ( wheel_length_ && kwinTakesWheel( chord_ ) )
 					{
 						check.status = health::Severity::Info;
-						check.detail += " While Meta and Alt are held, KWin turns the wheel into a switch of virtual desktop, so the wheel doesn't change the length: "
-										"for the wheel, choose another trigger, such as Ctrl + Alt.";
+						check.detail.add( text::both( "While Meta and Alt are held, KWin turns the wheel into a switch of virtual desktop, so the wheel doesn't change the length: "
+						                              "for the wheel, choose another trigger, such as Ctrl + Alt." ) );
 						check.fix = "open-scanning";
 					}
 					return check;
 				}
-				std::string keys;
-				bool        buttons = false;
-				bool        side    = false;
+				text::Both keys;
+				bool       buttons = false;
+				bool       side    = false;
 				for ( const config::KeyGroup& group : withheld )
 				{
-					std::string names;
 					for ( const Key key : group )
 					{
-						names.append( names.empty() ? "" : " or " ).append( config::displayKeyName( key ) );
 						buttons = buttons || key == Key::MouseLeft || key == Key::MouseMiddle || key == Key::MouseRight;
 						side    = side || key == Key::MouseBack || key == Key::MouseForward;
 					}
-					keys.append( keys.empty() ? "" : ", " ).append( names );
+					keys.add( config::chordName( { group } ), keys.empty() ? "" : ", " );
 				}
 				check.status = health::Severity::Warning;
-				check.detail = std::format(
-						"KWin keeps {} from Lexiglance while a native Wayland window has the keyboard, so there the trigger isn't seen. {}",
-						keys,
-						kwin.mode == "None" ? "In System Settings, Legacy X11 App Support, choose \"Only the Meta, Control, Alt, and Shift keys\"."
-						: buttons           ? "KWin never passes the left, middle and right buttons on: choose other keys on the Scanning page."
-						: side              ? "In System Settings, Legacy X11 App Support, allow listening for mouse buttons."
-						                    : "In System Settings, Legacy X11 App Support, choose \"As above, plus any key pressed while the Control, Alt, or Meta key is also pressed\"."
+				check.detail = text::both( "KWin keeps these keys from Lexiglance while a native Wayland window has the keyboard, so the trigger isn't seen there: {}.", keys );
+				check.detail.add(
+						kwin.mode == "None" ? text::both( "In System Settings, Legacy X11 App Support, choose \"Only the Meta, Control, Alt, and Shift keys\"." )
+						: buttons           ? text::both( "KWin never passes the left, middle and right buttons on: choose other keys on the Scanning page." )
+						: side              ? text::both( "In System Settings, Legacy X11 App Support, allow listening for mouse buttons." )
+						                    : text::both( "In System Settings, Legacy X11 App Support, choose \"As above, plus any key pressed while the Control, Alt, or Meta key is also pressed\"." )
 				);
 				check.fix = buttons ? "open-scanning" : "";
 				return check;
@@ -1455,17 +1446,11 @@ namespace lexiglance::platform
 			{
 				if ( kde_ )
 				{
-					out.push_back(
-							{ .id     = "native-windows",
-							  .title  = "Native Wayland windows",
-							  .status = health::Severity::Info,
-							  .detail = std::format(
-									  "KWin tells no program where native Wayland windows are, so over them Lexiglance reads text with OCR only, and \"Ignored windows\" doesn't apply. "
-									  "There the wheel changes the length only with \"Stop the window underneath from scrolling too\" on{}. A window that hides the pointer "
-									  "while you type (Kate, KWrite) is read once the pointer moves. Text selected there reaches Lexiglance only once an X11 window has the keyboard.",
-									  wheel_lock_ ? "" : " (it's off)"
-							  ) }
-					);
+					health::Check native{ .id = "native-windows", .title = text::both( "Native Wayland windows" ), .status = health::Severity::Info };
+					native.detail = text::both( "KWin tells no program where native Wayland windows are, so over them Lexiglance reads text with OCR only, and \"Ignored windows\" doesn't apply." );
+					native.detail.add( wheel_lock_ ? text::both( "There the wheel changes the length because \"Stop the window underneath from scrolling too\" is on." ) : text::both( "There the wheel changes the length only with \"Stop the window underneath from scrolling too\", which is off." ) );
+					native.detail.add( text::both( "A window that hides the pointer during typing (Kate, KWrite) is read once the pointer moves. Text selected there reaches Lexiglance only once an X11 window has the keyboard." ) );
+					out.push_back( std::move( native ) );
 				}
 				const Portal::State state         = portal_->state();
 				std::string         keys          = trigger_wanted_;
@@ -1481,103 +1466,100 @@ namespace lexiglance::platform
 						sentence_keys = bound.keys;
 					}
 				}
-				health::Check shortcuts{ .id = "portal-keys", .title = "Trigger on Wayland" };
+				health::Check shortcuts{ .id = "portal-keys", .title = text::both( "Trigger on Wayland" ) };
 				const bool    super = std::ranges::any_of( chord_, []( const config::KeyGroup& group ) {
 					return std::ranges::any_of( group, []( config::Key key ) { return key == config::Key::SuperL || key == config::Key::SuperR; } );
 				} );
 				switch ( trigger_id_.empty() ? Portal::Consent::NotAsked : state.shortcuts )
 				{
 					case Portal::Consent::Given:
-						shortcuts.detail = std::format(
-								"{} passes the trigger ({}) to Lexiglance over every window. Over native Wayland windows a trigger of modifier keys only is a switch: press it "
-								"to start looking up, press it again to stop.{} {}'s keyboard settings can change the keys.{}",
-								session.wayland,
-								keys,
-								sentence_keys.empty() ? "" : std::format( " There {} translates the sentence.", sentence_keys ),
-								session.wayland,
-								super && wheel_length_ ? std::format( " While Super is held, {} turns the wheel into a workspace switch: for the wheel, choose a trigger without Super.", session.wayland ) : ""
-						);
+						shortcuts.detail = text::both( "{} passes the trigger ({}) to Lexiglance over every window. Over native Wayland windows a trigger of modifier keys only is a switch: press it to start looking up, press it again to stop.", session.wayland, keys );
+						if ( !sentence_keys.empty() )
+						{
+							shortcuts.detail.add( text::both( "The sentence key there: {}.", sentence_keys ) );
+						}
+						shortcuts.detail.add( text::both( "The keyboard settings of {} can change the keys.", session.wayland ) );
+						if ( super && wheel_length_ )
+						{
+							shortcuts.detail.add( text::both( "While Super is held, {} turns the wheel into a workspace switch: for the wheel, choose a trigger without Super.", session.wayland ) );
+						}
 						break;
 					case Portal::Consent::Asking:
 						shortcuts.status = health::Severity::Info;
-						shortcuts.detail = std::format( "{} is asking whether Lexiglance may have its keyboard shortcuts. Until you answer, the trigger works over X11 windows only.", session.wayland );
+						shortcuts.detail = text::both( "{} is asking whether Lexiglance may have its keyboard shortcuts. Until its dialog is answered, the trigger works over X11 windows only.", session.wayland );
 						break;
 					case Portal::Consent::Refused:
 						shortcuts.status = health::Severity::Warning;
-						shortcuts.detail = std::format(
-								"You didn't add Lexiglance's keyboard shortcuts in {}'s dialog, so the trigger works over X11 windows only (games under Wine or Proton). "
-								"Restart Lexiglance to be asked again.",
-								session.wayland
-						);
-						shortcuts.fix = "restart";
+						shortcuts.detail = text::both( "The keyboard shortcuts of Lexiglance were not accepted in the dialog of {}, so the trigger works over X11 windows only (games under Wine or Proton). Restart Lexiglance to see the dialog again.", session.wayland );
+						shortcuts.fix    = "restart";
 						break;
 					case Portal::Consent::Unavailable:
 						shortcuts.status = health::Severity::Warning;
-						shortcuts.detail = std::format(
-								"{} has no global shortcuts for applications{}, so the trigger reaches Lexiglance at most while an X11 window has the keyboard, "
+						shortcuts.detail = text::both(
+								"{} has no global shortcuts for applications, so the trigger reaches Lexiglance at most while an X11 window has the keyboard, "
 								"and on some GNOME versions not at all. If the trigger does nothing, choose the Xorg session at login.",
-								session.wayland,
-								state.shortcuts_problem.empty() ? "" : std::format( " ({})", state.shortcuts_problem )
+								session.wayland
 						);
+						if ( !state.shortcuts_problem.empty() )
+						{
+							shortcuts.detail.add( text::both( "Reason: {}.", state.shortcuts_problem ) );
+						}
 						break;
 					case Portal::Consent::NotAsked:
 						shortcuts.status = health::Severity::Warning;
-						shortcuts.detail = "A trigger with a mouse button, or with two keys other than Shift, Ctrl, Alt and Super, can't be a desktop shortcut, so it works over "
-										   "X11 windows only. Choose other keys on the Scanning page.";
+						shortcuts.detail = text::both( "A trigger with a mouse button, or with two keys other than Shift, Ctrl, Alt and Super, can't be a desktop shortcut, so it works over "
+						                               "X11 windows only. Choose other keys on the Scanning page." );
 						shortcuts.fix    = "open-scanning";
 						break;
 				}
 				out.push_back( kde_ ? kwinKeys() : std::move( shortcuts ) );
 
-				health::Check cast{ .id = "portal-screen", .title = "Screen on Wayland" };
+				health::Check cast{ .id = "portal-screen", .title = text::both( "Screen on Wayland" ) };
 				switch ( state.cast_consent )
 				{
 					case Portal::Consent::NotAsked:
 					case Portal::Consent::Asking:
 						cast.status = health::Severity::Info;
-						cast.detail = std::format(
-								"Over native Wayland windows Lexiglance needs {} to share the screen, for the pointer position and for OCR. {}",
-								session.wayland,
+						cast.detail = text::both( "Over native Wayland windows Lexiglance needs {} to share the screen, for the pointer position and for OCR.", session.wayland );
+						cast.detail.add(
 								state.shortcuts == Portal::Consent::Unavailable
-										? "The trigger opens the sharing, and this desktop doesn't pass the trigger to Lexiglance, so native Wayland windows can't be read."
-										: std::format( "{} asks once, at the first press of the trigger. Until then only X11 windows can be read.", session.wayland )
+										? text::both( "The trigger opens the sharing, and this desktop doesn't pass the trigger to Lexiglance, so native Wayland windows can't be read." )
+										: text::both( "{} asks once, at the first press of the trigger. Until then only X11 windows can be read.", session.wayland )
 						);
 						break;
 					case Portal::Consent::Given:
-						cast.detail = std::format(
-								"{} shares the screen with Lexiglance while the trigger is on{}, and shows its sharing indicator meanwhile. The frames stay in memory: "
-								"Lexiglance reads the pointer position and, for OCR, the pixels around it.",
-								session.wayland,
-								kde_ && cast_linger_.count() > 0 ? std::format( " and for {:g} s after the last lookup", static_cast<double>( cast_linger_.count() ) / 1000.0 ) : ""
-						);
-						cast.detail += std::format(
-								" Over an X11 window that \"Ignored windows\" names, the screen isn't shared.{}",
-								kde_ ? ""
-								     : std::format(
-											   " Native Wayland windows have no class Lexiglance can see, so \"Ignored windows\" doesn't apply to them. When the pointer "
-											   "leaves an ignored window for a native one, {} still places it over the ignored window, so native windows are read "
-											   "again once the pointer has crossed another X11 window.",
-											   session.wayland
-									   )
-						);
+						cast.detail = text::both( "{} shares the screen with Lexiglance while the trigger is on, and shows its sharing indicator meanwhile.", session.wayland );
+						if ( kde_ && cast_linger_.count() > 0 )
+						{
+							cast.detail.add( text::both( "The sharing ends {:g} s after the last lookup.", static_cast<double>( cast_linger_.count() ) / 1000.0 ) );
+						}
+						cast.detail.add( text::both( "The frames stay in memory: Lexiglance reads the pointer position and, for OCR, the pixels around it." ) );
+						cast.detail.add( text::both( "Over an X11 window that \"Ignored windows\" names, the screen isn't shared." ) );
+						if ( !kde_ )
+						{
+							cast.detail.add( text::both( "Native Wayland windows have no class Lexiglance can see, so \"Ignored windows\" doesn't apply to them. When the pointer "
+							                             "leaves an ignored window for a native one, {} still places it over the ignored window, so native windows are read "
+							                             "again once the pointer has crossed another X11 window.",
+							                             session.wayland ) );
+						}
 						if ( state.cast == Portal::Cast::Failed )
 						{
 							cast.status = health::Severity::Warning;
-							cast.detail = std::format( "The last screen share failed ({}); the next press of the trigger tries again.", state.cast_problem );
+							cast.detail = text::both( "The last screen share failed ({}); the next press of the trigger tries again.", state.cast_problem );
 						}
 						break;
 					case Portal::Consent::Refused:
 						cast.status = health::Severity::Warning;
-						cast.detail = std::format(
-								"You didn't share the screen in {}'s dialog, so over native Wayland windows Lexiglance doesn't know where the pointer is and OCR reads "
-								"nothing. X11 windows still work. Restart Lexiglance to be asked again.",
+						cast.detail = text::both(
+								"The screen was not shared in the dialog of {}, so over native Wayland windows Lexiglance doesn't know where the pointer is and OCR reads "
+								"nothing. X11 windows still work. Restart Lexiglance to see the dialog again.",
 								session.wayland
 						);
 						cast.fix = "restart";
 						break;
 					case Portal::Consent::Unavailable:
 						cast.status = health::Severity::Warning;
-						cast.detail = std::format(
+						cast.detail = text::both(
 								"{} can't share the screen with Lexiglance: {}. Over native Wayland windows it doesn't know where the pointer is, and OCR reads "
 								"nothing. X11 windows still work.",
 								session.wayland,
@@ -1588,11 +1570,9 @@ namespace lexiglance::platform
 				if ( state.unknown_app )
 				{
 					cast.status = std::max( cast.status, health::Severity::Info );
-					cast.detail += std::format(
-							" {} finds no menu entry for Lexiglance, so its sharing dialog names an unidentifiable application: turn on \"Show Lexiglance in the "
-							"applications menu\".",
-							session.wayland
-					);
+					cast.detail.add( text::both( "{} finds no menu entry for Lexiglance, so its sharing dialog names an unidentifiable application: turn on \"Show Lexiglance in the "
+					                             "applications menu\".",
+					                             session.wayland ) );
 				}
 				out.push_back( std::move( cast ) );
 			}
@@ -2170,7 +2150,7 @@ namespace lexiglance::platform
 				}
 				clipboard_ = region->text;
 				XSetSelectionOwner( display_, atoms_->clipboard, selection_window_, CurrentTime );
-				showBadge( "Copied ✓", std::chrono::milliseconds( 900 ) );
+				showBadge( text::tr( "Copied ✓" ), std::chrono::milliseconds( 900 ) );
 			}
 
 			void click( int x, int content_y )
@@ -2246,7 +2226,7 @@ namespace lexiglance::platform
 					{
 						clipboard_ = std::move( text );
 						XSetSelectionOwner( display_, atoms_->clipboard, selection_window_, CurrentTime );
-						showBadge( "Copied ✓", std::chrono::milliseconds( 900 ) );
+						showBadge( text::tr( "Copied ✓" ), std::chrono::milliseconds( 900 ) );
 						return;
 					}
 				}

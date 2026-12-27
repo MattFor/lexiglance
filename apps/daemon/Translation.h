@@ -106,10 +106,10 @@ namespace lexiglance::daemon
 		[[nodiscard]] Result<std::string> translateNow( const lang::Language& language, std::string text, std::chrono::seconds timeout );
 
 		// Why text in `language` cannot be translated by its own model (it has none, or it is not downloaded), or empty.
-		[[nodiscard]] static std::string unavailable( const lang::Language& language );
+		[[nodiscard]] static text::Both unavailable( const lang::Language& language );
 
 		// Why text in `language` cannot be translated as things are, a language model counted, or empty.
-		[[nodiscard]] std::string problem( const lang::Language& language ) const;
+		[[nodiscard]] text::Both problem( const lang::Language& language ) const;
 
 		// What translates (Translation page). A change lets go of the translations made.
 		void setEngine( const config::TranslationSettings& settings );

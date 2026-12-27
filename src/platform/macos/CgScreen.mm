@@ -161,7 +161,7 @@ namespace lexiglance::platform
 			return fail(
 					"macOS has not given Lexiglance {}, so OCR cannot read other applications' windows. Turn Lexiglance on in System Settings, "
 					"Privacy & Security, Screen & System Audio Recording, then restart Lexiglance.",
-					screen_permission_absent
+					text::known( screen_permission_absent )
 			);
 		}
 		return std::make_unique<CgScreen>( create );

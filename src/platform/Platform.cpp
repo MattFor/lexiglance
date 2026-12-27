@@ -37,7 +37,7 @@ namespace lexiglance::platform
 	#else
 		if ( session.hyprland )
 		{
-			noteNativeProblem( "this build has none (it was made without wayland-client)" );
+			noteNativeProblem( text::both( "this build has none (it was made without wayland-client)" ) );
 		}
 	#endif
 		return createX11Backend();

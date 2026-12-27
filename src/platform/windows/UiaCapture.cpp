@@ -428,12 +428,12 @@ namespace lexiglance::platform
 
 			void diagnose( std::vector<health::Check>& out ) override
 			{
-				health::Check check{ .id = "accessibility", .title = "Text in applications (UI Automation)" };
+				health::Check check{ .id = "accessibility", .title = text::both( "Text in applications (UI Automation)" ) };
 				if ( !automation_ )
 				{
 					check.status = health::Severity::Error;
-					check.detail = "UI Automation couldn't start, so text in ordinary applications isn't read (only OCR and selections work). Restart "
-								   "Lexiglance to try again.";
+					check.detail = text::both( "UI Automation couldn't start, so text in ordinary applications isn't read (only OCR and selections work). Restart "
+					                           "Lexiglance to try again." );
 					check.fix    = "restart";
 					out.push_back( std::move( check ) );
 					return;
@@ -449,11 +449,11 @@ namespace lexiglance::platform
 				}
 				const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>( Clock::now() - started ).count();
 				check.status       = !answered || elapsed > 250 ? health::Severity::Warning : health::Severity::Ok;
-				check.detail       = answered ? std::format( "UI Automation answered in {} ms. Text is read from applications that support its text pattern (Office, browsers, Qt, WPF, WinUI, consoles); OCR reads the rest.", elapsed )
-				                              : std::string( "The application with the keyboard focus didn't answer UI Automation, so OCR reads its text." );
+				check.detail       = answered ? text::both( "UI Automation answered in {} ms. Text is read from applications that support its text pattern (Office, browsers, Qt, WPF, WinUI, consoles); OCR reads the rest.", elapsed )
+				                              : text::both( "The application with the keyboard focus didn't answer UI Automation, so OCR reads its text." );
 				if ( answered && elapsed > 250 )
 				{
-					check.detail += " That's slow, so lookups in applications will lag.";
+					check.detail.add( text::both( "That's slow, so lookups in applications will lag." ) );
 				}
 				out.push_back( std::move( check ) );
 			}

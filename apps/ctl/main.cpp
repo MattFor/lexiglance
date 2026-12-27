@@ -186,7 +186,7 @@ namespace
 					break;
 			}
 			// Details carry screen text and window names.
-			std::println( "{}{:<8}{} {}: {}", colour ? paint : "", mark, colour ? "\x1b[0m" : "", printable( check.title ), indented( printable( check.detail, true ) ) );
+			std::println( "{}{:<8}{} {}: {}", colour ? paint : "", mark, colour ? "\x1b[0m" : "", printable( check.title.english ), indented( printable( check.detail.english, true ) ) );
 			if ( !check.fix.empty() )
 			{
 				std::println( "         fix: {}", printable( check.fix ) );
@@ -581,7 +581,7 @@ namespace
 			}
 			if ( !summary )
 			{
-				std::println( stderr, "error: {}: {}", path, printable( summary.error().message ) );
+				std::println( stderr, "error: {}: {}", path, printable( summary.error().message.english ) );
 				++failures;
 				continue;
 			}
@@ -635,7 +635,7 @@ namespace
 		{
 			if ( !file.problem.empty() )
 			{
-				std::println( "not used: {}: {}", printable( file.file.string() ), printable( file.problem ) );
+				std::println( "not used: {}: {}", printable( file.file.string() ), printable( file.problem.english ) );
 			}
 		}
 		return 0;
@@ -646,14 +646,14 @@ namespace
 		auto opened = lg::lang::addon::Addon::open( file );
 		if ( !opened )
 		{
-			std::println( stderr, "error: {}: {}", file.string(), printable( opened.error().message ) );
+			std::println( stderr, "error: {}: {}", file.string(), printable( opened.error().message.english ) );
 			return 1;
 		}
 		const auto& contents = opened->contents();
 		for ( const auto& [heading, text] : lg::lang::addon::describe( contents ) )
 		{
 			std::println( "{}:", heading );
-			for ( const auto line : text | std::views::split( '\n' ) )
+			for ( const auto line : text.english | std::views::split( '\n' ) )
 			{
 				std::println( "  {}", printable( std::string_view( line ) ) );
 			}
@@ -670,7 +670,7 @@ namespace
 		const auto dictionaries = opened->install();
 		if ( !dictionaries )
 		{
-			std::println( stderr, "error: {}", printable( dictionaries.error().message ) );
+			std::println( stderr, "error: {}", printable( dictionaries.error().message.english ) );
 			return 1;
 		}
 		int failures = 0;
@@ -682,7 +682,7 @@ namespace
 				const auto summary = store.install( dictionary, {}, true );
 				if ( !summary )
 				{
-					std::println( stderr, "error: {}", printable( summary.error().message ) );
+					std::println( stderr, "error: {}", printable( summary.error().message.english ) );
 					++failures;
 				}
 				std::error_code ec;
@@ -736,7 +736,7 @@ namespace
 		{
 			if ( const auto removed = lg::lang::addon::remove( *own ); !removed )
 			{
-				std::println( stderr, "error: {}", printable( removed.error().message ) );
+				std::println( stderr, "error: {}", printable( removed.error().message.english ) );
 				return 1;
 			}
 			notifyReload( "languages.reload" );
@@ -748,7 +748,7 @@ namespace
 		const bool                translation = given( "--models" ) || ( language != nullptr && language->translationModel().bundled() );
 		if ( const auto shared = lg::lang::addon::share( *own, std::string( words[2] ), recogniser, translation ); !shared )
 		{
-			std::println( stderr, "error: {}", printable( shared.error().message ) );
+			std::println( stderr, "error: {}", printable( shared.error().message.english ) );
 			return 1;
 		}
 		std::println( "{}: dictionaries are not in it, only where to download them.", words[2] );
@@ -1016,7 +1016,7 @@ namespace
 		}
 
 		std::println( "This removes:" );
-		for ( const std::string& line : un::describe( plan ) )
+		for ( const auto& line : un::describe( plan ) )
 		{
 			std::println( "  - {}", line );
 		}

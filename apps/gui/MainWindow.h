@@ -24,6 +24,7 @@
 #include <QSystemTrayIcon>
 #include <QTimer>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -61,6 +62,13 @@ namespace lexiglance::gui
 		// This is the installed copy (see DesktopEntry.h): a daemon of another copy is replaced by this one's.
 		void replaceOtherDaemon();
 
+		// `handler` is called when the settings ask for another language than this window is in. Its texts are looked up as
+		// it is made, so a new one has to take its place.
+		void onOtherLanguage( std::function<void()> handler );
+
+		// A new window in the language of the settings, on the same page and in the same place.
+		[[nodiscard]] std::unique_ptr<MainWindow> renewed();
+
 	protected:
 		void closeEvent( QCloseEvent* event ) override;
 		// Dictionaries dropped anywhere on the window are imported.
@@ -96,15 +104,16 @@ namespace lexiglance::gui
 		QIcon                     tray_icon_;
 		bool                      tray_faded_ = false;
 		// The window class of the latest lookup on screen, as Scanning -> Ignored windows matches it.
-		QString           last_window_;
-		SearchPage*       search_page_       = nullptr;
-		DictionariesPage* dictionaries_page_ = nullptr;
-		LanguageOverlay*  languages_         = nullptr;
-		HelpOverlay*      help_              = nullptr;
-		ChangesOverlay*   changes_           = nullptr;
-		SetupWizard*      setup_             = nullptr;
-		ReportOverlay*    report_            = nullptr;
-		DeveloperPage*    developer_         = nullptr;
+		QString               last_window_;
+		SearchPage*           search_page_       = nullptr;
+		DictionariesPage*     dictionaries_page_ = nullptr;
+		LanguageOverlay*      languages_         = nullptr;
+		HelpOverlay*          help_              = nullptr;
+		ChangesOverlay*       changes_           = nullptr;
+		SetupWizard*          setup_             = nullptr;
+		ReportOverlay*        report_            = nullptr;
+		DeveloperPage*        developer_         = nullptr;
+		std::function<void()> other_language_;
 		// lexiglance --developer, or the page asked for by name: developer mode goes on once the settings are loaded.
 		bool         developer_wanted_ = false;
 		QLabel*      connection_;

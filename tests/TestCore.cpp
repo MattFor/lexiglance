@@ -93,7 +93,7 @@ namespace
 		test::expect( !lg::json::Document::parse( R"("\x")" ).has_value() );
 		test::expect( !lg::json::Document::parse( "[1] 2" ).has_value() );
 		const auto error = lg::json::Document::parse( "{\n\"a\": tru}" );
-		test::expect( !error && error.error().message.contains( "line 2" ) );
+		test::expect( !error && error.error().message.english.contains( "line 2" ) );
 		// A leading byte order mark is skipped, one anywhere else is not.
 		test::expect( lg::json::Document::parse( "\xEF\xBB\xBF{\"a\":1}" ).has_value() );
 		test::expect( !lg::json::Document::parse( "[\xEF\xBB\xBF]" ).has_value() );

@@ -37,44 +37,44 @@ namespace lexiglance::daemon
 		std::vector<health::Check> madeUp( std::string_view name )
 		{
 			using health::Severity;
-			constexpr std::string_view made_up = " (Simulated by developer mode: Developer -> Simulate.)";
+			const auto made_up = []( text::Both detail ) { return detail.add( text::both( "(Simulated by developer mode: Developer -> Simulate.)" ) ); };
 			if ( name == "info" )
 			{
-				return { { .id = "simulated-info", .title = "Simulated notice", .status = Severity::Info, .detail = std::format( "Something worth knowing, with nothing to fix.{}", made_up ) } };
+				return { { .id = "simulated-info", .title = text::both( "Simulated notice" ), .status = Severity::Info, .detail = made_up( text::both( "Something worth knowing, with nothing to fix." ) ) } };
 			}
 			if ( name == "warning" )
 			{
-				return { { .id = "simulated-warning", .title = "Simulated warning", .status = Severity::Warning, .detail = std::format( "Something only partly works. Fix opens the Scanning page.{}", made_up ), .fix = "open-scanning" } };
+				return { { .id = "simulated-warning", .title = text::both( "Simulated warning" ), .status = Severity::Warning, .detail = made_up( text::both( "Something only partly works. Fix opens the Scanning page." ) ), .fix = "open-scanning" } };
 			}
 			if ( name == "error" )
 			{
-				return { { .id = "simulated-error", .title = "Simulated error", .status = Severity::Error, .detail = std::format( "Something doesn't work. Restart clears it: the restarted daemon forgets the simulation.{}", made_up ), .fix = "restart" } };
+				return { { .id = "simulated-error", .title = text::both( "Simulated error" ), .status = Severity::Error, .detail = made_up( text::both( "Something doesn't work. Restart clears it: the restarted daemon forgets the simulation." ) ), .fix = "restart" } };
 			}
 			if ( name == "ocr" )
 			{
 				return { { .id     = "ocr",
-				           .title  = "Text in images, games and videos (OCR)",
+				           .title  = text::both( "Text in images, games and videos (OCR)" ),
 				           .status = Severity::Error,
-				           .detail = std::format( "No OCR engine is installed: download PaddleOCR on the Scanning page.{}", made_up ),
+				           .detail = made_up( text::both( "No OCR engine is installed: download PaddleOCR on the Scanning page." ) ),
 				           .fix    = "open-scanning" } };
 			}
 			if ( name == "permissions" )
 			{
 				return {
 					{ .id     = "accessibility",
-					  .title  = "Text in applications (accessibility)",
+					  .title  = text::both( "Text in applications (accessibility)" ),
 					  .status = Severity::Error,
-					  .detail = std::format( "Lexiglance doesn't have the Accessibility permission, so it can't read text in applications.{}", made_up ),
+					  .detail = made_up( text::both( "Lexiglance doesn't have the Accessibility permission, so it can't read text in applications." ) ),
 					  .fix    = "open-privacy-accessibility" },
 					{ .id     = "input-monitoring",
-					  .title  = "Input Monitoring",
+					  .title  = text::both( "Input Monitoring" ),
 					  .status = Severity::Error,
-					  .detail = std::format( "macOS isn't letting Lexiglance see the keyboard, so it never sees the trigger.{}", made_up ),
+					  .detail = made_up( text::both( "macOS isn't letting Lexiglance see the keyboard, so it never sees the trigger." ) ),
 					  .fix    = "open-privacy-input-monitoring" },
 					{ .id     = "ocr",
-					  .title  = "Text in images, games and videos (OCR)",
+					  .title  = text::both( "Text in images, games and videos (OCR)" ),
 					  .status = Severity::Error,
-					  .detail = std::format( "OCR can't read the screen without the Screen Recording permission.{}", made_up ),
+					  .detail = made_up( text::both( "OCR can't read the screen without the Screen Recording permission." ) ),
 					  .fix    = "open-privacy-screen-recording" },
 				};
 			}

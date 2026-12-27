@@ -1,5 +1,6 @@
 #include "Daemon.h"
 
+#include <lexiglance/core/Interface.h>
 #include <lexiglance/core/Log.h>
 #include <lexiglance/core/Paths.h>
 #include <lexiglance/core/Process.h>
@@ -241,7 +242,7 @@ namespace
 	// Run as administrator is set up and this daemon runs without those rights (started at login, by the settings
 	// application or a --replace): it starts the scheduled task and makes way for the daemon that starts.
 	// True once that one runs; otherwise `problem` says why it did not, and this daemon runs as it is.
-	bool handOver( lg::process::InstanceLock& lock, std::string& problem )
+	bool handOver( lg::process::InstanceLock& lock, lg::text::Both& problem )
 	{
 		// The daemon the task starts takes the lock.
 		lock               = lg::process::InstanceLock();
@@ -256,7 +257,7 @@ namespace
 			}
 			return true;
 		}
-		problem = started ? std::string( "the scheduled task did not start it within 20 seconds" ) : started.error().message;
+		problem = started ? lg::text::both( "the scheduled task did not start it within 20 seconds" ) : started.error().message;
 		lock    = lg::process::InstanceLock( lg::paths::runtimeDir() / "daemon.lock" );
 		// Taken meanwhile: the daemon the task started is still getting ready.
 		return !lock.held();
@@ -357,13 +358,14 @@ namespace
 		( void )::setenv( "OMP_THREAD_LIMIT", "1", 0 );
 #endif
 
-		auto        config = lg::config::Config::load( lg::paths::configFile() );
-		std::string config_problem;
+		auto           config = lg::config::Config::load( lg::paths::configFile() );
+		lg::text::Both config_problem;
 		if ( !config )
 		{
 			config_problem = config.error().message;
 			config         = lg::config::Config{};
 		}
+		lg::text::use( config->interface_language );
 		lg::thread::setName( "daemon" );
 		lg::log::setLevel( verbose ? lg::log::Level::Debug : lg::log::parseLevel( config->log_level ).value_or( lg::log::Level::Info ) );
 		const auto log_file = lg::paths::stateDir() / "daemon.log";
@@ -396,8 +398,8 @@ namespace
 #ifdef _WIN32
 		// Run as administrator, set up (Elevation.h): a daemon without those rights makes way for the approved copy,
 		// which does not know of a home other than the user's.
-		std::string elevation_problem;
-		bool        run_as_administrator = approved;
+		lg::text::Both elevation_problem;
+		bool           run_as_administrator = approved;
 		if ( const auto task = elevation::taskProgram(); !approved && std::getenv( "LEXIGLANCE_HOME" ) == nullptr && task && ( !task->empty() || elevation::retired() ) )
 		{
 			run_as_administrator = task->empty() || *task == elevation::copy();
@@ -406,8 +408,8 @@ namespace
 				// A version before 1.7.0 set it up, to start a program that others can change with administrator rights.
 				const auto removed   = elevation::remove();
 				run_as_administrator = !removed;
-				elevation_problem    = removed ? "Run as administrator was turned off: from this version on it runs a protected copy of Lexiglance, which Windows asks about once. Click Run as administrator to turn it on again."
-				                               : std::format( "Run as administrator was set up by an older version in a way that isn't safe, and couldn't be turned off ({}). Turn it off in Overview -> Startup.", removed.error().message );
+				elevation_problem    = removed ? lg::text::both( "Run as administrator was turned off: from this version on it runs a protected copy of Lexiglance, which Windows asks about once. Click Run as administrator to turn it on again." )
+				                               : lg::text::both( "Run as administrator was set up by an older version in a way that isn't safe, and couldn't be turned off ({}). Turn it off in Overview -> Startup.", removed.error().message );
 			}
 			else if ( !elevated && ( task->empty() || !elevation::copyIsCurrent() ) )
 			{
@@ -415,17 +417,17 @@ namespace
 				{
 					lg::log::warn( "{}", done.error().message );
 				}
-				elevation_problem = "Lexiglance was updated, so it doesn't run as administrator until Windows is asked about the new version. Click Run as administrator.";
+				elevation_problem = lg::text::both( "Lexiglance was updated, so it doesn't run as administrator until Windows is asked about the new version. Click Run as administrator." );
 			}
 			else if ( !elevated )
 			{
 				elevation::forgetRetired();
-				std::string problem;
+				lg::text::Both problem;
 				if ( handOver( lock, problem ) )
 				{
 					return 0;
 				}
-				elevation_problem = std::format( "Run as administrator is on, but Lexiglance couldn't start as administrator ({}), so the trigger does nothing over programs that run as administrator. Click Run as administrator to set it up again.", problem );
+				elevation_problem = lg::text::both( "Run as administrator is on, but Lexiglance couldn't start as administrator ({}), so the trigger does nothing over programs that run as administrator. Click Run as administrator to set it up again.", problem );
 			}
 		}
 #endif
@@ -470,8 +472,8 @@ namespace
 		( void )std::signal( SIGPIPE, SIG_IGN );
 #endif
 
-		auto        backend = lg::platform::createBackend();
-		std::string backend_problem;
+		auto           backend = lg::platform::createBackend();
+		lg::text::Both backend_problem;
 		if ( !backend )
 		{
 			backend_problem = backend.error().message;
@@ -481,7 +483,12 @@ namespace
 		lg::daemon::Daemon daemon( backend ? std::move( *backend ) : nullptr, std::move( *config ) );
 		if ( !config_problem.empty() )
 		{
-			daemon.noteStartupProblem( std::format( "Lexiglance couldn't read the settings file ({}), so it's using the defaults. {}", config_problem, broken_config.empty() ? std::string( "Fix or delete the file, then restart Lexiglance." ) : std::format( "The file was moved to {}. To get your settings back, fix it, rename it back to config.json and restart Lexiglance.", broken_config.string() ) ) );
+			auto problem = lg::text::both( "Lexiglance couldn't read the settings file ({}), so it's using the defaults.", config_problem );
+			problem.add(
+					broken_config.empty() ? lg::text::both( "Fix or delete the file, then restart Lexiglance." )
+					                      : lg::text::both( "The file was moved to {}. To restore the settings, fix it, rename it back to config.json and restart Lexiglance.", broken_config.string() )
+			);
+			daemon.noteStartupProblem( std::move( problem ) );
 		}
 #ifdef _WIN32
 		daemon.setAdministrator( elevated, run_as_administrator, program );
@@ -492,7 +499,7 @@ namespace
 #endif
 		if ( !backend_problem.empty() )
 		{
-			daemon.noteStartupProblem( std::format( "Lexiglance couldn't connect to the desktop: {}.", backend_problem ) );
+			daemon.noteStartupProblem( lg::text::both( "Lexiglance couldn't connect to the desktop: {}.", backend_problem ) );
 		}
 
 #ifdef _WIN32

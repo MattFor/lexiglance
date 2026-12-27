@@ -109,7 +109,7 @@ namespace lexiglance::daemon
 		}
 		if ( model.empty() )
 		{
-			return fail( "the model file {} is not there (Translation page)", settings_.file.empty() ? "to translate with" : settings_.file );
+			return settings_.file.empty() ? fail( "no model file is chosen (Translation page)" ) : fail( "the model file {} is not there (Translation page)", settings_.file );
 		}
 		if ( program.empty() )
 		{
@@ -225,7 +225,7 @@ namespace lexiglance::daemon
 			return fail( "{}", problem_ );
 		}
 		retry_.reset();
-		const auto refused = [&]( std::string problem ) {
+		const auto refused = [&]( text::Both problem ) {
 			problem_ = std::move( problem );
 			retry_   = std::chrono::steady_clock::now() + retry_after;
 			return fail( "{}", problem_ );
@@ -268,7 +268,7 @@ namespace lexiglance::daemon
 				{
 					return std::unexpected( response.error() );
 				}
-				return refused( server ? std::format( "no answer from {}: {}", report::withoutSecrets( settings_.server.url ), response.error().message ) : response.error().message );
+				return refused( server ? text::both( "no answer from {}: {}", report::withoutSecrets( settings_.server.url ), response.error().message ) : response.error().message );
 			}
 			if ( response->status == 400 && !plain_ )
 			{
@@ -279,7 +279,7 @@ namespace lexiglance::daemon
 			if ( response->status < 200 || response->status > 299 )
 			{
 				plain_ = false;
-				return fail( "the server refused (status {}): {}", response->status, answer ? std::string( "no reason given" ) : answer.error().message );
+				return fail( "the server refused (status {}): {}", response->status, answer ? text::both( "no reason given" ) : answer.error().message );
 			}
 			if ( answer && answer->empty() )
 			{

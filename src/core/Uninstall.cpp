@@ -325,74 +325,75 @@ namespace lexiglance::uninstall
 		return out;
 	}
 
-	std::vector<std::string> describe( const Plan& plan )
+	std::vector<text::Both> describe( const Plan& plan )
 	{
-		std::vector<std::string> lines;
-		const std::string        where = plan.where.string();
+		using text::both;
+		std::vector<text::Both> lines;
+		const std::string       where = plan.where.string();
 		switch ( plan.kind )
 		{
 			case Kind::WindowsSetup:
-				lines.push_back( std::format( "Lexiglance itself, through its uninstaller ({})", where ) );
+				lines.push_back( both( "Lexiglance itself, through its uninstaller ({})", where ) );
 				break;
 			case Kind::WindowsPortable:
 				if ( !plan.programs.empty() )
 				{
-					lines.push_back( std::format( "The program folders in {}", where ) );
+					lines.push_back( both( "The program folders in {}", where ) );
 				}
 				break;
 			case Kind::AppImage:
 				if ( !plan.programs.empty() )
 				{
-					lines.push_back( std::format( "The AppImage {}", where ) );
+					lines.push_back( both( "The AppImage {}", where ) );
 				}
 				break;
 			case Kind::MacApp:
-				lines.push_back( std::ranges::contains( plan.programs, plan.where ) ? std::format( "The app {}", where ) : std::format( "Not the app {}: this account can't change it, so drag it to the Bin yourself", where ) );
+				lines.push_back( std::ranges::contains( plan.programs, plan.where ) ? both( "The app {}", where ) : both( "Not the app {}: this account can't change it. Drag it to the Bin by hand.", where ) );
 				break;
 			case Kind::Deb:
 			case Kind::Rpm:
 			case Kind::Pacman:
-				lines.push_back( std::format( "The lexiglance package (as root: {})", joined( plan.package, " " ) ) );
+				lines.push_back( both( "The lexiglance package (as root: {})", joined( plan.package, " " ) ) );
 				break;
 			case Kind::Prefix:
 				if ( !plan.programs.empty() )
 				{
 					const bool root = std::ranges::any_of( plan.programs, needsRoot );
-					lines.push_back( std::format( "The programs and files in {}{}", where, root ? " (as root)" : "" ) );
+					lines.push_back( root ? both( "The programs and files in {} (as root)", where ) : both( "The programs and files in {}", where ) );
 				}
 				break;
 			case Kind::BuildTree:
-				lines.push_back( std::format( "Not the build in {}: it stays", where ) );
+				lines.push_back( both( "Not the build in {}: it stays", where ) );
 				break;
 		}
 #ifdef _WIN32
 		// Registry values, a shortcut and a scheduled task, which the plan's paths don't hold.
 		if ( plan.kind == Kind::WindowsSetup )
 		{
-			lines.emplace_back( "The autostart, the Start menu entry, the Installed apps entry and the Run as administrator task" );
+			lines.push_back( both( "The autostart, the Start menu entry, the Installed apps entry and the Run as administrator task" ) );
 		}
 		else if ( plan.kind == Kind::WindowsPortable )
 		{
-			lines.emplace_back( "The autostart and the Start menu entry, if they start this copy, and the Run as administrator task" );
+			lines.push_back( both( "The autostart and the Start menu entry, if they start this copy, and the Run as administrator task" ) );
 		}
 #endif
 		if ( !plan.integration.empty() )
 		{
 #ifdef __APPLE__
-			lines.emplace_back( "The autostart (a LaunchAgent)" );
+			lines.push_back( both( "The autostart (a LaunchAgent)" ) );
 #else
-			lines.emplace_back( "The autostart, the menu entry and the icon" );
+			lines.push_back( both( "The autostart, the menu entry and the icon" ) );
 #endif
 		}
 		if ( plan.data.empty() )
 		{
-			lines.emplace_back( "Not your settings, dictionaries and downloaded models: they're kept" );
+			lines.push_back( both( "Not the settings, dictionaries and downloaded models: they're kept" ) );
 		}
 		else
 		{
 			std::vector<std::string> folders;
 			std::ranges::transform( plan.data, std::back_inserter( folders ), []( const fs::path& path ) { return path.string(); } );
-			lines.push_back( std::format( "Your settings, dictionaries, downloaded models, logs and cache: {}", joined( folders, ", " ) ) );
+			lines.push_back( both( "The settings, dictionaries, downloaded models, logs and cache: {}", joined( folders, ", " ) ) );
 		}
 		return lines;
 	}

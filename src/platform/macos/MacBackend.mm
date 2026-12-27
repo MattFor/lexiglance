@@ -796,26 +796,20 @@ namespace lexiglance::platform
 
 			void diagnose( std::vector<health::Check>& out, bool interactive ) override
 			{
-				std::string chord;
-				for ( const config::KeyGroup& group : chord_ )
-				{
-					std::string names;
-					for ( const config::Key key : group )
-					{
-						names.append( names.empty() ? "" : " or " ).append( config::displayKeyName( key ) );
-					}
-					chord.append( chord.empty() ? "" : " + " ).append( names );
-				}
-				health::Check trigger{ .id = "trigger", .title = "Trigger" };
+				health::Check trigger{ .id = "trigger", .title = text::both( "Trigger" ) };
 				if ( chord_.empty() )
 				{
 					trigger.status = health::Severity::Error;
-					trigger.detail = "No trigger is set, so nothing can be looked up. Choose one on the Scanning page.";
+					trigger.detail = text::both( "No trigger is set, so nothing can be looked up. Choose one on the Scanning page." );
 					trigger.fix    = "open-scanning";
 				}
 				else
 				{
-					trigger.detail = std::format( "Hold {} and point at a word{}.", chord, chordHeld() ? " (held right now)" : "" );
+					trigger.detail = text::both( "Hold {} and point at a word.", config::chordName( chord_ ) );
+					if ( chordHeld() )
+					{
+						trigger.detail.add( text::both( "It is held right now." ) );
+					}
 				}
 				out.push_back( std::move( trigger ) );
 
@@ -826,9 +820,9 @@ namespace lexiglance::platform
 					updateTrigger();
 					out.push_back(
 							{ .id     = "keyboard",
-							  .title  = "Keyboard state",
+							  .title  = text::both( "Keyboard state" ),
 							  .status = health::Severity::Info,
-							  .detail = "Lexiglance thought a key was held when it wasn't (or the other way round). That's fixed now." }
+							  .detail = text::both( "Lexiglance thought a key was held when it wasn't (or the other way round). That's fixed now." ) }
 					);
 				}
 
@@ -837,11 +831,11 @@ namespace lexiglance::platform
 				{
 					out.push_back(
 							{ .id     = "input-monitoring",
-							  .title  = "Input Monitoring",
+							  .title  = text::both( "Input Monitoring" ),
 							  .status = health::Severity::Error,
-							  .detail = "macOS isn't letting Lexiglance see the keyboard, so it never sees the trigger and nothing is looked up. Turn "
-							            "Lexiglance on in System Settings -> Privacy & Security -> Input Monitoring, then restart Lexiglance (macOS "
-							            "only applies it to programs started afterwards).",
+							  .detail = text::both( "macOS isn't letting Lexiglance see the keyboard, so it never sees the trigger and nothing is looked up. Turn "
+							                        "Lexiglance on in System Settings -> Privacy & Security -> Input Monitoring, then restart Lexiglance (macOS "
+							                        "only applies it to programs started afterwards)." ),
 							  .fix    = "open-privacy-input-monitoring" }
 					);
 				}
@@ -850,19 +844,19 @@ namespace lexiglance::platform
 					( void )createTap();
 				}
 
-				health::Check input{ .id = "input", .title = "Keyboard and mouse events" };
+				health::Check input{ .id = "input", .title = text::both( "Keyboard and mouse events" ) };
 				if ( tap_ == nullptr )
 				{
 					input.status = health::Severity::Error;
-					input.detail = listen ? "Input Monitoring is allowed, but macOS isn't passing keys and clicks to Lexiglance yet. Restart Lexiglance."
-					                      : "None arrive until Input Monitoring is allowed (see above).";
+					input.detail = listen ? text::both( "Input Monitoring is allowed, but macOS isn't passing keys and clicks to Lexiglance yet. Restart Lexiglance." )
+					                      : text::both( "None arrive until Input Monitoring is allowed (see above)." );
 					input.fix    = listen ? "restart" : "";
 				}
 				else if ( !CGEventTapIsEnabled( tap_ ) )
 				{
 					CGEventTapEnable( tap_, true );
 					input.status = health::Severity::Warning;
-					input.detail = "macOS had stopped passing keyboard and mouse events to Lexiglance, so it couldn't see the trigger. They're coming through again.";
+					input.detail = text::both( "macOS had stopped passing keyboard and mouse events to Lexiglance, so it couldn't see the trigger. They're coming through again." );
 				}
 				else
 				{
@@ -871,19 +865,19 @@ namespace lexiglance::platform
 					if ( age < 0 )
 					{
 						input.status = interactive ? health::Severity::Error : health::Severity::Info;
-						input.detail = interactive ? "No keyboard or mouse events reached Lexiglance, not even the click that started this check. Restart Lexiglance."
-						                           : "None have arrived since Lexiglance started. Move the mouse or press a key, then check again.";
+						input.detail = interactive ? text::both( "No keyboard or mouse events reached Lexiglance, not even the click that started this check. Restart Lexiglance." )
+						                           : text::both( "None have arrived since Lexiglance started. Move the mouse or press a key, then check again." );
 						input.fix    = interactive ? "restart" : "";
 					}
 					else if ( interactive && age > 10 )
 					{
 						input.status = health::Severity::Error;
-						input.detail = std::format( "The click that started this check didn't reach Lexiglance (the last event arrived {} s ago). Restart Lexiglance.", age );
+						input.detail = text::both( "The click that started this check didn't reach Lexiglance (the last event arrived {} s ago). Restart Lexiglance.", age );
 						input.fix    = "restart";
 					}
 					else
 					{
-						input.detail = age < 2 ? std::string( "Arriving through an event tap." ) : std::format( "Arriving through an event tap (the last one {} s ago).", age );
+						input.detail = age < 2 ? text::both( "Arriving through an event tap." ) : text::both( "Arriving through an event tap (the last one {} s ago).", age );
 					}
 				}
 				out.push_back( std::move( input ) );
@@ -893,8 +887,8 @@ namespace lexiglance::platform
 				const NSOperatingSystemVersion version = NSProcessInfo.processInfo.operatingSystemVersion;
 				out.push_back(
 						{ .id     = "desktop",
-						  .title  = "Desktop",
-						  .detail = std::format(
+						  .title  = text::both( "Desktop" ),
+						  .detail = text::both(
 								  "macOS {}.{}.{}, {}x{} points, scale {}x, {}.",
 								  version.majorVersion,
 								  version.minorVersion,
@@ -902,7 +896,7 @@ namespace lexiglance::platform
 								  frame.size.width,
 								  frame.size.height,
 								  scaleFactor(),
-								  supportsTransparency() ? "translucent overlays" : "plain overlays (compositor setting off)"
+								  supportsTransparency() ? text::both( "translucent overlays" ) : text::both( "plain overlays (compositor setting off)" )
 						  ) }
 				);
 			}
@@ -911,7 +905,7 @@ namespace lexiglance::platform
 			{
 				std::unique_ptr<TextCapture> accessibility = createAxCapture();
 				std::unique_ptr<TextCapture> ocr;
-				std::string                  ocr_state = "OCR off";
+				text::Both                   ocr_state = text::both( "OCR off" );
 				if ( config.scan.ocr != config::OcrMode::Off )
 				{
 					auto created = createOcrCapture(
@@ -932,7 +926,7 @@ namespace lexiglance::platform
 					}
 					else
 					{
-						ocr_state = "OCR unavailable: " + created.error().message;
+						ocr_state = text::both( "OCR unavailable: {}", created.error().message );
 					}
 				}
 				return std::make_unique<ChainCapture>( std::move( accessibility ), std::move( ocr ), config, std::move( ocr_state ) );
@@ -1892,7 +1886,7 @@ namespace lexiglance::platform
 				}
 				if ( writePasteboard( region->text ) )
 				{
-					showBadge( "Copied ✓", std::chrono::milliseconds( 900 ) );
+					showBadge( text::tr( "Copied ✓" ), std::chrono::milliseconds( 900 ) );
 				}
 			}
 
@@ -1964,7 +1958,7 @@ namespace lexiglance::platform
 				{
 					if ( const std::string text = popup_.image->selectedText( *select_anchor_, *select_focus_ ); !text.empty() && writePasteboard( text ) )
 					{
-						showBadge( "Copied ✓", std::chrono::milliseconds( 900 ) );
+						showBadge( text::tr( "Copied ✓" ), std::chrono::milliseconds( 900 ) );
 						return;
 					}
 				}

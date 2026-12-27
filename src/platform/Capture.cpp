@@ -12,7 +12,7 @@
 namespace lexiglance::platform
 {
 
-	ChainCapture::ChainCapture( std::unique_ptr<TextCapture> accessibility, std::unique_ptr<TextCapture> ocr, const config::Config& config, std::string ocr_state ) :
+	ChainCapture::ChainCapture( std::unique_ptr<TextCapture> accessibility, std::unique_ptr<TextCapture> ocr, const config::Config& config, text::Both ocr_state ) :
 		accessibility_( std::move( accessibility ) ),
 		ocr_( std::move( ocr ) ),
 		mode_( config.scan.ocr ),
@@ -24,27 +24,16 @@ namespace lexiglance::platform
 		} );
 	}
 
-	std::string ChainCapture::describe() const
+	text::Both ChainCapture::describe() const
 	{
-		std::string out = accessibility_ ? accessibility_->describe() : std::string( "no accessibility" );
-		out.append( " + " );
-		if ( ocr_ )
-		{
-			out.append( ocr_->describe() );
-		}
-		else if ( mode_ == config::OcrMode::Off )
-		{
-			out.append( "OCR off" );
-		}
-		else
-		{
-			// Why is in problem() and the health report; the settings application points at it from here.
-			out.append( "OCR unavailable" );
-		}
-		return out;
+		text::Both out = accessibility_ ? accessibility_->describe() : text::both( "no accessibility" );
+		// Why it is unavailable is in problem() and the health report; the settings application points at it from here.
+		return out.add( ocr_ ? ocr_->describe() : mode_ == config::OcrMode::Off ? text::both( "OCR off" )
+		                                                                        : text::both( "OCR unavailable" ),
+		                " + " );
 	}
 
-	std::string ChainCapture::problem() const
+	text::Both ChainCapture::problem() const
 	{
 		if ( mode_ == config::OcrMode::Off )
 		{
@@ -144,9 +133,9 @@ namespace lexiglance::platform
 		{
 			out.push_back(
 					{ .id     = "accessibility",
-					  .title  = "Text in applications",
+					  .title  = text::both( "Text in applications" ),
 					  .status = health::Severity::Warning,
-					  .detail = "This build can't read text through the accessibility bus, so only OCR and selections work." }
+					  .detail = text::both( "This build can't read text through the accessibility bus, so only OCR and selections work." ) }
 			);
 		}
 
@@ -154,9 +143,9 @@ namespace lexiglance::platform
 		{
 			out.push_back(
 					{ .id     = "ocr",
-					  .title  = "Text in images, games and videos (OCR)",
+					  .title  = text::both( "Text in images, games and videos (OCR)" ),
 					  .status = health::Severity::Warning,
-					  .detail = "OCR is turned off, so Lexiglance can't read text that applications don't expose (images, games, videos, Discord, Wine).",
+					  .detail = text::both( "OCR is turned off, so Lexiglance can't read text that applications don't expose (images, games, videos, Discord, Wine)." ),
 					  .fix    = "enable-ocr" }
 			);
 		}
@@ -165,12 +154,12 @@ namespace lexiglance::platform
 			// A Windows without Microsoft's runtime is the one reason the settings application can put right by
 			// itself, and a Mac without the permission to read the screen one it can open the page for; everything else
 			// is a download to choose on the Scanning page.
-			const bool runtime    = ocr_state_.contains( ocr::vc_runtime_absent );
-			const bool permission = ocr_state_.contains( screen_permission_absent );
-			const bool approval   = ocr_state_.contains( ocr::runtime_not_approved );
+			const bool runtime    = ocr_state_.english.contains( ocr::vc_runtime_absent );
+			const bool permission = ocr_state_.english.contains( screen_permission_absent );
+			const bool approval   = ocr_state_.english.contains( ocr::runtime_not_approved );
 			out.push_back(
 					{ .id     = "ocr",
-					  .title  = "Text in images, games and videos (OCR)",
+					  .title  = text::both( "Text in images, games and videos (OCR)" ),
 					  .status = health::Severity::Error,
 					  .detail = ocr_state_,
 					  .fix    = runtime ? "install-vcredist" : permission ? "open-privacy-screen-recording"

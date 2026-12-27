@@ -44,12 +44,12 @@ namespace
 			return;
 		}
 		const auto& xx = **language;
-		test::expect( daemon::TranslationService::unavailable( xx ).contains( "needs its model" ) );
+		test::expect( daemon::TranslationService::unavailable( xx ).english.contains( "needs its model" ) );
 
 		std::promise<std::string>  reported;
 		auto                       answer = reported.get_future();
 		daemon::TranslationService service( [&]( std::uint64_t ticket, lg::Result<std::string> translated, std::chrono::microseconds ) {
-			reported.set_value( std::to_string( ticket ) + ( translated ? " " + *translated : " error: " + translated.error().message ) );
+			reported.set_value( std::to_string( ticket ) + ( translated ? " " + *translated : " error: " + translated.error().message.english ) );
 		} );
 		// The request is answered on the translation thread, with why there is no translation.
 		service.request( 7, xx, "книга" );
@@ -64,7 +64,7 @@ namespace
 
 		// No model named at all.
 		auto none = lg::lang::parseLanguage( R"({"code": "yy", "script": ["0400-04FF"]})" );
-		test::expect( none.has_value() && daemon::TranslationService::unavailable( **none ).contains( "has no translation model" ) );
+		test::expect( none.has_value() && daemon::TranslationService::unavailable( **none ).english.contains( "has no translation model" ) );
 	} );
 
 	const test::Registrar translation_engine( "a language model translates in place of a language's own", [] {
@@ -76,7 +76,7 @@ namespace
 		const auto&                     xx = **parsed;
 		daemon::TranslationService      service( []( std::uint64_t, lg::Result<std::string>, std::chrono::microseconds ) {} );
 		lg::config::TranslationSettings settings;
-		test::expect( service.problem( xx ).contains( "needs its model" ) );
+		test::expect( service.problem( xx ).english.contains( "needs its model" ) );
 
 		// A server needs nothing downloaded. Nothing listens at this one.
 		settings.engine     = "server";
@@ -84,24 +84,24 @@ namespace
 		service.setEngine( settings );
 		test::expect( service.problem( xx ).empty() );
 		auto translated = service.translateNow( xx, "книга", std::chrono::seconds( 20 ) );
-		test::expect( !translated.has_value() && translated.error().message.contains( "no answer from http://127.0.0.1:1/v1" ) );
+		test::expect( !translated.has_value() && translated.error().message.english.contains( "no answer from http://127.0.0.1:1/v1" ) );
 		// The health report says so, and that it is no fault of a missing download.
 		std::vector<lg::health::Check>                 checks;
 		const std::array<const lg::lang::Language*, 1> languages{ &xx };
 		service.diagnose( languages, true, checks );
-		test::expect( checks.size() == 1 && checks[0].status == lg::health::Severity::Warning && checks[0].detail.contains( "no answer from" ) && checks[0].fix.empty() );
+		test::expect( checks.size() == 1 && checks[0].status == lg::health::Severity::Warning && checks[0].detail.english.contains( "no answer from" ) && checks[0].fix.empty() );
 
 		// Nor is a sentence sent to an address that is refused.
 		settings.server.url = "http://example.com/v1";
 		service.setEngine( settings );
 		translated = service.translateNow( xx, "книга", std::chrono::seconds( 20 ) );
-		test::expect( !translated.has_value() && translated.error().message.contains( "needs https" ) );
+		test::expect( !translated.has_value() && translated.error().message.english.contains( "needs https" ) );
 
 		// A model file that is not there, and a downloaded one for other languages.
 		settings.engine = "file";
 		settings.file   = "nothing.gguf";
 		service.setEngine( settings );
-		test::expect( service.problem( xx ).contains( "model file" ) );
+		test::expect( service.problem( xx ).english.contains( "model file" ) );
 		test::expect( !service.translateNow( xx, "книга", std::chrono::seconds( 20 ) ).has_value() );
 		settings.file = lg::translate::localModels().front().file;
 		test::expect( !daemon::ChatModel::covers( settings, xx ) );

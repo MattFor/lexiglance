@@ -2,6 +2,7 @@
 
 #include <lexiglance/config/Keys.h>
 #include <lexiglance/core/Glob.h>
+#include <lexiglance/core/Interface.h>
 #include <lexiglance/core/Log.h>
 #include <lexiglance/core/Paths.h>
 #include <lexiglance/core/Process.h>
@@ -383,7 +384,7 @@ namespace lexiglance::daemon
 		import_thread_  = {};
 	}
 
-	void Daemon::noteStartupProblem( std::string problem, std::string fix )
+	void Daemon::noteStartupProblem( text::Both problem, std::string fix )
 	{
 		const std::scoped_lock lock( problems_mutex_ );
 		startup_problems_.emplace_back( std::move( problem ), std::move( fix ) );
@@ -612,6 +613,10 @@ namespace lexiglance::daemon
 		}
 
 		auto snapshot = std::make_shared<const config::Config>( std::move( config ) );
+		if ( !previous || previous->interface_language != snapshot->interface_language )
+		{
+			text::use( snapshot->interface_language );
+		}
 		config_.store( snapshot );
 		reload_lock.unlock();
 		stats_.setEnabled( snapshot->statistics, snapshot->statistics_translations );
@@ -1006,14 +1011,14 @@ namespace lexiglance::daemon
 			// nothing to play; silence would look like a fault.
 			if ( const auto cfg = config(); !cfg->audio.enabled || cfg->audio.sources.empty() )
 			{
-				backend_->showBadge( "Pronunciations are turned off", std::chrono::milliseconds( 1400 ) );
+				backend_->showBadge( text::tr( "Pronunciations are turned off" ), std::chrono::milliseconds( 1400 ) );
 				return;
 			}
 			playAudio( shown, entry, true );
 		}
 		else if ( entry < current_.notes.size() && current_.notes[entry] == render::NoteState::Exists && !config()->anki.allow_duplicates )
 		{
-			backend_->showBadge( "Already in Anki", std::chrono::milliseconds( 1400 ) );
+			backend_->showBadge( text::tr( "Already in Anki" ), std::chrono::milliseconds( 1400 ) );
 		}
 		else
 		{
@@ -1042,7 +1047,7 @@ namespace lexiglance::daemon
 			log::warn( "audio: «{}» not played: {}", term.expression, played.error().message );
 			if ( report )
 			{
-				backend_->post( [this, message = played.error().message] { backend_->showBadge( message, std::chrono::milliseconds( 1800 ) ); } );
+				backend_->post( [this, message = played.error().message.shown()] { backend_->showBadge( message, std::chrono::milliseconds( 1800 ) ); } );
 			}
 		} );
 	}
@@ -1073,7 +1078,7 @@ namespace lexiglance::daemon
 	void Daemon::addToAnki( std::shared_ptr<const Shown> shown, std::size_t entry )
 	{
 		const auto cfg = config();
-		backend_->showBadge( "Adding…", std::chrono::seconds( 20 ) );
+		backend_->showBadge( text::tr( "Adding…" ), std::chrono::seconds( 20 ) );
 		( void )actions_->submit( [this, shown = std::move( shown ), entry, cfg, generation = current_.generation] {
 			const auto& term = shown->result.terms[entry];
 			NoteContext context{ .sentence = shown->sentence, .sentence_offset = shown->sentence_offset };
@@ -1085,8 +1090,8 @@ namespace lexiglance::daemon
 					context.audio = *clip;
 				}
 			}
-			auto        added   = addNote( cfg->anki, shown->result, term, context );
-			std::string message = added ? std::string( "Added to Anki ✓" ) : added.error().message;
+			auto       added   = addNote( cfg->anki, shown->result, term, context );
+			text::Both message = added ? text::both( "Added to Anki ✓" ) : added.error().message;
 			if ( added )
 			{
 				log::info( "anki: added «{}» to {} ({})", term.expression, cfg->anki.deck, cfg->anki.model );
@@ -1096,8 +1101,8 @@ namespace lexiglance::daemon
 			{
 				log::warn( "anki: {}", message );
 			}
-			const bool present = added.has_value() || message == "Already in Anki";
-			backend_->post( [this, message = std::move( message ), ok = added.has_value(), present, generation, entry] {
+			const bool present = added.has_value() || message.english == already_in_anki;
+			backend_->post( [this, message = message.shown(), ok = added.has_value(), present, generation, entry] {
 				backend_->showBadge( message, std::chrono::milliseconds( ok ? 1400 : 2600 ) );
 				// The button turns into a check mark once Anki has the note.
 				if ( present && current_.generation == generation && current_.shown )
@@ -1113,8 +1118,9 @@ namespace lexiglance::daemon
 
 	void Daemon::refreshCapture( CaptureState& state, const config::Config& cfg )
 	{
-		const auto& scan   = cfg.scan;
-		std::string wanted = std::format( "{}|{}|{}|{}|{}", scan.accessibility, static_cast<int>( scan.ocr ), scan.ocr_vertical, scan.ocr_model, static_cast<int>( scan.ocr_engine ) );
+		const auto& scan = cfg.scan;
+		// The capture words its state in the language of the interface.
+		std::string wanted = std::format( "{}|{}|{}|{}|{}|{}", cfg.interface_language, scan.accessibility, static_cast<int>( scan.ocr ), scan.ocr_vertical, scan.ocr_model, static_cast<int>( scan.ocr_engine ) );
 		for ( const auto& pattern : scan.ocr_windows )
 		{
 			wanted.append( "|" ).append( pattern );
@@ -1140,12 +1146,12 @@ namespace lexiglance::daemon
 				effective.disabled_languages.emplace_back( language->code() );
 			}
 		}
-		state.capture       = backend_->createTextCapture( effective );
-		state.upkeep        = state.capture ? state.capture->idle() : std::nullopt;
-		state.signature     = std::move( wanted );
-		state.resets        = capture_resets_.load();
-		std::string label   = state.capture ? state.capture->describe() : std::string( "unavailable" );
-		std::string problem = state.capture ? state.capture->problem() : std::string( "the text capture could not be created" );
+		state.capture      = backend_->createTextCapture( effective );
+		state.upkeep       = state.capture ? state.capture->idle() : std::nullopt;
+		state.signature    = std::move( wanted );
+		state.resets       = capture_resets_.load();
+		text::Both label   = state.capture ? state.capture->describe() : text::both( "unavailable" );
+		text::Both problem = state.capture ? state.capture->problem() : text::both( "the text capture could not be created" );
 		if ( problem.empty() )
 		{
 			log::info( "text capture: {}", label );
@@ -1155,7 +1161,7 @@ namespace lexiglance::daemon
 			// A warning rather than news: the health report counts this as an error, and only warnings and errors reach
 			// its recent problems and the settings application's log panel. One entry per line, so the line breaks
 			// meant for the report do not turn into entries of their own here.
-			std::string flat = problem;
+			std::string flat = problem.english;
 			std::ranges::replace( flat, '\n', ' ' );
 			log::warn( "text capture: {} - {}", label, flat );
 		}
@@ -1487,7 +1493,7 @@ namespace lexiglance::daemon
 			return out;
 		}
 		out.from = language;
-		render::Translation shown{ .source = source_text, .text = {}, .problem = translation_->problem( *language ) };
+		render::Translation shown{ .source = source_text, .text = {}, .problem = translation_->problem( *language ).shown() };
 		if ( shown.problem.empty() )
 		{
 			if ( auto known = translation_->cached( *language, source_text ) )
@@ -1565,11 +1571,11 @@ namespace lexiglance::daemon
 		}
 		if ( !translation )
 		{
-			finished.problem = std::format( "No translation: {}", translation.error().message );
+			finished.problem = text::tr( "No translation: {}", translation.error().message );
 		}
 		else if ( translation->empty() )
 		{
-			finished.problem = "There is nothing to translate.";
+			finished.problem = text::tr( "There is nothing to translate." );
 		}
 		else
 		{
@@ -1678,7 +1684,7 @@ namespace lexiglance::daemon
 			// Read here rather than with Config::load, which takes a file it cannot open for the defaults.
 			std::ifstream     in( config_path_, std::ios::binary );
 			const std::string text( ( std::istreambuf_iterator<char>( in ) ), std::istreambuf_iterator<char>() );
-			auto              loaded = in ? config::Config::parse( text ) : std::unexpected( Error{ "cannot open it" } );
+			auto              loaded = in ? config::Config::parse( text ) : fail( "cannot open it" );
 			if ( !loaded )
 			{
 				// Kept aside, as at start-up: the next save writes the settings in use over the edit.
@@ -1819,37 +1825,24 @@ namespace lexiglance::daemon
 		{
 			return;
 		}
-		std::string summary;
-		if ( !text.empty() )
-		{
-			summary = std::format( "«{}» read through {} in {} ms: {} {}", excerpt( text ), source, took.count(), entries, entries == 1 ? "entry" : "entries" );
-		}
-		else if ( !unread.empty() )
-		{
-			summary = std::format( "«{}» read through {} in {} ms, but it is in none of the supported languages", excerpt( unread ), source, took.count() );
-		}
-		else
-		{
-			summary = std::format( "nothing readable there ({} ms)", took.count() );
-		}
-		std::string where = std::format( "at {},{}", request.point.x, request.point.y );
-		if ( !request.window.wm_class.empty() )
-		{
-			where += std::format( " in {}", request.window.wm_class );
-		}
+		const text::Both summary = !text.empty()   ? text::both( "«{}» read through {} in {} ms, entries: {}", excerpt( text ), source, took.count(), entries )
+		                         : !unread.empty() ? text::both( "«{}» read through {} in {} ms, but it is in none of the supported languages", excerpt( unread ), source, took.count() )
+		                                           : text::both( "nothing readable there ({} ms)", took.count() );
+		const text::Both where   = request.window.wm_class.empty() ? text::both( "at {},{}", request.point.x, request.point.y )
+		                                                           : text::both( "at {},{} in {}", request.point.x, request.point.y, request.window.wm_class );
 
 		const auto now = std::chrono::steady_clock::now();
 		{
 			const std::scoped_lock lock( problems_mutex_ );
-			last_capture_      = std::format( "{} ({})", summary, where );
+			last_capture_      = text::both( "{} ({})", summary, where );
 			last_capture_time_ = now;
 		}
 		// Shown live in the settings application; a few a second are plenty.
-		if ( now - reported.at < std::chrono::milliseconds( 150 ) && summary == reported.summary )
+		if ( now - reported.at < std::chrono::milliseconds( 150 ) && summary.english == reported.summary )
 		{
 			return;
 		}
-		reported = { .at = now, .summary = summary };
+		reported = { .at = now, .summary = summary.english };
 		// The same line the settings application shows, so a log says what was looked up where and what came of it.
 		// Throttled with the report, so moving the pointer along a line does not fill the file.
 		log::info( "lookup: {} {}", summary, where );

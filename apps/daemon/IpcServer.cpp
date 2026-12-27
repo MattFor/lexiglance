@@ -410,7 +410,7 @@ namespace lexiglance::daemon
 		auto message = json::Document::parse( std::move( line ) );
 		if ( !message )
 		{
-			sendTo( client.socket, ipc::errorResponse( -1, "malformed request: " + message.error().message ) );
+			sendTo( client.socket, ipc::errorResponse( -1, text::both( "malformed request: {}", message.error().message ) ) );
 			return;
 		}
 
@@ -426,7 +426,7 @@ namespace lexiglance::daemon
 		const auto it = handlers_.find( method );
 		if ( it == handlers_.end() )
 		{
-			sendTo( client.socket, ipc::errorResponse( id, "unknown method: " + method ) );
+			sendTo( client.socket, ipc::errorResponse( id, text::both( "unknown method: {}", method ) ) );
 			return;
 		}
 		if ( !it->second.slow )

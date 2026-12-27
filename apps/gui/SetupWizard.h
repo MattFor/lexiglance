@@ -41,6 +41,16 @@ namespace lexiglance::gui
 		// `required`: first-run — no Skip, Escape, or click-outside dismiss until Get started.
 		void open( int lock_seconds = 5, bool reinstall = false, bool required = false );
 
+		[[nodiscard]] bool reinstall() const noexcept
+		{
+			return reinstall_;
+		}
+
+		[[nodiscard]] bool required() const noexcept
+		{
+			return required_;
+		}
+
 		// The languages to choose from, as they are now.
 		void fillLanguages();
 

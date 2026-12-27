@@ -274,7 +274,7 @@ namespace
 		test::expect( translate::downloaded( directory, translate::Precision::Full ) == translate::Precision::Compact );
 		// The files a load wants and does not find are reported as the model not being there.
 		const auto missing = translate::Model::load( test::scratch( "translation-none" ), translate::Precision::Full, directory, 1 );
-		test::expect( !missing && missing.error().message == translate::model_absent );
+		test::expect( !missing && missing.error().message.english == translate::model_absent );
 	} );
 
 	const test::Registrar model_layers( "a translation model cannot ask for any number of layers", [] {

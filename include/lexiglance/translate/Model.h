@@ -78,7 +78,7 @@ namespace lexiglance::translate
 	void repeating( std::span<const std::int64_t> written, std::vector<std::int64_t>& out );
 
 	// The ordinary state before a download, rather than a fault.
-	inline constexpr std::string_view model_absent = "the translation model is not downloaded";
+	inline constexpr std::string_view model_absent = text::mark( "the translation model is not downloaded" );
 
 	// An OPUS-MT (Marian) model, run with ONNX Runtime: the encoder reads the text once, then the decoder writes the
 	// translation a piece at a time, taking the likeliest piece each time and keeping its cache between them.

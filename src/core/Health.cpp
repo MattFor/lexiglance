@@ -69,9 +69,9 @@ namespace lexiglance::health
 			checks.push_back(
 					{
 							.id        = std::string( item["id"].asString() ),
-							.title     = std::string( item["title"].asString() ),
+							.title     = json::bothIn( item, "title" ),
 							.status    = parseStatus( item["status"].asString() ),
-							.detail    = std::string( item["detail"].asString() ),
+							.detail    = json::bothIn( item, "detail" ),
 							.fix       = std::string( item["fix"].asString() ),
 							.simulated = item["simulated"].asBool(),
 					}

@@ -2,6 +2,7 @@
 #define LEXIGLANCE_LANGUAGE_LANGUAGE_H
 
 #include <lexiglance/core/Error.h>
+#include <lexiglance/core/Text.h>
 
 #include <cstdint>
 #include <filesystem>
@@ -305,7 +306,7 @@ namespace lexiglance::lang
 		std::string version;
 		std::string homepage;
 		// Why it is not used; empty when it is.
-		std::string problem;
+		text::Both problem;
 
 		bool operator==( const OwnLanguage& ) const = default;
 	};

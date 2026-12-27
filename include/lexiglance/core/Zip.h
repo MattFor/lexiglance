@@ -32,6 +32,8 @@ namespace lexiglance
 		};
 
 		[[nodiscard]] static Result<ZipArchive> open( const std::filesystem::path& path );
+		// One in memory, which must outlive it; `name` is for errors.
+		[[nodiscard]] static Result<ZipArchive> of( std::string_view data, std::string_view name );
 
 		[[nodiscard]] std::span<const Entry> entries() const noexcept
 		{
@@ -51,6 +53,7 @@ namespace lexiglance
 		[[nodiscard]] Result<std::string_view> packed( const Entry& entry ) const;
 
 		MappedFile         file_;
+		std::string_view   data_;
 		std::vector<Entry> entries_;
 	};
 

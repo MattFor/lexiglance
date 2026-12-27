@@ -381,9 +381,9 @@ namespace lexiglance::platform
 
 	} // namespace
 
-	std::string pipeWireProblem()
+	text::Both pipeWireProblem()
 	{
-		return loadApi() != nullptr ? std::string() : std::string( "PipeWire isn't installed (libpipewire-0.3.so.0 wasn't found)" );
+		return loadApi() != nullptr ? text::Both() : text::both( "PipeWire isn't installed (libpipewire-0.3.so.0 wasn't found)" );
 	}
 
 	Result<std::unique_ptr<PipeWireStream>> openPipeWireStream( int fd, std::uint32_t node, std::function<void()> changed )

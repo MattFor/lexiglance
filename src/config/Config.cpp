@@ -280,6 +280,7 @@ namespace lexiglance::config
 		}
 
 		readString( root, "language", config.language );
+		readString( root, "interface_language", config.interface_language );
 		config.disabled_languages.clear();
 		readStrings( root, "disabled_languages", config.disabled_languages );
 		std::vector<std::string> chosen_languages;
@@ -530,6 +531,7 @@ namespace lexiglance::config
 		json::Writer out( pretty );
 		out.beginObject();
 		out.field( "language", language );
+		out.field( "interface_language", interface_language );
 		writeStrings( out, "disabled_languages", disabled_languages );
 		auto chosen_languages = lang::languagesOffUntilChosen();
 		std::erase_if( chosen_languages, [this]( const std::string& code ) { return std::ranges::contains( disabled_languages, code ); } );

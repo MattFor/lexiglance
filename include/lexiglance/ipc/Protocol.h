@@ -1,6 +1,8 @@
 #ifndef LEXIGLANCE_IPC_PROTOCOL_H
 #define LEXIGLANCE_IPC_PROTOCOL_H
 
+#include <lexiglance/core/Text.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -9,7 +11,7 @@
 
 // Daemon <-> client protocol: one JSON object per line over a local socket.
 //   request   {"id": 1, "method": "lookup", "params": {...}}
-//   response  {"id": 1, "result": {...}}   or   {"id": 1, "error": {"message": "..."}}
+//   response  {"id": 1, "result": {...}}   or   {"id": 1, "error": {"message": "...", "shown_message": "..."}}
 //   event     {"event": "import.progress", "params": {...}}
 // Methods and events are listed in docs/ipc.md.
 namespace lexiglance::ipc
@@ -19,7 +21,7 @@ namespace lexiglance::ipc
 
 	[[nodiscard]] std::string request( std::int64_t id, std::string_view method, std::string_view params_json = "{}" );
 	[[nodiscard]] std::string response( std::int64_t id, std::string_view result_json );
-	[[nodiscard]] std::string errorResponse( std::int64_t id, std::string_view message );
+	[[nodiscard]] std::string errorResponse( std::int64_t id, const text::Both& message );
 	[[nodiscard]] std::string event( std::string_view name, std::string_view params_json );
 
 	// Reassembles lines from a byte stream.

@@ -127,7 +127,7 @@ namespace lexiglance::translate
 	{
 		if ( !complete( directory, precision ) )
 		{
-			return fail( "{}", model_absent );
+			return fail( "{}", text::known( model_absent ) );
 		}
 		const auto&            files = modelFiles( precision );
 		std::unique_ptr<Model> model( new Model() );

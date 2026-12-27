@@ -390,7 +390,7 @@ namespace lexiglance::daemon
 		}
 
 		std::shared_ptr<const Clip> found;
-		std::string                 error;
+		text::Both                  error;
 		for ( const auto& [url, jpod101] : urls )
 		{
 			auto response = net::fetch( { .url = url, .timeout = std::chrono::seconds( 8 ) } );
@@ -476,7 +476,7 @@ namespace lexiglance::daemon
 		auto command = playerCommand( file.string() );
 		if ( !command )
 		{
-			return fail( "{}", process::guarded() ? "Windows can't play this clip, and other players aren't used while Lexiglance runs as administrator." : "Windows can't play this clip. Install ffmpeg or mpv for other formats." );
+			return process::guarded() ? fail( "Windows can't play this clip, and other players aren't used while Lexiglance runs as administrator." ) : fail( "Windows can't play this clip. Install ffmpeg or mpv for other formats." );
 		}
 #else
 		auto command = playerCommand( file.string() );

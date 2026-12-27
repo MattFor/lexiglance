@@ -60,8 +60,8 @@ namespace lexiglance::platform
 			Consent            cast_consent = Consent::NotAsked;
 			Cast               cast         = Cast::Off;
 			// Why the last attempt at either failed.
-			std::string shortcuts_problem;
-			std::string cast_problem;
+			text::Both shortcuts_problem;
+			text::Both cast_problem;
 			// The desktop has no menu entry for the application id.
 			bool unknown_app = false;
 		};

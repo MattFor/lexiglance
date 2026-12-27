@@ -32,25 +32,9 @@ namespace lexiglance::platform
 	namespace
 	{
 
-		std::string joinText( const std::vector<std::string>& items, std::string_view separator )
+		text::Both languageNames( const std::vector<const lang::Language*>& languages )
 		{
-			std::string out;
-			for ( const std::string& item : items )
-			{
-				out.append( out.empty() ? "" : separator ).append( item );
-			}
-			return out;
-		}
-
-		std::string languageNames( const std::vector<const lang::Language*>& languages )
-		{
-			std::vector<std::string> names;
-			names.reserve( languages.size() );
-			for ( const lang::Language* language : languages )
-			{
-				names.emplace_back( language->name() );
-			}
-			return joinText( names, ", " );
+			return text::joined( languages | std::views::transform( []( const lang::Language* language ) { return text::known( language->name() ); } ) );
 		}
 
 		// Whether a test text was read well enough: most of its characters, in order, whatever the spacing.
@@ -2343,7 +2327,8 @@ namespace lexiglance::platform
 				unit_( std::max( 16, static_cast<int>( std::lround( 24.0 * options.scale ) ) ) ),
 				languages_( std::move( languages ) ),
 				wanted_( std::move( wanted ) ),
-				description_( paddle_ ? std::format( "OCR (PaddleOCR: {}{}{})", languageNames( languages_ ), paddle_->ownRecognizerReads().empty() ? "" : "; own model: ", languageNames( paddle_->ownRecognizerReads() ) ) : std::format( "OCR ({}, {}, tesseract {})", models, options.model, engine_ ? engine_->version() : "?" ) )
+				description_( !paddle_ ? text::Both( std::format( "OCR ({}, {}, tesseract {})", models, options.model, engine_ ? engine_->version() : "?" ) ) : paddle_->ownRecognizerReads().empty() ? text::both( "OCR (PaddleOCR: {})", languageNames( languages_ ) )
+				                                                                                                                                                                                      : text::both( "OCR (PaddleOCR: {}; own model: {})", languageNames( languages_ ), languageNames( paddle_->ownRecognizerReads() ) ) )
 			{
 			}
 
@@ -2359,14 +2344,14 @@ namespace lexiglance::platform
 				return "ocr";
 			}
 
-			[[nodiscard]] std::string describe() const override
+			[[nodiscard]] text::Both describe() const override
 			{
 				return description_;
 			}
 
-			[[nodiscard]] std::string problem() const override
+			[[nodiscard]] text::Both problem() const override
 			{
-				return paddle_ ? paddle_->problem() : std::string();
+				return paddle_ ? paddle_->problem() : text::Both();
 			}
 
 			std::optional<CapturedText> capture( Point point, const WindowInfo& window, CaptureScope scope ) override
@@ -2466,15 +2451,15 @@ namespace lexiglance::platform
 			// Reads words of each language drawn for the purpose, with the same recognisers the captures use.
 			void diagnose( std::vector<health::Check>& out ) override
 			{
-				health::Check            check{ .id = "ocr", .title = "Text in images, games and videos (OCR)" };
-				std::vector<std::string> good;
-				std::vector<std::string> bad;
-				std::vector<std::string> missing;
+				health::Check           check{ .id = "ocr", .title = text::both( "Text in images, games and videos (OCR)" ) };
+				std::vector<text::Both> good;
+				std::vector<text::Both> bad;
+				std::vector<text::Both> missing;
 				for ( const lang::Language* language : wanted_ )
 				{
 					if ( !std::ranges::contains( languages_, language ) )
 					{
-						missing.emplace_back( language->name() );
+						missing.push_back( text::known( language->name() ) );
 					}
 				}
 				const auto started = std::chrono::steady_clock::now();
@@ -2491,44 +2476,43 @@ namespace lexiglance::platform
 						continue;
 					}
 					const std::string read = readTest( raster.pixels, raster.width, raster.height );
-					( similar( read, sample ) ? good : bad ).push_back( std::format( "{} «{}»", language->name(), read ) );
+					( similar( read, sample ) ? good : bad ).push_back( text::both( "{} «{}»", text::known( language->name() ), read ) );
 				}
 				const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - started ).count();
 
 				if ( !missing.empty() )
 				{
 					check.status = health::Severity::Warning;
-					check.detail = std::format(
-							"{} has no model for {}: download OCR for {} on the Scanning page.",
+					check.detail = text::both(
+							"{} has no model for these languages: {}. Download OCR for them on the Scanning page.",
 							description_,
-							joinText( missing, ", " ),
-							missing.size() == 1 ? "that language" : "those languages"
+							text::joined( missing )
 					);
 					check.fix = "open-scanning";
 					if ( !bad.empty() )
 					{
 						check.status = health::Severity::Error;
-						check.detail += std::format( " It also misread its test text ({}).", joinText( bad, "; " ) );
+						check.detail.add( text::both( "It also misread its test text ({}).", text::joined( bad, "; " ) ) );
 					}
 					else if ( !good.empty() )
 					{
-						check.detail += std::format( " For the languages it has, it read its test text in {} ms.", elapsed );
+						check.detail.add( text::both( "For the languages it has, it read its test text in {} ms.", elapsed ) );
 					}
 				}
 				else if ( good.empty() && bad.empty() )
 				{
 					check.status = health::Severity::Warning;
-					check.detail = std::format( "{} is loaded, but no test text could be drawn to check it.", description_ );
+					check.detail = text::both( "{} is loaded, but no test text could be drawn to check it.", description_ );
 				}
 				else if ( !bad.empty() )
 				{
 					check.status = health::Severity::Error;
-					check.detail = std::format( "{} misread its test text ({}), so the model may be damaged. Download it again on the Scanning page.", description_, joinText( bad, "; " ) );
+					check.detail = text::both( "{} misread its test text ({}), so the model may be damaged. Download it again on the Scanning page.", description_, text::joined( bad, "; " ) );
 					check.fix    = "open-scanning";
 				}
 				else
 				{
-					check.detail = std::format( "{} read its test text in {} ms: {}.", description_, elapsed, joinText( good, "; " ) );
+					check.detail = text::both( "{} read its test text in {} ms: {}.", description_, elapsed, text::joined( good, "; " ) );
 				}
 				out.push_back( std::move( check ) );
 			}
@@ -3735,7 +3719,7 @@ namespace lexiglance::platform
 			std::vector<const lang::Language*>    languages_;
 			// Languages the daemon wants to read (enabled, with dictionaries); may be more than languages_ when a model is missing.
 			std::vector<const lang::Language*> wanted_;
-			std::string                        description_;
+			text::Both                         description_;
 			std::array<Recognition, 4>         cache_{};
 			std::size_t                        next_slot_ = 0;
 		};
@@ -3748,7 +3732,7 @@ namespace lexiglance::platform
 		std::unique_ptr<ocr::PaddleOcr> paddle;
 		// Why it did not load, kept for the report when Tesseract cannot stand in for it either. Empty unless it was
 		// downloaded and still failed, which is a state the user can do something about.
-		std::string paddle_error;
+		text::Both paddle_error;
 		if ( options.engine != config::OcrEngine::Tesseract )
 		{
 			auto loaded = ocr::PaddleOcr::load( paths::ocrDir() / "paddle", paths::onnxRuntimeDir(), 4, options.languages );
@@ -3766,7 +3750,7 @@ namespace lexiglance::platform
 			}
 			else
 			{
-				if ( ocr::loadFailureActionable( loaded.error().message ) )
+				if ( ocr::loadFailureActionable( loaded.error().message.english ) )
 				{
 					paddle_error = loaded.error().message;
 				}

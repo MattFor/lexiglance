@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QHash>
 #include <QMessageBox>
 #include <QPushButton>
@@ -49,9 +50,16 @@ namespace lexiglance::gui
 		QStringList parts;
 		for ( const auto& key : keys )
 		{
-			parts << qs( config::displayName( key ) );
+			parts << known( config::displayName( key ) );
 		}
-		return parts.isEmpty() ? QStringLiteral( "(none)" ) : parts.join( QStringLiteral( " + " ) );
+		return parts.isEmpty() ? tr( "(none)" ) : parts.join( QStringLiteral( " + " ) );
+	}
+
+	QString pathText( const QStringList& steps )
+	{
+		QString path = steps.join( QGuiApplication::isRightToLeft() ? QStringLiteral( " ← " ) : QStringLiteral( " → " ) );
+		// Of a button that opens a dialog.
+		return path.remove( QStringLiteral( "…" ) );
 	}
 
 	QString withLinks( QString escaped )
@@ -121,7 +129,7 @@ namespace lexiglance::gui
 		}
 		bar->setRange( 0, 1000 );
 		bar->setValue( static_cast<int>( std::min( received, total ) * 1000 / total ) );
-		bar->setFormat( QStringLiteral( "%1 of %2" ).arg( formatBytes( static_cast<std::uint64_t>( received ) ), formatBytes( static_cast<std::uint64_t>( total ) ) ) );
+		bar->setFormat( tr( "%1 of %2" ).arg( formatBytes( static_cast<std::uint64_t>( received ) ), formatBytes( static_cast<std::uint64_t>( total ) ) ) );
 	}
 
 	bool olderVersion( const QString& a, const QString& b )

@@ -61,6 +61,7 @@ namespace lexiglance::dict
 	[[nodiscard]] Kind classify( const Profile& profile );
 
 	// Shown in the settings application: "Words", "Names", "Grammar", ...
+	// In English; the interface shows text::known() of it.
 	[[nodiscard]] std::string_view kindName( Kind kind ) noexcept;
 
 	// Indices of `profiles` in their smart order. Dictionaries of one kind keep their order, except word dictionaries,

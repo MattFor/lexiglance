@@ -2,6 +2,7 @@
 #define LEXIGLANCE_OCR_PADDLE_H
 
 #include <lexiglance/core/Error.h>
+#include <lexiglance/core/Text.h>
 #include <lexiglance/language/Language.h>
 #include <lexiglance/ocr/Onnx.h>
 
@@ -118,7 +119,7 @@ namespace lexiglance::ocr
 		[[nodiscard]] std::vector<const lang::Language*> ownRecognizerReads() const;
 
 		// Why a model of the user's own is not used; empty when there is none or it is.
-		[[nodiscard]] const std::string& problem() const noexcept
+		[[nodiscard]] const text::Both& problem() const noexcept
 		{
 			return problem_;
 		}
@@ -156,7 +157,7 @@ namespace lexiglance::ocr
 
 		std::unique_ptr<OnnxModel> detector_;
 		std::vector<Recognizer>    recognizers_;
-		std::string                problem_;
+		text::Both                 problem_;
 		// The languages read that are written in Latin letters.
 		std::vector<const lang::Language*> latin_;
 		std::vector<float>                 map_;

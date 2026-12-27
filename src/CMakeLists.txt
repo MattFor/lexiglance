@@ -24,11 +24,34 @@ configure_file(
     ${PROJECT_BINARY_DIR}/generated/lexiglance/language/BuiltinLanguages.h
     @ONLY)
 
+# The translations of the interface in data/interface, built into the program as
+# one zip.
+file(GLOB LEXIGLANCE_INTERFACE_FILES CONFIGURE_DEPENDS
+     ${PROJECT_SOURCE_DIR}/data/interface/*.json)
+set(LEXIGLANCE_INTERFACE_SOURCE ${CMAKE_CURRENT_BINARY_DIR}/InterfaceFiles.cpp)
+add_custom_command(
+    OUTPUT ${LEXIGLANCE_INTERFACE_SOURCE}
+    COMMAND
+        ${CMAKE_COMMAND} -DFOLDER=${PROJECT_SOURCE_DIR}/data/interface
+        -DOUTPUT=${LEXIGLANCE_INTERFACE_SOURCE} -P
+        ${PROJECT_SOURCE_DIR}/cmake/EmbedInterface.cmake
+    DEPENDS ${LEXIGLANCE_INTERFACE_FILES}
+            ${PROJECT_SOURCE_DIR}/cmake/EmbedInterface.cmake
+    COMMENT "Packing the translations of the interface"
+    VERBATIM)
+# Clang counts a long string literal as an extension.
+set_source_files_properties(
+    ${LEXIGLANCE_INTERFACE_SOURCE}
+    PROPERTIES COMPILE_OPTIONS -Wno-overlength-strings INCLUDE_DIRECTORIES
+               ${CMAKE_CURRENT_SOURCE_DIR}/core)
+
 add_library(
     lexiglance_core STATIC
+    ${LEXIGLANCE_INTERFACE_SOURCE}
     config/Config.cpp
     config/Keys.cpp
     core/Health.cpp
+    core/Interface.cpp
     core/Json.cpp
     core/Log.cpp
     core/MappedFile.cpp
@@ -36,6 +59,7 @@ add_library(
     core/Paths.cpp
     core/Process.cpp
     core/Report.cpp
+    core/Text.cpp
     core/Thread.cpp
     core/Uninstall.cpp
     core/Utf8.cpp
@@ -68,6 +92,11 @@ target_compile_definitions(lexiglance_core PRIVATE ZLIB_CONST)
 if(WIN32)
     # Process owners (token SIDs) for the instance lock and the daemon's pipe.
     target_link_libraries(lexiglance_core PRIVATE advapi32)
+endif()
+
+if(APPLE)
+    # The languages chosen in System Settings.
+    target_link_libraries(lexiglance_core PRIVATE "-framework CoreFoundation")
 endif()
 
 target_include_directories(
