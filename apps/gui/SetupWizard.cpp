@@ -1112,7 +1112,7 @@ namespace lexiglance::gui
 		install_status_->setText( QStringLiteral( "Installing %1..." ).arg( name ) );
 		dict_label_->setText( QStringLiteral( "Dictionaries: installing %1" ).arg( name ) );
 		json::Writer params;
-		params.beginObject().field( "path", ss( target ) ).field( "delete_source", true ).field( "replace", true ).endObject();
+		params.beginObject().field( "path", ss( target ) ).field( "delete_source", true ).field( "replace", reinstall_ ).endObject();
 		context_.client->call( "dictionaries.import", params.take(), [this, batch]( const json::Value* result, const QString& import_error ) {
 			import_batch_ = batch;
 			if ( result == nullptr )

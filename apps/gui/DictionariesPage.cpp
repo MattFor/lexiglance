@@ -664,7 +664,7 @@ namespace lexiglance::gui
 						return;
 					}
 					json::Writer params;
-					params.beginObject().field( "path", ss( target ) ).field( "delete_source", true ).field( "replace", true ).field( "replaces", ss( next.replaces ) ).endObject();
+					params.beginObject().field( "path", ss( target ) ).field( "delete_source", true ).field( "replace", !next.replaces.isEmpty() ).field( "replaces", ss( next.replaces ) ).endObject();
 					client().call( "dictionaries.import", params.take(), [this, next]( const json::Value* result, const QString& import_error ) {
 						if ( result == nullptr )
 						{
