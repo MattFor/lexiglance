@@ -49,7 +49,11 @@
 - On Linux, the memory of the translation models is free again ten minutes after the last translation. Before,
   Lexiglance kept up to 800 MB of it until it was restarted.
 - On Linux without an accessibility bus, Lexiglance no longer stops when the languages or the OCR settings change.
-- A dictionary update can no longer replace a different dictionary.
+- An automatic update no longer interrupts a running download.
+- A dictionary update or a recommended dictionary can no longer replace a different dictionary.
+- On Linux, the first lookup after a while is up to ten times faster, because the disk reads what it needs at once.
+- The popup for Russian pronouns and other very common words no longer holds a wall of grammar notes, and opens faster.
+- The import of the large Russian dictionary takes about half the time.
 - A damaged or hostile dictionary can no longer use up the memory during an import or in the popup, and neither can a
   translation model.
 - AnkiConnect and translation servers in the local network are reached when a proxy is set up for the internet.
