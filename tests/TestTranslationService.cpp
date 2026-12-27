@@ -3,14 +3,31 @@
 #include "Translation.h"
 
 #include <lexiglance/language/Language.h>
+#include <lexiglance/net/Http.h>
 #include <lexiglance/translate/Local.h>
 
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
+#include <csignal>
+#include <format>
 #include <future>
 #include <map>
+#include <memory>
 #include <string>
+#include <string_view>
+#include <thread>
+#include <utility>
 #include <vector>
+
+#ifndef _WIN32
+	#include <arpa/inet.h>
+	#include <netinet/in.h>
+	#include <poll.h>
+	#include <sys/socket.h>
+	#include <unistd.h>
+#endif
 
 namespace
 {
@@ -89,6 +106,139 @@ namespace
 		settings.file = lg::translate::localModels().front().file;
 		test::expect( !daemon::ChatModel::covers( settings, xx ) );
 	} );
+
+#ifndef _WIN32
+	// A server on this computer that translates everything as "book", and answers a request that holds `slow` only once
+	// it is let go of.
+	class Server
+	{
+	public:
+		explicit Server( std::string slow ) :
+			slow_( std::move( slow ) ),
+			socket_( ::socket( AF_INET, SOCK_STREAM, 0 ) )
+		{
+			// As the daemon does: whoever asked may have given up when the answer goes out.
+			( void )std::signal( SIGPIPE, SIG_IGN );
+			sockaddr_in address{};
+			address.sin_family      = AF_INET;
+			address.sin_addr.s_addr = htonl( INADDR_LOOPBACK );
+			socklen_t size          = sizeof( address );
+			test::expect( socket_ >= 0 && ::bind( socket_, reinterpret_cast<sockaddr*>( &address ), size ) == 0 && ::listen( socket_, 8 ) == 0 && ::getsockname( socket_, reinterpret_cast<sockaddr*>( &address ), &size ) == 0 );
+			settings.engine     = "server";
+			settings.server.url = std::format( "http://127.0.0.1:{}/v1", ntohs( address.sin_port ) );
+			thread_             = std::jthread( [this]( const std::stop_token& stop ) { serve( stop ); } );
+		}
+
+		~Server()
+		{
+			thread_ = {};
+			::close( socket_ );
+		}
+
+		Server( const Server& )            = delete;
+		Server& operator=( const Server& ) = delete;
+		Server( Server&& )                 = delete;
+		Server& operator=( Server&& )      = delete;
+
+		// Not in a build without libcurl.
+		[[nodiscard]] bool reachable() const
+		{
+			return lg::net::fetch( { .url = settings.server.url, .direct = true } ).has_value();
+		}
+
+		// Waits until the slow request has come.
+		void wait() const
+		{
+			for ( int i = 0; i < 2000 && !holding_; ++i )
+			{
+				std::this_thread::sleep_for( std::chrono::milliseconds( 5 ) );
+			}
+			test::expect( holding_ );
+		}
+
+		void letGo()
+		{
+			let_go_ = true;
+		}
+
+		lg::config::TranslationSettings settings;
+
+	private:
+		void serve( const std::stop_token& stop )
+		{
+			while ( !stop.stop_requested() )
+			{
+				pollfd waiting{ .fd = socket_, .events = POLLIN, .revents = 0 };
+				if ( ::poll( &waiting, 1, 20 ) <= 0 )
+				{
+					continue;
+				}
+				const int client = ::accept( socket_, nullptr, nullptr );
+				if ( client < 0 )
+				{
+					continue;
+				}
+				std::string request;
+				// The body is JSON on one line.
+				for ( std::array<char, 4096> part{}; !request.contains( "\r\n\r\n" ) || !( request.starts_with( "GET" ) || request.ends_with( '}' ) ); )
+				{
+					const auto got = ::recv( client, part.data(), part.size(), 0 );
+					if ( got <= 0 )
+					{
+						break;
+					}
+					request.append( part.data(), static_cast<std::size_t>( got ) );
+				}
+				if ( request.contains( slow_ ) )
+				{
+					holding_ = true;
+					while ( !let_go_ && !stop.stop_requested() )
+					{
+						std::this_thread::sleep_for( std::chrono::milliseconds( 5 ) );
+					}
+				}
+				constexpr std::string_view body   = R"({"choices":[{"message":{"content":"book"}}]})";
+				const std::string          answer = std::format( "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.size(), body );
+				( void )::send( client, answer.data(), answer.size(), 0 );
+				::close( client );
+			}
+		}
+
+		std::string       slow_;
+		int               socket_  = -1;
+		std::atomic<bool> holding_ = false;
+		std::atomic<bool> let_go_  = false;
+		std::jthread      thread_;
+	};
+
+	std::unique_ptr<lg::lang::Language> withoutModel()
+	{
+		auto parsed = lg::lang::parseLanguage( R"({"code": "xx", "script": ["0400-04FF"], "translation": {"model": "Nobody/opus-mt-xx-en", "revision": "0"}})" );
+		test::expect( parsed.has_value() );
+		return parsed ? std::move( *parsed ) : nullptr;
+	}
+
+	const test::Registrar translation_outdated( "a translation the settings overtook is not kept", [] {
+		const auto xx = withoutModel();
+		Server     server( "книга" );
+		if ( !server.reachable() )
+		{
+			return;
+		}
+		daemon::TranslationService service( []( std::uint64_t, lg::Result<std::string>, std::chrono::microseconds ) {} );
+		service.setEngine( server.settings );
+		auto answer = std::async( std::launch::async, [&] { return service.translateNow( *xx, "книга", std::chrono::seconds( 20 ) ); } );
+		server.wait();
+		service.reload();
+		server.letGo();
+		const auto translated = answer.get();
+		test::expectEqual( translated ? *translated : translated.error().message, std::string( "book" ) );
+		test::expect( !service.cached( *xx, "книга" ).has_value() );
+		// Asked for again, it is.
+		test::expectEqual( service.translateNow( *xx, "книга", std::chrono::seconds( 20 ) ).value_or( "" ), std::string( "book" ) );
+		test::expectEqual( service.cached( *xx, "книга" ).value_or( "" ), std::string( "book" ) );
+	} );
+#endif
 
 	const test::Registrar translated_span( "what of the text read is translated", [] {
 		const auto part = []( std::string_view sentence, std::size_t offset ) {

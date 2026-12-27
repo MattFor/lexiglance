@@ -386,7 +386,12 @@ namespace lexiglance::daemon
 	void TranslationService::remember( const lang::Language& language, const std::string& text, const std::string& translation )
 	{
 		const std::scoped_lock lock( mutex_ );
-		const auto             now = std::chrono::steady_clock::now();
+		// Made with a model the settings have let go of since.
+		if ( reload_ )
+		{
+			return;
+		}
+		const auto now = std::chrono::steady_clock::now();
 		std::erase_if( cache_, [&]( const Remembered& kept ) { return kept.until <= now; } );
 		cache_.push_front( { .key = cacheKey( language, text ), .text = translation, .uses = 1, .until = now + keptFor( 1 ) } );
 		if ( cache_.size() > cache_size )
