@@ -1,0 +1,16 @@
+[
+	{"t": "Садок "},
+	{"t": "вишневий", "p": "uk-0", "n": 8, "w": 400, "h": 194, "e": "вишневий", "r": "вишневий", "f": "", "g": ["1. reltnl", "cherry", "2. cherry red (color)"]},
+	{"t": " коло "},
+	{"t": "хати", "p": "uk-1", "n": 4, "w": 400, "h": 286, "e": "хата", "r": "хата", "f": "genitive singular, nominative plural, nominative/accusative/vocative plural", "g": ["1. house, home", "2. archithistory📚", "hut, cottage (small, traditional house)"]},
+	{"t": ","},
+	{"br": 1},
+	{"t": "хрущі", "p": "uk-2", "n": 5, "w": 400, "h": 174, "e": "хрущ", "r": "хрущ", "f": "locative singular, nominative/accusative/vocative plural", "g": ["1. cockchafer", "Wiktionary | Kaikki"]},
+	{"t": " "},
+	{"t": "над", "p": "uk-3", "n": 3, "w": 400, "h": 251, "e": "над", "r": "над", "f": "", "g": ["1. above, over", "2. [with accusative]", " • rare"]},
+	{"t": " "},
+	{"t": "вишнями", "p": "uk-4", "n": 7, "w": 400, "h": 174, "e": "вишня", "r": "вишня", "f": "instrumental plural", "g": ["1. cherry, sour cherry (Prunus cerasus)", "Wiktionary | Kaikki"]},
+	{"t": " "},
+	{"t": "гудуть", "p": "uk-5", "n": 6, "w": 400, "h": 174, "e": "густи", "r": "густи", "f": "third-person plural present imperfective", "g": ["1. synonym of гуді́ти (hudíty)", "Wiktionary | Kaikki"]},
+	{"t": "."}
+]

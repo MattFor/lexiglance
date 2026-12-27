@@ -1,0 +1,48 @@
+<article class="wrap page">
+  <h1>Anti-cheat</h1>
+  <p class="lead">Anti-cheat systems look for programs that touch the memory of a game, its files or its input. Lexiglance does none of that. It watches the keys, takes a picture of the screen and opens a window of its own.</p>
+
+  <h2>What it never does</h2>
+  <ul class="never">
+    <li>Read or change the memory of another program, or load code into it</li>
+    <li>Hook the graphics of a game or draw inside it</li>
+    <li>Press keys, move the mouse or click</li>
+    <li>Take a key away from the game, except the shortcut on GNOME (below)</li>
+    <li>Ask for root, read the input devices or install a driver</li>
+  </ul>
+
+  <h2>What it does</h2>
+  <table>
+    <thead><tr><th>Need</th><th>Windows</th><th>Linux (X11)</th><th>macOS</th></tr></thead>
+    <tbody>
+      <tr><th>Know that the keys are held</th><td>Raw Input, no hook</td><td>XInput2 raw events</td><td>A listen-only event tap</td></tr>
+      <tr><th>Text of a normal program</th><td>UI Automation</td><td>AT-SPI</td><td>The accessibility API</td></tr>
+      <tr><th>Text of a game or film</th><td>A picture of the screen (<code>BitBlt</code>)</td><td>A picture of the screen (<code>XGetImage</code>)</td><td>A picture of the screen (Screen Recording)</td></tr>
+      <tr><th>Popup</th><td>A window that takes no focus</td><td>A window that takes no focus</td><td>A panel that takes no focus</td></tr>
+    </tbody>
+  </table>
+  <p>The picture shows only the region around the pointer, about 1000 × 500 pixels, and only while the keys are held. It stays in memory and is never saved.</p>
+
+  <h2>The scroll wheel</h2>
+  <p>The wheel sets how many characters are looked up. How it is read depends on the system:</p>
+  <dl class="rows">
+    <div><dt>Windows, macOS</dt><dd>The wheel is only watched. <b>Scanning → Stop the window underneath from scrolling too</b> is off by default. On Windows it installs a mouse hook while the keys are held over an open popup. Leave it off for a game with a kernel-level anti-cheat.</dd></div>
+    <div><dt>Linux (X11)</dt><dd>The two wheel buttons are grabbed while the keys are held, as hotkey programs do. <b>Scanning → The scroll wheel selects more or fewer characters</b> turns this off.</dd></div>
+    <div><dt>Without the wheel</dt><dd>Right Shift and Right Ctrl do the same.</dd></div>
+  </dl>
+
+  <h2>Wayland</h2>
+  <dl class="rows">
+    <div><dt>Hyprland</dt><dd>Hyprland reports the keys and still gives each one to the game. The wheel belongs to Lexiglance while the keys are held.</dd></div>
+    <div><dt>GNOME</dt><dd>The keys are a GNOME shortcut, so the last key does not reach the game. The screen is shared after one question, while the keys are on.</dd></div>
+    <div><dt>KDE Plasma</dt><dd>The keys are only watched. The screen is shared after one question, while the keys are held and for two seconds more.</dd></div>
+  </dl>
+
+  <h2>Games that run as administrator</h2>
+  <p>Windows hides the keys of such a game from normal programs. <b>Overview → Run as administrator</b> (off by default) starts Lexiglance at the same level. It does nothing more there. In both cases it asks Windows for the level of the program in front. That question gives no access to the memory or the input of the program.</p>
+
+  <h2>Keep it out of a game</h2>
+  <p><b>Scanning → Ignored windows</b> takes names of windows, such as <code>steam_app_*</code>. Over such a window Lexiglance does nothing. <b>Pause scanning</b> in the tray menu stops it everywhere.</p>
+
+  <p class="note">The makers of anti-cheat systems do not publish what they allow, so no program can promise to be accepted by all of them. This page names the means, and the <a href="https://github.com/MattFor/lexiglance/blob/master/docs/anticheat.md">full list</a> has the system calls of each one. The <a href="https://github.com/MattFor/lexiglance">source code</a> is public.</p>
+</article>

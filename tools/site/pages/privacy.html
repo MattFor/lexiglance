@@ -1,0 +1,39 @@
+<article class="wrap page">
+  <h1>Privacy</h1>
+  <p class="lead">Words are looked up, pictures are read and sentences are translated on the computer. There is no account, and Lexiglance sends no usage data. This page lists every case in which it goes online.</p>
+
+  <h2>Without a question</h2>
+  <table>
+    <thead><tr><th>What</th><th>Where</th><th>What is sent</th><th>Turn it off</th></tr></thead>
+    <tbody>
+      <tr><th>Look for an update, and install it</th><td>GitHub</td><td>The request alone</td><td><b>Overview → Updates</b></td></tr>
+      <tr><th>Fetch a missing part of an installed translation model</th><td>Hugging Face</td><td>The request alone</td><td>Remove the model</td></tr>
+      <tr><th>Fetch Microsoft's runtime after an update on Windows, if it is missing</th><td>Microsoft</td><td>The request alone</td><td><b>Overview → Updates</b></td></tr>
+    </tbody>
+  </table>
+
+  <h2>After a click or a key</h2>
+  <table>
+    <thead><tr><th>What</th><th>Where</th><th>What is sent</th></tr></thead>
+    <tbody>
+      <tr><th>Download dictionaries and models</th><td>GitHub, Hugging Face, ModelScope, Jiten, Microsoft</td><td>The request alone</td></tr>
+      <tr><th>Play a recording</th><td>LanguagePod101, Wikimedia Commons or an own address</td><td>The word and its reading. With <b>Play the first entry automatically</b> (off by default) this happens at each popup.</td></tr>
+      <tr><th>Make a flashcard</th><td>Anki, on the same computer unless another address is set</td><td>The card. With the Anki button on, each popup also asks Anki if the word has a card.</td></tr>
+      <tr><th>Report a problem</th><td>GitHub, in the browser</td><td>The typed text, the version, the system, the languages and what <b>Health</b> reports. The report file stays on the computer until it is attached by hand.</td></tr>
+    </tbody>
+  </table>
+  <p>As with every download, the other side sees the internet address of the computer. Lexiglance gives its name and version.</p>
+
+  <h2>An own translation server</h2>
+  <p>Sentences to translate leave the computer in one case: when <b>Translation → A server</b> is chosen and an address is entered. Then each sentence to translate goes to that server. A server on the internet must use <code>https</code>.</p>
+
+  <h2>Language files of other people</h2>
+  <p>A shared language file names the addresses of its dictionaries. Lexiglance downloads from them only after a click.</p>
+
+  <h2>What stays on the computer</h2>
+  <dl class="rows">
+    <div><dt>Statistics</dt><dd>Counts for each day and language, and a list of the latest words, without sentences. <b>Count lookups</b> and <b>Count translations</b> on the <b>Statistics</b> page turn them off.</dd></div>
+    <div><dt>Log</dt><dd>Faults, and the words that were played or sent to Anki. It holds no sentences and is replaced when it gets large.</dd></div>
+    <div><dt>Pictures of the screen</dt><dd>They stay in memory and are never saved.</dd></div>
+  </dl>
+</article>

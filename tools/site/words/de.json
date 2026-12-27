@@ -1,0 +1,22 @@
+[
+	{"t": "Als Gregor Samsa eines "},
+	{"t": "Morgens", "p": "de-0", "n": 7, "w": 400, "h": 344, "e": "morgens", "r": "morgens", "f": "", "g": ["1. in the morning, a.m.", "Wiktionary | Kaikki"]},
+	{"t": " "},
+	{"t": "aus", "p": "de-1", "n": 3, "w": 400, "h": 380, "e": "aus", "r": "aus", "f": "", "g": ["1. out", "2. 🇦🇹", "ago"]},
+	{"t": " "},
+	{"t": "unruhigen", "p": "de-2", "n": 9, "w": 400, "h": 328, "e": "unruhig", "r": "unruhig", "f": "accusative singular masculine strong/weak/mixed, dative plural strong without-article, genitive singular masculine/neuter strong, genitive singular neuter strong without-article, genitive/accusative singular masculine strong without-article, genitive/dative singular weak/mixed all-gender, nominative/genitive/dative/accusative plural indefinite mixed, plural weak/mixed all-case", "g": ["1. noisy", "2. anxious, restless", "Wiktionary | Kaikki"]},
+	{"t": " Träumen "},
+	{"t": "erwachte", "p": "de-3", "n": 8, "w": 400, "h": 224, "e": "erwachen", "r": "erwachen", "f": "first/third-person singular indicative preterite, first/third-person singular preterite, first/third-person singular subjunctive II, formal first/third-person singular subjunctive rare subjunctive-ii, past", "g": ["1. to awake (also figuratively)", "Wiktionary | Kaikki"]},
+	{"t": ", "},
+	{"t": "fand", "p": "de-4", "n": 4, "w": 400, "h": 324, "e": "finden", "r": "finden", "f": "first/third-person singular indicative preterite, first/third-person singular preterite, past", "g": ["1. vt", "to find; to discover", "2. vt"]},
+	{"t": " er sich"},
+	{"t": " "},
+	{"t": "in seinem "},
+	{"t": "Bett", "p": "de-5", "n": 4, "w": 400, "h": 213, "e": "Bett", "r": "Bett", "f": "", "g": ["1. bed (piece of furniture, usually flat and soft, for resting or sleeping on; one's place of sleep or rest)", "2. bed (bottom of a body of water, such as an ocean, sea, lake, or river)", "Wiktionary | Kaikki"]},
+	{"t": " zu einem ungeheueren"},
+	{"t": " "},
+	{"t": "Ungeziefer", "p": "de-6", "n": 10, "w": 400, "h": 232, "e": "Ungeziefer", "r": "Ungeziefer", "f": "", "g": ["1. uncount", "vermin; pests; restricted to small animals, usually insects or spiders, sometimes also mice, etc.", "2. countrare"]},
+	{"t": " "},
+	{"t": "verwandelt", "p": "de-7", "n": 10, "w": 400, "h": 246, "e": "verwandeln", "r": "verwandeln", "f": "past participle, second-person plural imperative, second-person plural present indicative, third-person singular present indicative", "g": ["1. to turn, to change, to transform", "2. vtsports", "to convert (a chance into a goal/point)"]},
+	{"t": "."}
+]

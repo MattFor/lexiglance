@@ -21,3 +21,6 @@ compile_commands.json
 # Other assets
 brag-output/
 docs/brand/
+# Recordings of the website: on the server, 13 MB
+/site/media/*.mp4
+/site/media/*.webm
