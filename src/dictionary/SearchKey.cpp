@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <ranges>
 #include <span>
 #include <vector>
 
@@ -29,8 +30,8 @@ namespace lexiglance::dict
 		struct Folds
 		{
 			std::vector<Fold> folds;
-			// The first bytes of the folded characters, so most text is passed over without a search.
-			std::array<bool, 256> leads{};
+			// Those of the characters that start with each byte: most text has none.
+			std::array<std::span<const Fold>, 256> by_lead{};
 			// The languages they are of.
 			std::span<const lang::Language* const> languages;
 		};
@@ -50,7 +51,6 @@ namespace lexiglance::dict
 				{
 					utf8::append( target, to );
 				}
-				made->leads[static_cast<std::uint8_t>( source.front() )] = true;
 				made->folds.push_back( { .from = std::move( source ), .to = std::move( target ) } );
 			};
 			add( 0x0300, 0 );
@@ -61,6 +61,11 @@ namespace lexiglance::dict
 				{
 					add( from, to );
 				}
+			}
+			std::ranges::sort( made->folds, {}, &Fold::from );
+			for ( const auto same : made->folds | std::views::chunk_by( []( const Fold& a, const Fold& b ) { return a.from.front() == b.from.front(); } ) )
+			{
+				made->by_lead[static_cast<std::uint8_t>( same.front().from.front() )] = same;
 			}
 			made->languages = languages;
 			return made;
@@ -89,16 +94,16 @@ namespace lexiglance::dict
 		}
 
 		// The fold of the character starting at `pos`, if it has one.
-		const Fold* foldAt( std::string_view text, std::size_t pos ) noexcept
+		const Fold* foldAt( const Folds& folds, std::string_view text, std::size_t pos ) noexcept
 		{
-			const Folds& folds = table();
-			if ( !folds.leads[static_cast<std::uint8_t>( text[pos] )] )
+			for ( const Fold& fold : folds.by_lead[static_cast<std::uint8_t>( text[pos] )] )
 			{
-				return nullptr;
+				if ( text.substr( pos ).starts_with( fold.from ) )
+				{
+					return &fold;
+				}
 			}
-			const auto rest = text.substr( pos );
-			const auto it   = std::ranges::find_if( folds.folds, [&]( const Fold& fold ) { return rest.starts_with( fold.from ); } );
-			return it != folds.folds.end() ? &*it : nullptr;
+			return nullptr;
 		}
 
 		bool isStressMark( const Fold* fold ) noexcept
@@ -110,8 +115,9 @@ namespace lexiglance::dict
 
 	std::string searchKey( std::string_view text )
 	{
-		std::size_t first = 0;
-		while ( first < text.size() && foldAt( text, first ) == nullptr )
+		const Folds& folds = table();
+		std::size_t  first = 0;
+		while ( first < text.size() && foldAt( folds, text, first ) == nullptr )
 		{
 			++first;
 		}
@@ -123,7 +129,7 @@ namespace lexiglance::dict
 		std::string key( text.substr( 0, first ) );
 		for ( std::size_t pos = first; pos < text.size(); )
 		{
-			if ( const Fold* fold = foldAt( text, pos ) )
+			if ( const Fold* fold = foldAt( folds, text, pos ) )
 			{
 				key.append( fold->to );
 				pos += fold->from.size();
@@ -136,10 +142,11 @@ namespace lexiglance::dict
 
 	bool matchesSearchKey( std::string_view text, std::string_view key ) noexcept
 	{
-		std::size_t at = 0;
+		const Folds& folds = table();
+		std::size_t  at    = 0;
 		for ( std::size_t pos = 0; pos < text.size(); )
 		{
-			if ( const Fold* fold = foldAt( text, pos ) )
+			if ( const Fold* fold = foldAt( folds, text, pos ) )
 			{
 				if ( !key.substr( at ).starts_with( fold->to ) )
 				{
@@ -161,11 +168,12 @@ namespace lexiglance::dict
 
 	bool onlyAddsStress( std::string_view reading, std::string_view expression ) noexcept
 	{
-		bool        stressed = false;
-		std::size_t at       = 0;
+		const Folds& folds    = table();
+		bool         stressed = false;
+		std::size_t  at       = 0;
 		for ( std::size_t pos = 0; pos < reading.size(); )
 		{
-			if ( const Fold* fold = foldAt( reading, pos ); isStressMark( fold ) )
+			if ( const Fold* fold = foldAt( folds, reading, pos ); isStressMark( fold ) )
 			{
 				stressed = true;
 				pos += fold->from.size();
