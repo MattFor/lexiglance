@@ -103,6 +103,9 @@ namespace lexiglance::lang::addon
 	// reads the languages again.
 	[[nodiscard]] Result<> remove( const OwnLanguage& own );
 
+	// Whether models came with the added language, which go when another takes its place.
+	[[nodiscard]] bool bringsModels( std::string_view code );
+
 	// An alphabet to make a language with.
 	struct Alphabet
 	{

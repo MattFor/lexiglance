@@ -922,6 +922,12 @@ namespace lexiglance::lang::addon
 		return written ? writer.close() : written;
 	}
 
+	bool bringsModels( std::string_view code )
+	{
+		std::error_code ec;
+		return plainCode( code ) && ( fs::exists( bundledRecogniser( code ), ec ) || fs::exists( bundledTranslation( code ), ec ) );
+	}
+
 	Result<> remove( const OwnLanguage& own )
 	{
 		std::vector<fs::path> models;

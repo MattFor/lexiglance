@@ -233,12 +233,13 @@ namespace
 			test::expect( again && again->contents().replaces.size() == 2 && again->contents().replaces.back().starts_with( "The installed dictionary" ) );
 		}
 		// The models of the earlier one went with it.
+		test::expect( !addon::bringsModels( "es" ) );
 		test::expect( language( "es" )->ocrModels().paddle.empty() && language( "es" )->translationModel().empty() );
 		test::expect( !fs::exists( lg::paths::ocrDir() / "paddle" / "rec-addon-es.onnx" ) && !fs::exists( lg::paths::translationDir() / "addon-es" ) );
 
 		{
 			auto whole = addon::Addon::open( home.folder / "whole.zip" );
-			test::expect( whole && whole->install().has_value() );
+			test::expect( whole && whole->install().has_value() && addon::bringsModels( "es" ) );
 		}
 		test::expect( addon::remove( lg::lang::ownLanguages().front() ).has_value() );
 		test::expect( language( "es" ) == nullptr && lg::lang::ownLanguages().empty() );

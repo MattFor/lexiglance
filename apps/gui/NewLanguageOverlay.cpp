@@ -225,6 +225,10 @@ namespace lexiglance::gui
 		else if ( std::ranges::contains( lang::ownLanguages(), code, &lang::OwnLanguage::code ) && !code.empty() )
 		{
 			lines << QStringLiteral( "It takes the place of the added language with this code." );
+			if ( addon::bringsModels( code ) )
+			{
+				lines << QStringLiteral( "The models that came with that one are deleted." );
+			}
 		}
 		notes_->setText( lines.join( u'\n' ) );
 		notes_->setVisible( !code.empty() );
