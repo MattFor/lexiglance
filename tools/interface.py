@@ -2,8 +2,8 @@
 """Checks, sorts and rewrites the translations of the interface (data/interface/CODE.json).
 
 The English text in the source is the key. In C++ these mark one: tr( "..." ), both( "..." ), fail( "..." ),
-mark( "..." ) and QT_TR_NOOP( "..." ). The names of the languages in data/languages, and what they say of their
-dictionaries, are texts too.
+mark( "..." ) and QT_TR_NOOP( "..." ). In data/windows/installer.nsi it is LangString NAME ${LANG_ENGLISH} "...". The
+names of the languages in data/languages, and what they say of their dictionaries, are texts too.
 
   tools/interface.py                 checks every file, puts its texts in source order, drops those no longer in the
                                      source; exits with 1 when something was wrong
@@ -39,6 +39,8 @@ SIMPLE = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "f": "\f", "v":
 # As in src/core/Text.cpp: {} {:x} {0} {name} of std::format, %1 %L1 %n of Qt, and tags.
 FIELD = re.compile(r"\{\{|\}\}|\{([^{}:]*)(:[^{}]*)?\}|[{}]|%(?:L?\d{1,2}|n)")
 TAG = re.compile(r"<[A-Za-z/!][^>]*>?")
+
+SETUP_TEXT = re.compile(r'^LangString (\w+) \$\{LANG_ENGLISH\} "(.*)"$', re.MULTILINE)
 
 RIGHT_TO_LEFT = {"ar", "fa", "he", "ur"}
 DIRECTION_MARK = re.compile("[\u200e\u200f\u2066-\u2069]")
@@ -78,6 +80,15 @@ def marked(source: str) -> list[str]:
 	return found
 
 
+def setup_texts() -> dict[str, str]:
+	"""The texts of the Windows setup, by their names in it."""
+	script = (ROOT / "data" / "windows" / "installer.nsi").read_text(encoding="utf-8")
+	found = {name: text.replace("$\\n", "\n") for name, text in SETUP_TEXT.findall(script)}
+	if unfit := [name for name, text in found.items() if "$" in text]:
+		raise SystemExit(f'installer.nsi: a text with another "$" than $\\n: {unfit}')
+	return found
+
+
 def texts() -> list[str]:
 	"""Every text of the interface, in source order."""
 	found = []
@@ -85,6 +96,7 @@ def texts() -> list[str]:
 		for file in sorted((ROOT / folder).rglob("*")):
 			if file.suffix in {".h", ".cpp", ".mm"}:
 				found += marked(file.read_text(encoding="utf-8"))
+	found += setup_texts().values()
 	for file in sorted((ROOT / "data" / "languages").glob("*.json")):
 		language = json.loads(file.read_text(encoding="utf-8"))
 		found.append(language["name"])

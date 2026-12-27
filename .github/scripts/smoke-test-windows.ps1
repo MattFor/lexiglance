@@ -69,6 +69,9 @@ Check 'a conjugated word is found' ($LASTEXITCODE -eq 0 -and $found.Contains($le
 # The daemon and the settings application are windowed programs: they are waited for. A missing DLL fails at start.
 $daemon = Start-Process "$bin\lexiglanced.exe" -ArgumentList '--version' -Wait -PassThru
 Check 'the daemon starts' ($daemon.ExitCode -eq 0)
+# As the installer hands it over, and as it reads it back from the settings; an unknown one changes nothing.
+$codes = foreach ($code in 'ja', 'xx') { (Start-Process "$bin\lexiglanced.exe" -ArgumentList '--interface-language', $code -Wait -PassThru).ExitCode }
+Check 'the daemon keeps the language chosen in the installer' ("$codes" -eq '0 2' -and (Get-Content "$env:LEXIGLANCE_HOME\config\config.json" -Raw).Contains('"interface_language": "ja"'))
 if (-not $NoGui) {
     $shot     = Join-Path $work 'about.png'
     $settings = Start-Process "$bin\lexiglance.exe" -ArgumentList '--screenshot', 'about', "`"$shot`"", '100' -Wait -PassThru

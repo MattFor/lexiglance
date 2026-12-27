@@ -13,14 +13,14 @@ Windows 10 (1809 or later) and 11.
 
 1. Download
    [lexiglance-windows-setup.exe](https://github.com/MattFor/lexiglance/releases/latest/download/lexiglance-windows-setup.exe).
-2. Run it. Administrator permissions are not needed.
+2. Run it and choose the language; that of Windows is selected. Administrator permissions are not needed.
 3. If Windows warns about an unknown publisher, choose **More info -> Run anyway**.
 
 Running a newer setup updates in place. For games that run as administrator, turn on
 **Overview -> Run as administrator** ([details](autostart.md#run-as-administrator-windows)).
 
-To install the daemon and `lexiglancectl` alone, untick **Install the settings window** (`/NOGUI` with `/S`). Set it
-up through `config.json`: edits take effect within two seconds. To update it, run a newer setup.
+To install the daemon and `lexiglancectl` alone, untick **Settings window** (`/NOGUI` with `/S`). Set it up through
+`config.json`: edits take effect within two seconds. To update it, run a newer setup.
 
 ## Linux
 
@@ -48,6 +48,5 @@ After an update macOS may ask for the permissions again.
 ## Licences
 
 Dictionaries, OCR and translation models and recordings are downloaded separately and keep their own licences
-(OPUS-MT: CC BY 4.0, FuguMT: CC BY-SA 4.0, Rikai: MIT, Hy-MT3: Apache 2.0, llama.cpp: MIT). Lexiglance includes the ONNX Runtime headers (MIT), a kanji table from
-[OpenCC](https://github.com/BYVoid/OpenCC) (Apache 2.0) and
-[Breeze](https://invent.kde.org/frameworks/breeze-icons) icons (LGPL 3.0).
+(OPUS-MT: CC BY 4.0, FuguMT: CC BY-SA 4.0, Rikai: MIT, Hy-MT3: Apache 2.0, llama.cpp: MIT). Lexiglance includes the
+ONNX Runtime headers (MIT) and a kanji table from [OpenCC](https://github.com/BYVoid/OpenCC) (Apache 2.0).

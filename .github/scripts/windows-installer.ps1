@@ -26,7 +26,14 @@ $redist = foreach ($cpu in 'x64', 'arm64') {
     "/DVC_REDIST_$($cpu.ToUpper())=$link"
 }
 
-& $makensis /V2 "/DVERSION=$version" "/DSTAGE=$((Resolve-Path $Prefix).Path)" "/DOUTFILE=$setup" @redist $script
+# The setup in every language of the interface, translated in data/interface.
+$languages = Join-Path (Resolve-Path $Build).Path 'installer-languages'
+python -B (Join-Path $PSScriptRoot '..\..\tools\installer-texts.py') (Split-Path $makensis) $languages
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+
+& $makensis /V2 "/DVERSION=$version" "/DSTAGE=$((Resolve-Path $Prefix).Path)" "/DOUTFILE=$setup" "/DLANGUAGES=$languages" @redist $script
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }

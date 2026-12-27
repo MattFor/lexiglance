@@ -1,7 +1,11 @@
 # Languages of the interface
 
 Lexiglance shows its windows, its popup and its messages in 63 languages. It follows the language of the system.
-**Appearance -> Interface language** and the first page of the setup choose another one. A change shows at once.
+The list at the top of **Overview**, **Appearance -> Interface language** and the first page of the setup choose
+another one. A change shows at once.
+
+The Windows installer asks for the language first and passes another choice than that of Windows on to the program. A
+silent install (`/S`) asks nothing and changes no setting.
 
 The translations are made by a language model and checked by a program, not by native speakers. The log, the problem
 report, `lexiglancectl` and the content of dictionaries stay English.
@@ -43,6 +47,9 @@ The English text is the key. In C++ these mark one:
 | `text::mark( "…" )`, `QT_TR_NOOP( "…" )` | a text in a table; `text::known()` or `tr()` translates it when it is shown           |
 
 `text::english( shown )` gives the English of a text that only the window had, for a line in the log.
+
+In `data/windows/installer.nsi`, `LangString NAME ${LANG_ENGLISH} "…"` marks a text of the Windows installer.
+`tools/installer-texts.py` writes the other languages when the installer is built. A new language needs a line in it.
 
 A marked text is a whole sentence that is right for every number ("Files to download: %1"), and it is translated when it
 is shown, never in a static initialiser.

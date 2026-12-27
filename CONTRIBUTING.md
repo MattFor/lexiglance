@@ -85,7 +85,7 @@ anyway.
 
 ## Building the Windows installer
 
-On Windows, from an install prefix rather than over an existing install:
+On Windows, with Python 3, from an install prefix rather than over an existing install:
 
 ```powershell
 cmake --preset release

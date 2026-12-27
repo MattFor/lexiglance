@@ -1,16 +1,19 @@
 ; The Windows installer: for the current user, without administrator rights, into %LOCALAPPDATA%\Programs\Lexiglance.
-; A welcome page, a progress bar, then Lexiglance opens. Running a newer one updates in place; settings and dictionaries
-; live elsewhere and stay. An update that fails part way puts the version before back. The uninstaller asks whether to
-; delete settings, dictionaries and downloaded models too (yes unless unticked; /KEEPDATA keeps them when silent).
+; The language, a welcome page, a progress bar, then Lexiglance opens. Running a newer one updates in place; settings
+; and dictionaries live elsewhere and stay. An update that fails part way puts the version before back. The uninstaller
+; asks whether to delete settings, dictionaries and downloaded models too (yes unless unticked; /KEEPDATA keeps them
+; when silent).
 ; The settings window can be left out (a box on the welcome page, /NOGUI when silent): the daemon and lexiglancectl
 ; alone, set up through config.json. An update keeps it out.
 ; Built from an install prefix by .github/scripts/windows-installer.ps1:
-;   makensis /DVERSION=x.y.z /DSTAGE=<prefix> /DOUTFILE=<setup.exe> /DVC_REDIST_X64=<link> /DVC_REDIST_ARM64=<link> installer.nsi
+;   makensis /DVERSION=x.y.z /DSTAGE=<prefix> /DOUTFILE=<setup.exe> /DVC_REDIST_X64=<link> /DVC_REDIST_ARM64=<link>
+;            /DLANGUAGES=<folder tools/installer-texts.py wrote> installer.nsi
 
 Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
+!include "WordFunc.nsh"
 !include "nsDialogs.nsh"
 !include "x64.nsh"
 
@@ -22,6 +25,9 @@ Unicode true
 !endif
 !ifndef OUTFILE
     !error "pass /DOUTFILE=<setup.exe>"
+!endif
+!ifndef LANGUAGES
+    !error "pass /DLANGUAGES=<folder tools/installer-texts.py wrote>"
 !endif
 !ifndef VC_REDIST_X64
     !error "pass /DVC_REDIST_X64=<folder>/<SHA-256>, as in Microsoft's link"
@@ -55,6 +61,8 @@ VIAddVersionKey "LegalCopyright" "MattFor, MIT license"
 
 ; What the welcome page says: a first install, or one over the version there is.
 Var WelcomeText
+; The language the choice began with: only another one is a choice to hand to the program.
+Var LanguageBefore
 ; Whether the settings window is installed (1) or the daemon and lexiglancectl alone (0), and the box that asks.
 Var Gui
 Var GuiBox
@@ -63,7 +71,7 @@ Var GuiBox
 !define MUI_UNICON "lexiglance.ico"
 ; First a welcome, so nothing is installed before it is asked for; silent installs (updates) skip it.
 !define MUI_WELCOMEFINISHPAGE_BITMAP "welcome.bmp"
-!define MUI_WELCOMEPAGE_TITLE "Welcome to Lexiglance"
+!define MUI_WELCOMEPAGE_TITLE "$(WELCOME)"
 !define MUI_WELCOMEPAGE_TEXT "$WelcomeText"
 !define MUI_PAGE_CUSTOMFUNCTION_PRE WelcomePre
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW WelcomeShow
@@ -72,7 +80,63 @@ Var GuiBox
 !insertmacro MUI_PAGE_INSTFILES
 UninstPage custom un.ChoosePage un.ChooseLeave
 !insertmacro MUI_UNPAGE_INSTFILES
+!define MUI_LANGDLL_ALLLANGUAGES
+!define MUI_LANGDLL_WINDOWTITLE "Lexiglance ${VERSION}"
+!define MUI_LANGDLL_INFO "$(CHOOSE_LANGUAGE)"
 !insertmacro MUI_LANGUAGE "English"
+
+; tools/interface.py finds the texts here; tools/installer-texts.py takes the other languages from data/interface. Texts
+; of the program are used where they fit. A text holds no "$" other than $\n.
+LangString CHOOSE_LANGUAGE ${LANG_ENGLISH} "Language of Lexiglance"
+LangString WELCOME ${LANG_ENGLISH} "Welcome to Lexiglance"
+LangString ABOUT ${LANG_ENGLISH} "Lexiglance is a system-wide popup dictionary: point at a word in any program and read what it means.$\n$\nThe setup installs it for the current user, without administrator rights, in this folder:"
+LangString KEPT ${LANG_ENGLISH} "The settings, dictionaries and downloaded models are kept. Lexiglance closes during the update and opens again afterwards."
+LangString SETTINGS_WINDOW ${LANG_ENGLISH} "Settings window"
+LangString INSTALL ${LANG_ENGLISH} "Install"
+LangString OCR_NEEDS ${LANG_ENGLISH} "OCR needs the Microsoft Visual C++ Redistributable, which isn't installed on this computer. Everything else in Lexiglance works without it.$\n$\nDownload and install it now? Windows asks for permission."
+LangString REMOVE ${LANG_ENGLISH} "Uninstall Lexiglance"
+LangString REMOVES ${LANG_ENGLISH} "Removes Lexiglance and what it set up on this computer, such as the autostart. Settings, dictionaries and downloaded models can be kept."
+LangString DELETE_DATA ${LANG_ENGLISH} "Also delete the settings, dictionaries and downloaded models"
+LangString UNINSTALL ${LANG_ENGLISH} "Uninstall"
+!include "${LANGUAGES}\languages.nsh"
+; In place of NSIS's fonts, which only a Korean or a Taiwanese Windows is sure to have.
+SetFont /LANG=${LANG_KOREAN} "Malgun Gothic" 9
+SetFont /LANG=${LANG_TRADCHINESE} "Microsoft JhengHei" 9
+
+; The setup and the uninstaller begin in the language of the settings, if there is one, or else in that of Windows.
+!macro BEGIN_IN_LANGUAGE_OF_SETTINGS
+    FileOpen $0 "$APPDATA\Lexiglance\config\config.json" r
+    ${Do}
+        ClearErrors
+        FileRead $0 $1
+        ${If} ${Errors}
+            ${Break}
+        ${EndIf}
+        ${WordFind2X} $1 '"interface_language": "' '"' "+1" $2
+        !insertmacro USE_LANGUAGE $2
+    ${Loop}
+    FileClose $0
+!macroend
+
+; The button that starts it says what it does, and grows to the left where its text needs more room.
+!macro START_BUTTON text
+    GetDlgItem $0 $HWNDPARENT 1
+    SendMessage $0 ${WM_SETTEXT} 0 "STR:${text}"
+    System::Call "*(i, i, i, i) p .r1"
+    SendMessage $0 0x1601 0 $1 ; BCM_GETIDEALSIZE
+    System::Call "*$1(i .r2)"
+    System::Call "user32::GetWindowRect(p r0, p r1)"
+    System::Call "user32::MapWindowPoints(p 0, p $HWNDPARENT, p r1, i 2)"
+    System::Call "*$1(i .r3, i .r4, i .r5, i .r6)"
+    System::Free $1
+    IntOp $3 $5 - $3
+    IntOp $6 $6 - $4
+    ${If} $2 > $3
+        IntOp $2 $2 + 12
+        IntOp $5 $5 - $2
+        System::Call "user32::MoveWindow(p r0, i r5, i r4, i r2, i r6, i 1)"
+    ${EndIf}
+!macroend
 
 ; Whether the uninstaller leaves settings, dictionaries and downloaded models behind (1) or deletes them too (0).
 Var KeepData
@@ -81,17 +145,16 @@ Var KeepBox
 Function WelcomePre
     ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "DisplayVersion"
     ${If} $0 == ""
-        StrCpy $WelcomeText "Lexiglance is a pop-up dictionary for everything on your screen: hold a key over a word in any program, a game included, and see what it means.$\r$\n$\r$\nIt is installed for you alone, into $INSTDIR, and needs no administrator rights. When it is done, Lexiglance opens.$\r$\n$\r$\nReady to start? Click Install."
+        StrCpy $WelcomeText "$(ABOUT)$\n$INSTDIR"
     ${Else}
-        StrCpy $WelcomeText "This replaces Lexiglance $0 in $INSTDIR with version ${VERSION}. Your settings, dictionaries and downloaded models stay as they are.$\r$\n$\r$\nLexiglance is closed while it is replaced, and opens again when it is done.$\r$\n$\r$\nReady to start? Click Install."
+        StrCpy $WelcomeText "Lexiglance $0 ${U+2192} ${VERSION}$\n$\n$(KEPT)"
     ${EndIf}
 FunctionEnd
 
-; The button that starts it says what it does. Below the text, the one choice there is.
+; Below the text, the one choice there is.
 Function WelcomeShow
-    GetDlgItem $0 $HWNDPARENT 1
-    SendMessage $0 ${WM_SETTEXT} 0 "STR:Install"
-    ${NSD_CreateCheckbox} 120u 177u 195u 12u "Install the settings window (untick for the daemon alone)"
+    !insertmacro START_BUTTON "$(INSTALL)"
+    ${NSD_CreateCheckbox} 120u 177u 195u 12u "$(SETTINGS_WINDOW)"
     Pop $GuiBox
     SetCtlColors $GuiBox "" "${MUI_BGCOLOR}"
     ${If} $Gui == 1
@@ -121,6 +184,10 @@ Function .onInit
     ${IfNot} ${Errors}
         StrCpy $Gui 0
     ${EndIf}
+    !insertmacro BEGIN_IN_LANGUAGE_OF_SETTINGS
+    StrCpy $LanguageBefore $LANGUAGE
+    ; Not in a silent install.
+    !insertmacro MUI_LANGDLL_DISPLAY
 FunctionEnd
 
 ; The programs cannot be replaced or removed while they run: ended, and waited for (up to ten seconds) until Windows
@@ -190,7 +257,7 @@ Function OfferVcRedist
             Return
         ${EndIf}
     ${Else}
-        MessageBox MB_YESNO|MB_ICONQUESTION "Reading text from the screen (OCR) needs the Microsoft Visual C++ Redistributable, which this computer does not have. Everything else works without it.$\n$\nDownload and install it now?" IDNO offered
+        MessageBox MB_YESNO|MB_ICONQUESTION "$(OCR_NEEDS)" IDNO offered
     ${EndIf}
     StrCpy $R3 "$TEMP\lexiglance-vc-redist.exe"
     nsExec::Exec '"$SYSDIR\curl.exe" -sSL -o "$R3" "https://download.visualstudio.microsoft.com/download/pr/$R5/VC_redist.$R2.exe"'
@@ -259,6 +326,11 @@ Section
         DeleteRegValue HKCU "${RUN_KEY}" "Lexiglance tray"
     ${EndIf}
 
+    ${If} $LANGUAGE != $LanguageBefore
+        nsExec::Exec '"$INSTDIR\bin\lexiglanced.exe" --interface-language $(INTERFACE_LANGUAGE)'
+        Pop $0
+    ${EndIf}
+
     ; Start with Windows, the settings application's option under the same name: turned on by a first install, and on
     ; an update kept pointing here if it is on (someone who turned it off keeps it off).
     ReadRegStr $1 HKCU "${APP_KEY}" "InstallDir"
@@ -286,6 +358,8 @@ Section
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
     ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+    ; In the place of the sizes it shows, in English.
+    DetailPrint "$(^Completed)"
     IntFmt $0 "0x%08X" $0
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" $0
 
@@ -347,26 +421,27 @@ Function un.onInit
     ${IfNot} ${Errors}
         StrCpy $KeepData 1
     ${EndIf}
+    !insertmacro BEGIN_IN_LANGUAGE_OF_SETTINGS
 FunctionEnd
 
 Function un.ChoosePage
-    !insertmacro MUI_HEADER_TEXT "Uninstall Lexiglance" "Remove Lexiglance from this computer."
+    !insertmacro MUI_HEADER_TEXT "$(REMOVE)" "$INSTDIR"
     nsDialogs::Create 1018
     Pop $0
     ${If} $0 == error
         Abort
     ${EndIf}
-    ${NSD_CreateLabel} 0 0 100% 36u "Lexiglance will be removed from $INSTDIR, with its Start menu entry, its autostart and Run as administrator."
+    nsDialogs::SetRTL $(^RTL)
+    ${NSD_CreateLabel} 0 0 100% 36u "$(REMOVES)"
     Pop $0
-    ${NSD_CreateCheckbox} 0 44u 100% 12u "Also delete my settings, dictionaries and downloaded models"
+    ${NSD_CreateCheckbox} 0 40u 100% 20u "$(DELETE_DATA)"
     Pop $KeepBox
     ${If} $KeepData == 0
         ${NSD_Check} $KeepBox
     ${EndIf}
-    ${NSD_CreateLabel} 12u 60u 95% 30u "Untick to keep them for a later install ($APPDATA\Lexiglance and $LOCALAPPDATA\Lexiglance)."
+    ${NSD_CreateLabel} 12u 62u 95% 30u "$APPDATA\Lexiglance$\n$LOCALAPPDATA\Lexiglance"
     Pop $0
-    GetDlgItem $0 $HWNDPARENT 1
-    SendMessage $0 ${WM_SETTEXT} 0 "STR:Uninstall"
+    !insertmacro START_BUTTON "$(UNINSTALL)"
     nsDialogs::Show
 FunctionEnd
 

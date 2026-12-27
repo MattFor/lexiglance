@@ -80,11 +80,36 @@ namespace
 		std::println( "  --replace    stop a running daemon (ending it if it hangs) and take over" );
 		std::println( "  --verbose    debug logging" );
 		std::println( "  --version    print the version and exit" );
+		std::println( "  --interface-language <code>" );
+		std::println( "               set the language of the interface and exit; the system's own is not set, but followed" );
 #ifdef _WIN32
 		std::println( "  --run-as-administrator on|off|status" );
 		std::println( "               set up (run as administrator), remove or show the scheduled task that starts" );
 		std::println( "               Lexiglance as administrator, for programs that run so (Overview -> Startup)" );
 #endif
+	}
+
+	// lexiglanced --interface-language <code>: the choice made in the Windows setup, which can leave the settings window out.
+	int setInterfaceLanguage( const std::string& code )
+	{
+		// Any other code stands for English.
+		if ( lg::text::resolve( code ) != code )
+		{
+			std::println( stderr, "no interface language \"{}\"", code );
+			return 2;
+		}
+		auto config = lg::config::Config::load( lg::paths::configFile() );
+		if ( config )
+		{
+			config->interface_language = code == lg::text::resolve( {} ) ? std::string() : code;
+		}
+		const auto saved = config ? config->save( lg::paths::configFile() ) : std::unexpected( config.error() );
+		if ( !saved )
+		{
+			std::println( stderr, "{}", saved.error().message );
+			return 1;
+		}
+		return 0;
 	}
 
 	template <typename Predicate>
@@ -296,6 +321,10 @@ namespace
 			return runAsAdministrator( argv[2], argv.size() >= 4 ? std::string_view( argv[3] ) : std::string_view() );
 		}
 #endif
+		if ( argv.size() == 3 && std::string_view( argv[1] ) == "--interface-language" )
+		{
+			return setInterfaceLanguage( argv[2] );
+		}
 		bool verbose = false;
 		bool replace = false;
 		for ( const std::string_view arg : argv.subspan( 1 ) )
