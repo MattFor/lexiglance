@@ -33,6 +33,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -391,6 +392,77 @@ namespace
 	}
 
 	const test::Registrar added_language( "gui: a language is installed from its card, listed, and removed", &addedLanguage );
+
+	// Two add-ons dropped together, and the first card put away while the daemon still reads the languages again.
+	void addedInTurn()
+	{
+		const Application application;
+		const auto        folder = test::scratch( "gui-languages" );
+		QStringList       files;
+		for ( const char* code : { "es", "fr" } )
+		{
+			std::ofstream( folder / ( std::string( code ) + ".json" ) ) << R"({"code":")" << code << R"(","script":["0061-007A"]})";
+			files << gui::qs( ( folder / ( std::string( code ) + ".json" ) ).string() );
+		}
+		QDir().mkpath( gui::qs( lg::paths::runtimeDir().string() ) );
+		QLocalServer server;
+		if ( !test::expect( server.listen( gui::qs( lg::paths::ipcEndpoint() ) ) ) )
+		{
+			return;
+		}
+		QLocalSocket* daemon = nullptr;
+		std::int64_t  reload = -1;
+		QObject::connect( &server, &QLocalServer::newConnection, &server, [&] {
+			daemon = server.nextPendingConnection();
+			QObject::connect( daemon, &QLocalSocket::readyRead, daemon, [&] {
+				while ( daemon->canReadLine() )
+				{
+					const auto request = lg::json::Document::parse( daemon->readLine().toStdString() );
+					const auto id      = request->root()["id"].asInt();
+					if ( request->root()["method"].asString() == "languages.reload" && reload < 0 )
+					{
+						reload = id;
+						continue;
+					}
+					daemon->write( QByteArray::fromStdString( lg::ipc::response( id, "{}" ) ) );
+				}
+			} );
+		} );
+
+		gui::DaemonClient client;
+		gui::Settings     settings( client );
+		QWidget           window;
+		window.resize( 900, 700 );
+		gui::LanguageOverlay overlay( { .client = &client, .settings = &settings, .show_page = {}, .show_summary = {} }, [] {}, []( const QString& ) {}, &window );
+		window.show();
+		client.connectNow();
+		const auto says = [&]( const QString& title ) {
+			const auto labels = overlay.findChildren<QLabel*>();
+			return overlay.isVisible() && std::ranges::any_of( labels, [&]( const QLabel* label ) { return label->text() == title; } );
+		};
+		overlay.install( files );
+		if ( !test::expect( waitFor( [&] { return client.connected() && says( QStringLiteral( "Install es?" ) ); } ) ) )
+		{
+			return;
+		}
+		button( overlay, QStringLiteral( "Install" ) )->click();
+		test::expect( waitFor( [&] { return reload >= 0; } ) );
+		overlay.hide();
+		QElapsedTimer timer;
+		timer.start();
+		waitFor( [&] { return overlay.isVisible() || timer.elapsed() > 500; } );
+		test::expect( !overlay.isVisible() );
+		daemon->write( QByteArray::fromStdString( lg::ipc::response( reload, "{}" ) ) );
+		test::expect( waitFor( [&] { return says( QStringLiteral( "es is ready" ) ); } ) );
+		overlay.hide();
+		test::expect( waitFor( [&] { return says( QStringLiteral( "Install fr?" ) ); } ) );
+		overlay.hide();
+
+		std::filesystem::remove_all( lg::paths::dataDir() / "languages" );
+		lg::lang::reload();
+	}
+
+	const test::Registrar added_in_turn( "gui: a language waits for its card until the one before is installed", &addedInTurn );
 
 	// Every connection ends at a proxy of the test's, which never answers.
 	class NoNetwork

@@ -229,7 +229,7 @@ namespace lexiglance::gui
 
 	void LanguageOverlay::readNext()
 	{
-		if ( files_.isEmpty() || worker_ != nullptr || isVisible() )
+		if ( files_.isEmpty() || worker_ != nullptr || installing_ || isVisible() )
 		{
 			return;
 		}
@@ -316,6 +316,7 @@ namespace lexiglance::gui
 			busy_->show();
 			place();
 		}
+		installing_ = true;
 		reload( [this, contents, dictionaries = *dictionaries]( const QString& error ) {
 			context_.client->call( "dictionaries.list", "{}", [this, contents, dictionaries, error]( const json::Value* result, const QString& ) {
 				const lang::Language* language = lang::findLanguage( contents.code );
@@ -326,6 +327,8 @@ namespace lexiglance::gui
 
 	void LanguageOverlay::installed( const addon::Contents& contents, const std::vector<std::filesystem::path>& dictionaries, bool has_dictionary, const QString& error )
 	{
+		installing_ = false;
+
 		const QString         name     = qs( contents.name );
 		const lang::Language* language = lang::findLanguage( contents.code );
 		QString               text     = paragraph( error.isEmpty() ? QStringLiteral( "%1 is installed and turned on." ).arg( name.toHtmlEscaped() ) : QStringLiteral( "%1 is installed, but Lexiglance did not take it up: %2. It will after a restart (Overview)." ).arg( name.toHtmlEscaped(), error.toHtmlEscaped() ) );

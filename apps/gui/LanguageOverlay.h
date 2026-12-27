@@ -81,6 +81,8 @@ namespace lexiglance::gui
 		QPointer<QThread>                     worker_;
 		QStringList                           files_;
 		std::optional<lang::addon::Addon>     addon_;
+		// Its card comes once the languages are read again; no other file takes that place.
+		bool installing_ = false;
 	};
 
 } // namespace lexiglance::gui
