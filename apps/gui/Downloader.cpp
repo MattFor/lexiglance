@@ -26,6 +26,8 @@ namespace lexiglance::gui
 	namespace
 	{
 
+		int downloads_running = 0;
+
 		// Dictionaries name their own update locations; anything but https (plain http, file://, ...) is refused.
 		bool secure( const QUrl& url )
 		{
@@ -61,6 +63,11 @@ namespace lexiglance::gui
 		return {};
 	}
 
+	int Downloader::running() noexcept
+	{
+		return downloads_running;
+	}
+
 	Downloader::Downloader( QObject* parent ) :
 		QObject( parent ),
 		network_( new QNetworkAccessManager( this ) )
@@ -90,6 +97,7 @@ namespace lexiglance::gui
 		QNetworkRequest request = makeRequest( url );
 		request.setTransferTimeout( 0 );
 		QNetworkReply* reply = network_->get( request );
+		++downloads_running;
 		// Why Lexiglance itself ended the transfer; empty while it did not.
 		auto  stopped = std::make_shared<QString>();
 		auto* idle    = new QTimer( reply );
@@ -126,6 +134,7 @@ namespace lexiglance::gui
 			}
 		} );
 		connect( reply, &QNetworkReply::finished, this, [reply, file, hash, keep, target, started, stopped, expected = sha256.isEmpty() ? ocr_install::checksum( url.fileName() ) : sha256, done = std::move( done )] {
+			--downloads_running;
 			reply->deleteLater();
 			keep();
 			const auto size = file->size();

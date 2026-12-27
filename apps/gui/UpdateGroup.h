@@ -59,7 +59,7 @@ namespace lexiglance::gui
 		void check( std::function<void()> then = {} );
 		// Installs the newest release, even the version already running unless `automatic`.
 		void update( bool automatic );
-		void download( Kind kind );
+		void download( Kind kind, bool automatic );
 		// `file` has the SHA-256 (hex) `sha256`, which root compares again for a package.
 		void install( Kind kind, const QString& file, const QByteArray& sha256 );
 		void showState();

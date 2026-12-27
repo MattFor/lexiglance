@@ -408,7 +408,8 @@ chmod 755 "$folder"
 		{
 			return;
 		}
-		if ( installsAutomatically( installKind() ) )
+		// An update ends this program, and every download in it.
+		if ( installsAutomatically( installKind() ) && Downloader::running() == 0 )
 		{
 			update( true );
 		}
@@ -504,11 +505,11 @@ chmod 755 "$folder"
 				}
 				log::info( "update: installing Lexiglance {} over {}", ss( latest_ ), version );
 			}
-			download( kind );
+			download( kind, automatic );
 		} );
 	}
 
-	void UpdateGroup::download( Kind kind )
+	void UpdateGroup::download( Kind kind, bool automatic )
 	{
 		const QString name = assetName( kind );
 		const QString base = qs( project_url ) + QStringLiteral( "/releases/download/v%1/" ).arg( latest_ );
@@ -516,7 +517,7 @@ chmod 755 "$folder"
 		const QString target = kind == Kind::AppImage ? appImagePath() + QStringLiteral( ".update" ) : updateDirectory() + "/" + name;
 		QDir().mkpath( QFileInfo( target ).absolutePath() );
 		status_->setText( QStringLiteral( "Downloading %1..." ).arg( name ) );
-		downloader_->fetch( QUrl( base + QStringLiteral( "SHA256SUMS" ) ), [this, kind, name, base, target]( const QByteArray& sums, const QString& error ) {
+		downloader_->fetch( QUrl( base + QStringLiteral( "SHA256SUMS" ) ), [this, kind, automatic, name, base, target]( const QByteArray& sums, const QString& error ) {
 			const QByteArray expected = listedChecksum( sums, name );
 			if ( !error.isEmpty() || expected.isEmpty() )
 			{
@@ -527,10 +528,20 @@ chmod 755 "$folder"
 					QUrl( base + name ),
 					target,
 					[this]( qint64 received, qint64 total ) { showProgress( progress_, received, total ); },
-					[this, kind, target, expected]( const QString& download_error ) {
+					[this, kind, automatic, target, expected]( const QString& download_error ) {
 						if ( !download_error.isEmpty() )
 						{
 							fail( QStringLiteral( "Update failed: %1" ).arg( download_error ) );
+							return;
+						}
+						if ( automatic && Downloader::running() > 0 )
+						{
+							// One was started meanwhile: the next look installs it.
+							QFile::remove( target );
+							progress_->hide();
+							setBusy( false );
+							lock_.reset();
+							showState();
 							return;
 						}
 						if ( checksum( target ) != expected )

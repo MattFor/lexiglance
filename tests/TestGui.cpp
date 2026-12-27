@@ -10,6 +10,7 @@
 #include "NewLanguageOverlay.h"
 #include "OcrInstall.h"
 #include "Settings.h"
+#include "UpdateGroup.h"
 #include "VcRedist.h"
 
 #include <lexiglance/core/Json.h>
@@ -548,6 +549,39 @@ namespace
 	}
 
 	const test::Registrar new_language( "gui: a new language is made once its dictionary was looked for", &newLanguage );
+
+	// An update that installs itself ends the program.
+	void updateWaits()
+	{
+		const Application application;
+		NoNetwork         network;
+		qputenv( "APPIMAGE", QByteArray::fromStdString( ( test::scratch( "gui-update" ) / "Lexiglance.AppImage" ).string() ) );
+		gui::Downloader downloader;
+		QString         failed;
+		int             running = -1;
+		downloader.download( QUrl( QStringLiteral( "https://example.org/model" ) ), gui::qs( ( test::scratch( "gui-download" ) / "model" ).string() ), {}, [&]( const QString& error ) {
+			failed  = error;
+			running = gui::Downloader::running();
+		} );
+		test::expectEqual( gui::Downloader::running(), 1 );
+		{
+			gui::UpdateGroup updates;
+			updates.show();
+			const auto looking = [&] {
+				const auto labels = updates.findChildren<QLabel*>();
+				return std::ranges::any_of( labels, []( const QLabel* label ) { return label->text().startsWith( QStringLiteral( "Looking for" ) ); } );
+			};
+			// It looks for a version, and does no more.
+			test::expect( waitFor( looking ) );
+			test::expect( button( updates, QStringLiteral( "Check now" ) )->isEnabled() );
+		}
+		network.refuse();
+		test::expect( waitFor( [&] { return !failed.isEmpty(); } ) );
+		test::expectEqual( running, 0 );
+		qunsetenv( "APPIMAGE" );
+	}
+
+	const test::Registrar update_waits( "gui: no update installs itself during a download", &updateWaits );
 
 	// An archive with the names of the real one, holding something else.
 	void forgedRuntime()

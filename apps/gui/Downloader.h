@@ -37,6 +37,9 @@ namespace lexiglance::gui
 		// a URL only when the server has nothing there.
 		void resolve( const QUrl& url, Resolved done );
 
+		// How many downloads to files run in this program.
+		[[nodiscard]] static int running() noexcept;
+
 	private:
 		QNetworkAccessManager* network_;
 	};
