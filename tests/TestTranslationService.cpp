@@ -238,6 +238,35 @@ namespace
 		test::expectEqual( service.translateNow( *xx, "книга", std::chrono::seconds( 20 ) ).value_or( "" ), std::string( "book" ) );
 		test::expectEqual( service.cached( *xx, "книга" ).value_or( "" ), std::string( "book" ) );
 	} );
+
+	const test::Registrar translation_applies( "lookups do not wait for the model that new settings end", [] {
+		const auto xx    = withoutModel();
+		bool       quick = false;
+		// More than once, as a busy computer can hold up this thread too.
+		for ( int attempt = 0; attempt < 3 && !quick; ++attempt )
+		{
+			// Its model never loads.
+			const Server server( "Hi" );
+			if ( !server.reachable() )
+			{
+				return;
+			}
+			daemon::TranslationService service( []( std::uint64_t, lg::Result<std::string>, std::chrono::microseconds ) {} );
+			service.setEngine( server.settings );
+			service.warm( *xx );
+			server.wait();
+			service.setEngine( {} );
+			auto longest = std::chrono::steady_clock::duration::zero();
+			for ( const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds( 1500 ); std::chrono::steady_clock::now() < until; std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) ) )
+			{
+				const auto asked = std::chrono::steady_clock::now();
+				( void )service.cached( *xx, "книга" );
+				longest = std::max( longest, std::chrono::steady_clock::now() - asked );
+			}
+			quick = longest < std::chrono::milliseconds( 300 );
+		}
+		test::expect( quick );
+	} );
 #endif
 
 	const test::Registrar translated_span( "what of the text read is translated", [] {

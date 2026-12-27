@@ -405,9 +405,10 @@ namespace lexiglance::daemon
 		thread::setName( "lg-translate" );
 		while ( !stop.stop_requested() )
 		{
-			std::optional<Request> request;
-			Task                   job;
-			bool                   unload = false;
+			std::optional<Request>                     request;
+			std::optional<config::TranslationSettings> engine;
+			Task                                       job;
+			bool                                       unload = false;
 			{
 				std::unique_lock lock( mutex_ );
 				const bool       woken = wake_.wait_for( lock, stop, idle_unload, [this] { return pending_.has_value() || !jobs_.empty() || reload_; } );
@@ -418,7 +419,7 @@ namespace lexiglance::daemon
 				unload = reload_ || ( !woken && std::chrono::steady_clock::now() - last_used_ >= idle_unload );
 				if ( std::exchange( reload_, false ) )
 				{
-					chat_.set( engine_ );
+					engine = engine_;
 				}
 				if ( !jobs_.empty() )
 				{
@@ -430,6 +431,11 @@ namespace lexiglance::daemon
 					request = std::exchange( pending_, std::nullopt );
 					active_ = request;
 				}
+			}
+			// Not under the lock, which lookups wait for: it ends the model that runs.
+			if ( engine )
+			{
+				chat_.set( *engine );
 			}
 			if ( unload && ( !models_.empty() || chat_.loaded() ) )
 			{
