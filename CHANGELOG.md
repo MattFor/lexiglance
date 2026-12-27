@@ -77,8 +77,8 @@
 - Lexiglance quits at once during a slow translation.
 - A translation server that never answers delays one sentence, not each one.
 - New translation settings no longer hold up lookups or keep an old translation.
-- An answer from the background program that arrives while the settings window shows a message box is no longer lost until the next one. For example,
-  **Sort automatically** then showed no question.
+- **Sort automatically** always asks its question. An answer that arrives while the settings window shows a message
+  box is no longer held back until the next one.
 - Windows and macOS: every quick press of the trigger or the sentence key counts.
 - Windows: Lexiglance starts also when another account uses the name of its connection.
 - Windows: the Translation page says that no language model runs on the computer while **Run as administrator** is on.
