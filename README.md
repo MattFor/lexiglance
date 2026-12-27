@@ -11,15 +11,16 @@ System-wide pop-up dictionary for Linux (X11, and Hyprland, GNOME and KDE Plasma
 
 ## Features
 
-- Works in every program: hold a key combination and point at a word in text, a game or a video (OCR).
-- Reads Japanese, Russian, Ukrainian, Korean, Greek, German and Polish.
-  [Other languages](docs/languages.md) are add-ons.
-- Translates whole sentences into English offline, or with [another model or a server](docs/translation.md).
-- Looks words up in [Yomitan](https://yomitan.wiki/) format dictionaries, with audio and Anki cards.
-- Shows its window, popup and messages in 63 languages. [Another one](docs/interface.md) is one file.
-- Injects no input and does not access other processes ([anti-cheat](docs/anticheat.md)).
+- Shows the meaning of the word under the pointer in any program, game or video.
+- Reads Japanese, Russian, Ukrainian, Korean, Greek, German and Polish. [Other languages](docs/languages.md) are add-ons.
+- Translates sentences into English [offline](docs/translation.md).
+- Uses [Yomitan](https://yomitan.wiki/) dictionaries, plays audio and makes Anki cards.
+- Has an interface in [63 languages](docs/interface.md).
+- Injects no input and accesses no other process ([anti-cheat](docs/anticheat.md)).
 
 ## Install
+
+Linux:
 
 ```sh
 curl -LO https://github.com/MattFor/lexiglance/releases/latest/download/Lexiglance-x86_64.AppImage
@@ -27,28 +28,32 @@ chmod +x Lexiglance-x86_64.AppImage
 ./Lexiglance-x86_64.AppImage
 ```
 
-For Windows, run
-[lexiglance-windows-setup.exe](https://github.com/MattFor/lexiglance/releases/latest/download/lexiglance-windows-setup.exe).
-For macOS, open
-[Lexiglance-macos.dmg](https://github.com/MattFor/lexiglance/releases/latest/download/Lexiglance-macos.dmg).
-[docs/install.md](docs/install.md) has the requirements, first-start prompts and other packages.
+- Windows: [lexiglance-windows-setup.exe](https://github.com/MattFor/lexiglance/releases/latest/download/lexiglance-windows-setup.exe)
+- macOS: [Lexiglance-macos.dmg](https://github.com/MattFor/lexiglance/releases/latest/download/Lexiglance-macos.dmg)
+- Other packages and requirements: [docs/install.md](docs/install.md)
 
 ## Usage
 
-1. Open **Dictionaries -> Get recommended dictionaries**, pick a language and install.
-2. Hold **Super + Left Alt** (Windows: **Win + Left Alt**, macOS: **Command + Left Option**) and point at a word.
-3. Hold **Left Shift** as well to see the sentence in English.
+1. Open **Dictionaries -> Get recommended dictionaries** and install a language.
+2. Point at a word and hold the trigger.
+3. Hold **Left Shift** too to translate the sentence.
 
-More: [usage](docs/usage.md), [OCR models](docs/models.md), [themes](docs/themes.md), [autostart](docs/autostart.md),
+| System  | Trigger                   |
+|---------|---------------------------|
+| Linux   | **Super + Left Alt**      |
+| Windows | **Win + Left Alt**        |
+| macOS   | **Command + Left Option** |
+
+Guides: [usage](docs/usage.md), [OCR models](docs/models.md), [themes](docs/themes.md), [autostart](docs/autostart.md),
 [problem reports](docs/debugging.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), which also has the build steps. Report security problems privately through
-[GitHub security advisories](https://github.com/MattFor/lexiglance/security/advisories/new).
+[CONTRIBUTING.md](CONTRIBUTING.md) has the build steps. Report security problems
+[privately](https://github.com/MattFor/lexiglance/security/advisories/new).
 
 ## License
 
 MIT, see [LICENSE](LICENSE). By [MattFor](https://github.com/MattFor).
 
-Downloaded dictionaries, models and recordings keep their own [licences](docs/install.md#licences).
+Dictionaries, models and recordings keep their own [licences](docs/install.md#licences).
