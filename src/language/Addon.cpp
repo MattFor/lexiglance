@@ -747,6 +747,11 @@ namespace lexiglance::lang::addon
 		addon.contents_.recogniser  = recogniser ? sizeOf( folder / recogniser_name ) : 0;
 		addon.contents_.translation = translation->first + translation->second;
 		addon.contents_.ignored     = ignored;
+		// Those that came with it are nowhere to be had again.
+		if ( ( !recogniser && fs::exists( bundledRecogniser( code ), ec ) ) || ( addon.contents_.translation == 0 && fs::exists( bundledTranslation( code ), ec ) ) )
+		{
+			addon.contents_.replaces.emplace_back( "Its models that are not in this file are deleted" );
+		}
 		for ( const std::string& title : addon.contents_.dictionaries )
 		{
 			if ( fs::exists( dict::DictionaryStore( paths::dictionariesDir() ).fileFor( title ), ec ) )

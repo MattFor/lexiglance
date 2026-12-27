@@ -223,6 +223,7 @@ namespace
 		}
 		{
 			auto bare = addon::Addon::open( home.folder / "bare.zip" );
+			test::expect( bare && bare->contents().replaces.size() == 2 && bare->contents().replaces.back().contains( "deleted" ) );
 			test::expect( bare && !bare->contents().hasModels() && bare->install().has_value() );
 		}
 		// One of its dictionaries takes the place of an installed one of the same title, which is said before.
