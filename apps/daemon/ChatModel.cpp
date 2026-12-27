@@ -189,6 +189,7 @@ namespace lexiglance::daemon
 			return;
 		}
 		waking_ = true;
+		woken_  = std::chrono::steady_clock::now();
 		waker_  = std::jthread( [this, address, body = translate::chatRequest( settings_.server.model, { .system = {}, .user = "Hi" }, {}, {} ), key = settings_.server.key]( const std::stop_token& stop ) {
 			if ( const auto answer = net::fetch( { .url = address, .body = body, .timeout = wake_time, .bearer = key, .given_up = [&stop] { return stop.stop_requested(); }, .direct = true } ); !answer )
 			{
@@ -238,7 +239,8 @@ namespace lexiglance::daemon
 		if ( server )
 		{
 			wake( *to );
-			for ( const auto until = std::chrono::steady_clock::now() + answer_time; waking_; std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) ) )
+			// Counted from when it was woken: a server that never answers holds up one text, not each one after it.
+			for ( const auto until = woken_ + answer_time; waking_; std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) ) )
 			{
 				if ( abandoned( given_up ) || std::chrono::steady_clock::now() > until )
 				{

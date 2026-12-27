@@ -68,6 +68,7 @@ namespace lexiglance::daemon
 		std::string name_;
 
 		std::optional<std::chrono::steady_clock::time_point> answered_;
+		std::chrono::steady_clock::time_point                woken_;
 		std::atomic<bool>                                    waking_ = false;
 		std::jthread                                         waker_;
 	};
