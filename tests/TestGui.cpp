@@ -921,6 +921,15 @@ namespace
 			QCoreApplication::sendEvent( area.viewport(), &event );
 			return event.isAccepted();
 		};
+		const auto settle = [] {
+			( void )waitFor( [timer = QElapsedTimer(), started = false]() mutable {
+				if ( !std::exchange( started, true ) )
+				{
+					timer.start();
+				}
+				return timer.elapsed() > 300;
+			} );
+		};
 		QScrollBar* bar   = area.verticalScrollBar();
 		const int   notch = QApplication::wheelScrollLines() * bar->singleStep();
 		for ( int i = 0; i < 25; ++i )
@@ -935,19 +944,14 @@ namespace
 		test::expect( bar->value() < 25 * notch );
 		test::expect( waitFor( [&] { return bar->value() >= 25 * notch; } ) );
 		test::expectEqual( bar->value(), 25 * notch );
-		// A touchpad's pixels at once.
+		// A touchpad's pixels at once, when nothing glides: the last pixel comes before the end of the glide.
+		settle();
 		turn( -30, QPoint( 0, -30 ) );
 		test::expectEqual( bar->value(), ( 25 * notch ) + ( notch / 4 ) );
 		// A key in the middle of it has the last word.
 		turn( -120 );
 		bar->setValue( bar->maximum() );
-		( void )waitFor( [timer = QElapsedTimer(), started = false]() mutable {
-			if ( !std::exchange( started, true ) )
-			{
-				timer.start();
-			}
-			return timer.elapsed() > 300;
-		} );
+		settle();
 		test::expectEqual( bar->value(), bar->maximum() );
 		// At its end it leaves the wheel to what is around it.
 		test::expect( !turn( -120 ) );
