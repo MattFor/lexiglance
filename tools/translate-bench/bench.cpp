@@ -195,7 +195,7 @@ namespace
 		const auto started    = std::chrono::steady_clock::now();
 		auto       translated = model.translate( line );
 		const auto took       = std::chrono::duration<double, std::milli>( std::chrono::steady_clock::now() - started ).count();
-		return std::format( "{:.1f}\t{}", took, translated ? *translated : "<" + translated.error().message + ">" );
+		return std::format( "{:.1f}\t{}", took, translated ? *translated : "<" + translated.error().message.english + ">" );
 	}
 
 	int translate( const std::string& directory, const std::vector<std::string_view>& arguments )
