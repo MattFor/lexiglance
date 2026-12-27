@@ -458,7 +458,7 @@ namespace lexiglance::daemon
 		// send to Anki), which a click elsewhere closes as before.
 		events.trigger_released = [this] { onTriggerReleased(); };
 		// The settings application shows whether the trigger is seen (Overview, Health).
-		events.trigger_changed = [this]( bool held ) {
+		events.trigger_changed = [this, told = false]( bool held ) mutable {
 			// The trigger going down is a sentence key press waiting to happen: the model loads now, so the translation
 			// does not wait for it. It is let go of again once nothing has been translated for a while.
 			if ( const auto cfg = config(); held && cfg->translation.enabled && !cfg->translation.sentence_key.empty() )
@@ -469,7 +469,11 @@ namespace lexiglance::daemon
 					translation_->warm( *language );
 				}
 			}
-			ipc_.broadcast( "trigger.changed", held ? R"({"held":true})" : R"({"held":false})" );
+			told = held ? !backend_->withheld( {} ) : told;
+			if ( told )
+			{
+				ipc_.broadcast( "trigger.changed", held ? R"({"held":true})" : R"({"held":false})" );
+			}
 		};
 		events.popup_action   = [this]( std::size_t entry, render::PopupAction action ) { onPopupAction( entry, action ); };
 		events.adjust_length  = [this]( int delta ) { onAdjustLength( delta ); };
@@ -1811,6 +1815,10 @@ namespace lexiglance::daemon
 
 	void Daemon::reportCapture( const CaptureRequest& request, std::string_view text, std::string_view unread, std::string_view source, std::chrono::milliseconds took, std::size_t entries, CaptureReport& reported )
 	{
+		if ( backend_->withheld( request.window ) )
+		{
+			return;
+		}
 		std::string summary;
 		if ( !text.empty() )
 		{

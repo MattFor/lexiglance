@@ -226,6 +226,13 @@ namespace lexiglance::platform
 		// Thread-safe; the task runs on the UI thread.
 		virtual void post( Task task ) = 0;
 
+		// Thread-safe. Whether Windows keeps the keys typed now, or the text of `window`, from the user's other programs,
+		// which can listen to this one: a program that runs as administrator is in front, or shows that text.
+		[[nodiscard]] virtual bool withheld( const WindowInfo& /*window*/ ) const
+		{
+			return false;
+		}
+
 		// UI thread only from here on.
 		virtual void               configure( const config::Config& config ) = 0;
 		virtual void               showPopup( PopupContent content )         = 0;

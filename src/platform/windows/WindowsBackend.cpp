@@ -502,6 +502,11 @@ namespace lexiglance::platform
 				wake();
 			}
 
+			bool withheld( const WindowInfo& window ) const override
+			{
+				return process::guarded() && ( process::elevated( static_cast<int>( processInFront() ) ) || process::elevated( static_cast<int>( window.pid ) ) );
+			}
+
 			void post( Task task ) override
 			{
 				{
@@ -1370,7 +1375,7 @@ namespace lexiglance::platform
 			{
 				// Whoever asked gets the keys: not those typed into a program that runs as administrator, which Windows
 				// keeps from programs that do not.
-				if ( process::guarded() && process::elevated( static_cast<int>( processInFront() ) ) )
+				if ( withheld( {} ) )
 				{
 					return;
 				}

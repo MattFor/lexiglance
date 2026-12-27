@@ -66,6 +66,7 @@ gives them the rights of an administrator:
 - It starts no program. Formats that Windows cannot play stay silent, and the settings application and the daemon that
   makes way look for updates in its place.
 - Developer mode is off, and keys typed into a program that runs as administrator are not recorded for a shortcut.
+  Over such a program, the settings application is not told that the trigger is held or what was looked up.
 - A daemon in any other folder does not keep administrator rights: it starts itself again without them. This does not
   apply where User Account Control is off, as every program is an administrator there.
 
