@@ -1,6 +1,7 @@
 #include "StatisticsCharts.h"
 
 #include "Common.h"
+#include "InterfaceLanguage.h"
 
 #include <QHelpEvent>
 #include <QLocale>
@@ -52,7 +53,7 @@ namespace lexiglance::gui
 
 		QString dayTitle( const Period& period )
 		{
-			const QLocale locale;
+			const QLocale& locale = dateLocale();
 			if ( period.first == period.last )
 			{
 				return locale.toString( period.first, QLocale::LongFormat );
@@ -285,9 +286,9 @@ namespace lexiglance::gui
 
 		// Dates under the axis, as many as fit side by side, the last one always.
 		painter.setPen( muted );
-		const QLocale locale;
-		const double  label_width = metrics.horizontalAdvance( locale.toString( QDate( 2026, 9, 30 ), tr( "d MMM" ) ) ) + 16.0;
-		const int     every       = std::max( 1, static_cast<int>( std::ceil( label_width / slot ) ) );
+		const QLocale& locale      = dateLocale();
+		const double   label_width = metrics.horizontalAdvance( locale.toString( QDate( 2026, 9, 30 ), tr( "d MMM" ) ) ) + 16.0;
+		const int      every       = std::max( 1, static_cast<int>( std::ceil( label_width / slot ) ) );
 		for ( int i = static_cast<int>( periods_.size() ) - 1; i >= 0; i -= every )
 		{
 			const double centre = area.left() + slot * ( i + 0.5 );

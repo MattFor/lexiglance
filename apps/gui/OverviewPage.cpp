@@ -62,6 +62,7 @@ namespace lexiglance::gui
 			value->setObjectName( QStringLiteral( "tileValue" ) );
 			value->setWordWrap( true );
 			value->setTextFormat( Qt::RichText );
+			alignToSide( value );
 			auto* label = new QLabel( caption );
 			label->setObjectName( QStringLiteral( "tileCaption" ) );
 			layout->addWidget( value );

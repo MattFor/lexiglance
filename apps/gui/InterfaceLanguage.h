@@ -1,6 +1,8 @@
 #ifndef LEXIGLANCE_GUI_INTERFACELANGUAGE_H
 #define LEXIGLANCE_GUI_INTERFACELANGUAGE_H
 
+#include <QLocale>
+
 #include <string>
 #include <string_view>
 
@@ -14,6 +16,10 @@ namespace lexiglance::gui
 	// Shows every window made from now on in the language of the setting `interface_language`: the texts, Qt's own among
 	// them, dates and numbers, and the side the text starts from.
 	void useInterfaceLanguage( std::string_view setting );
+
+	// How it writes dates. The default QLocale is for numbers: with plain digits, as in the texts, also where the language
+	// has its own.
+	[[nodiscard]] const QLocale& dateLocale();
 
 	// The code of the language in use.
 	[[nodiscard]] const std::string& interfaceLanguage();

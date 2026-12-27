@@ -194,13 +194,29 @@ namespace lexiglance::gui
 		toolbar->addWidget( recommended );
 		toolbar->addWidget( import );
 		toolbar->addWidget( updates );
-		toolbar->addStretch( 1 );
 		sort_->setToolTip( tr( "Puts word dictionaries first, then names, grammar, specialised and monolingual ones, kanji, and frequency and pitch lists. Shows the new order before anything changes." ) );
-		toolbar->addWidget( sort_ );
-		toolbar->addWidget( up_ );
-		toolbar->addWidget( down_ );
-		toolbar->addWidget( remove_ );
+		auto* order = new QHBoxLayout();
+		order->addWidget( sort_ );
+		order->addWidget( up_ );
+		order->addWidget( down_ );
+		order->addWidget( remove_ );
 		layout->addLayout( toolbar );
+		// Long words need a second row: one would make the window wider than a small screen.
+		int width = 0;
+		for ( const QPushButton* button : { recommended, import, updates, sort_, up_, down_, remove_ } )
+		{
+			width += button->sizeHint().width();
+		}
+		toolbar->addStretch( 1 );
+		if ( width < 960 )
+		{
+			toolbar->addLayout( order );
+		}
+		else
+		{
+			order->addStretch( 1 );
+			layout->addLayout( order );
+		}
 
 		table_->setColumnCount( 5 );
 		table_->setHeaderLabels(
@@ -387,7 +403,7 @@ namespace lexiglance::gui
 								.url          = qs( d["url"].asString() ),
 								.index_url    = qs( d["index_url"].asString() ),
 								.download_url = qs( d["download_url"].asString() ),
-								.kind         = qs( d["kind"].asString() ),
+								.kind         = known( d["kind"].asString() ),
 								.enabled      = d["enabled"].asBool( true ),
 								.updatable    = d["updatable"].asBool(),
 								.terms        = d["terms"].asInt(),
@@ -701,7 +717,7 @@ namespace lexiglance::gui
 		{
 			if ( !recommendations( std::string( l->code() ) ).empty() )
 			{
-				language->addItem( qs( l->name() ), qs( l->code() ) );
+				language->addItem( known( l->name() ), qs( l->code() ) );
 			}
 		}
 		auto* language_row = new QHBoxLayout();

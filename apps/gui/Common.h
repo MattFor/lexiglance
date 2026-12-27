@@ -17,6 +17,8 @@
 #include <string_view>
 #include <vector>
 
+class QLabel;
+
 namespace lexiglance::gui
 {
 
@@ -61,6 +63,12 @@ namespace lexiglance::gui
 
 	// Where something is, one step inside the other, in the reading direction: "Overview → Startup".
 	[[nodiscard]] QString pathText( const QStringList& steps );
+
+	// HTML for the side the text starts from: the first column of a table is on the right in Arabic.
+	[[nodiscard]] QString sided( const QString& html );
+
+	// Puts a label's text on the side the language starts from, also a number, which would go to the left.
+	void alignToSide( QLabel* label );
 
 	// The http(s) addresses in already escaped text, as links to follow. Trailing punctuation stays out of them, so a
 	// sentence ending in an address still reads.

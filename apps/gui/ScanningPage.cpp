@@ -188,6 +188,8 @@ namespace lexiglance::gui
 		length_keys->setContentsMargins( 0, 0, 0, 0 );
 		longer_->setMinimumWidth( 130 );
 		shorter_->setMinimumWidth( 130 );
+		longer_->setSizeAdjustPolicy( QComboBox::AdjustToContents );
+		shorter_->setSizeAdjustPolicy( QComboBox::AdjustToContents );
 		length_keys->addWidget( new QLabel( tr( "Longer" ) ) );
 		length_keys->addWidget( longer_ );
 		length_keys->addSpacing( 12 );
@@ -540,7 +542,7 @@ namespace lexiglance::gui
 		preferred_->clear();
 		for ( const lang::Language* language : lang::enabledLanguages( settings().config().disabled_languages ) )
 		{
-			preferred_->addItem( qs( language->name() ), qs( language->code() ) );
+			preferred_->addItem( known( language->name() ), qs( language->code() ) );
 		}
 		std::string& preferred = settings().config().language;
 		int          index     = preferred_->findData( qs( preferred ) );

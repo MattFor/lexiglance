@@ -548,11 +548,11 @@ namespace lexiglance::gui
 			{
 				continue;
 			}
-			offered << qs( language->name() );
+			offered << known( language->name() );
 			auto* row    = new QWidget();
 			auto* across = new QHBoxLayout( row );
 			across->setContentsMargins( 0, 0, 0, 0 );
-			auto* box    = new QCheckBox( qs( language->name() ) );
+			auto* box    = new QCheckBox( known( language->name() ) );
 			auto* sample = new QLabel( sampleOf( *language ) );
 			sample->setTextFormat( Qt::PlainText );
 			// Beside the name, whichever way the script runs.
@@ -1304,7 +1304,7 @@ namespace lexiglance::gui
 			tip( tr( "Translate the sentence" ), tr( "Hold <b>%1</b> as well" ).arg( sentence ) );
 		}
 		tip( tr( "Use the popup" ), tr( "Move onto it before releasing the keys. Scroll for more entries, click one to copy it" ) );
-		tips_->setText( tips + QStringLiteral( "</table>" ) );
+		tips_->setText( sided( tips + QStringLiteral( "</table>" ) ) );
 		done_blurb_->setText( sentence.isEmpty() ? tr( "Hold <b>%1</b> and point at a word below." ).arg( trigger ) : tr( "Hold <b>%1</b> and point at a word below. Add <b>%2</b> to see the sentence in English." ).arg( trigger, sentence ) );
 	}
 

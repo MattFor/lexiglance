@@ -101,6 +101,12 @@ namespace lexiglance::gui
 			return code;
 		}
 
+		QLocale& dates()
+		{
+			static QLocale locale;
+			return locale;
+		}
+
 	} // namespace
 
 	void useInterfaceLanguage( std::string_view setting )
@@ -111,9 +117,15 @@ namespace lexiglance::gui
 		inUse() = text::use( setting );
 		const QLocale own( qs( inUse() ) );
 		// The system's own way of writing dates and numbers, unless it is another language's.
-		QLocale::setDefault( system.language() == own.language() ? system : own );
+		dates() = system.language() == own.language() ? system : own;
+		QLocale::setDefault( dates().zeroDigit() == QStringLiteral( "0" ) ? dates() : QLocale( QLocale::English ) );
 		QGuiApplication::setLayoutDirection( own.textDirection() );
 		log::info( "the interface is in \"{}\"{}", inUse(), setting.empty() ? ", as the system" : "" );
+	}
+
+	const QLocale& dateLocale()
+	{
+		return dates();
 	}
 
 	const std::string& interfaceLanguage()

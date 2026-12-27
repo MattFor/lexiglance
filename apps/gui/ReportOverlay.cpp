@@ -273,7 +273,7 @@ namespace lexiglance::gui
 			html += QStringLiteral( "<tr><td style=\"padding-right: 12px\">%1</td><td style=\"padding-right: 12px; color: %2\">%3</td><td><a href=\"%4\">%5</a></td></tr>" )
 			                .arg( qs( parts[i].title ).toHtmlEscaped(), muted, qs( parts[i].name ).toHtmlEscaped(), QString::number( i ), tr( "View" ) );
 		}
-		contents_->setText( html + QStringLiteral( "</table>" ) );
+		contents_->setText( sided( html + QStringLiteral( "</table>" ) ) );
 		refit();
 	}
 

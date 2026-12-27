@@ -81,7 +81,7 @@ namespace lexiglance::gui
 			{
 				if ( other != &language && translation_install::folder( *other ) == translation_install::folder( language ) )
 				{
-					names << qs( other->name() );
+					names << known( other->name() );
 				}
 			}
 			return names;
@@ -162,8 +162,8 @@ namespace lexiglance::gui
 			table_->header()->setSectionResizeMode( column, QHeaderView::ResizeToContents );
 		}
 		// Qt sizes cells for the base style's check box, smaller than the style sheet's, which cut a size beside one short
-		// ("115 ..."): both kinds of weights are as wide as the wider heading.
-		table_->header()->setMinimumSectionSize( table_->header()->sectionSizeHint( full_column ) );
+		// ("115 ..."): both kinds of weights are as wide as the wider heading, and wide enough for a size.
+		table_->header()->setMinimumSectionSize( std::max( table_->header()->sectionSizeHint( full_column ), table_->fontMetrics().horizontalAdvance( QStringLiteral( "000 MB" ) ) + 46 ) );
 		fillLanguages();
 		// Every language in sight, on a page that scrolls.
 		table_->setMinimumHeight( 200 );
@@ -252,7 +252,7 @@ namespace lexiglance::gui
 			// The two kinds of weights on the same line: the ticked one is what this language translates with.
 			tickWeights( item, *language, translate::Precision::Compact );
 			item->setData( language_column, row_role, row );
-			test_language_->addItem( qs( language->name() ), qs( language->code() ) );
+			test_language_->addItem( known( language->name() ), qs( language->code() ) );
 		}
 		test_language_->setCurrentIndex( std::max( 0, test_language_->findData( tried ) ) );
 	}

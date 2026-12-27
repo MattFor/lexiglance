@@ -219,7 +219,7 @@ namespace lexiglance::gui
 		row->addWidget( clear );
 		layout->addLayout( row );
 
-		trace_->setHeaderLabels( { QStringLiteral( "#" ), tr( "Time" ), tr( "Kind" ), tr( "Window" ), tr( "Source" ), tr( "Text" ), tr( "Offset" ), tr( "Conf." ), tr( "Found" ), tr( "Capture ms" ), tr( "Lookup" ), tr( "Translate" ), tr( "Render" ), tr( "Show" ) } );
+		trace_->setHeaderLabels( { QStringLiteral( "#" ), tr( "Time" ), tr( "Kind" ), tr( "Window" ), tr( "Source" ), tr( "Text" ), tr( "Offset" ), tr( "Conf." ), tr( "Found" ), tr( "Capture ms" ), tr( "Lookup" ), tr( "Translation" ), tr( "Render" ), tr( "Show" ) } );
 		trace_->setRootIsDecorated( false );
 		trace_->setUniformRowHeights( true );
 		trace_->setAlternatingRowColors( true );

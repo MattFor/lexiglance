@@ -14,6 +14,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from collections import Counter
 from pathlib import Path
 
@@ -38,6 +39,9 @@ SIMPLE = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "f": "\f", "v":
 # As in src/core/Text.cpp: {} {:x} {0} {name} of std::format, %1 %L1 %n of Qt, and tags.
 FIELD = re.compile(r"\{\{|\}\}|\{([^{}:]*)(:[^{}]*)?\}|[{}]|%(?:L?\d{1,2}|n)")
 TAG = re.compile(r"<[A-Za-z/!][^>]*>?")
+
+RIGHT_TO_LEFT = {"ar", "fa", "he", "ur"}
+DIRECTION_MARK = re.compile("[\u200e\u200f\u2066-\u2069]")
 
 
 def unescaped(literal: str) -> str:
@@ -126,6 +130,26 @@ def fault(english: str, translation: object) -> str:
 	return ""
 
 
+def directed(text: str) -> str:
+	"""A right-to-left text with the marks that keep its order around the paths, names and Latin words in it."""
+	text = DIRECTION_MARK.sub("", text)
+	if FIELD.fullmatch(text):
+		return text
+	parts, end = [], 0
+	for tag in [*TAG.finditer(text), None]:
+		plain = text[end : tag.start() if tag else None]
+		parts.append(
+			FIELD.sub(lambda field: field[0] if field[0] in ("{{", "}}") else f"\u2068{field[0]}\u2069", plain)
+		)
+		if tag:
+			parts.append(tag[0])
+			end = tag.end()
+	sides = [unicodedata.bidirectional(c) for c in FIELD.sub("", TAG.sub("", text))]
+	strong = [side for side in sides if side in ("L", "R", "AL")]
+	starts_left = len(set(strong)) > 1 and strong[0] == "L"
+	return ("\u200f" if starts_left else "") + "".join(parts)
+
+
 def check(file: Path, wanted: list[str]) -> list[str]:
 	"""Rewrites a file with its texts in source order, and says what was wrong with it."""
 	before = file.read_text(encoding="utf-8")
@@ -135,7 +159,10 @@ def check(file: Path, wanted: list[str]) -> list[str]:
 	faults += [f"removed, no longer in the source: {text!r}" for text in have if text not in wanted]
 	faults += [f"{text!r} {wrong}" for text in wanted if text in have and (wrong := fault(text, have[text]))]
 	document["texts"] = {text: have[text] for text in wanted if text in have}
+	if file.stem in RIGHT_TO_LEFT:
+		document["texts"] = {text: directed(translation) for text, translation in document["texts"].items()}
 	after = json.dumps(document, ensure_ascii=False, indent=2) + "\n"
+	after = DIRECTION_MARK.sub(lambda mark: f"\\u{ord(mark[0]):04x}", after)
 	if after != before:
 		file.write_text(after, encoding="utf-8", newline="\n")
 	return faults

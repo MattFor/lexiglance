@@ -250,9 +250,9 @@ namespace lexiglance::gui
 					QString       rows     = QStringLiteral( "<table cellspacing=\"0\" cellpadding=\"0\">" );
 					for ( const auto& [heading, text] : addon::describe( contents ) )
 					{
-						rows += QStringLiteral( "<tr><td style=\"color: %1; padding: 0 16px 8px 0; white-space: nowrap\">%2</td><td style=\"padding-bottom: 8px\">%3</td></tr>" ).arg( muted, html( heading.shown() ), html( text.shown() ) );
+						rows += QStringLiteral( "<tr><td style=\"color: %1; padding-bottom: 8px; padding-right: 16px; white-space: nowrap\">%2</td><td style=\"padding-bottom: 8px\">%3</td></tr>" ).arg( muted, html( heading.shown() ), html( text.shown() ) );
 					}
-					show( tr( "Install %1?" ).arg( qs( contents.name ) ), rows + QStringLiteral( "</table>" ), tr( "Install" ), [this] { agreed( false ); } );
+					show( tr( "Install %1?" ).arg( qs( contents.name ) ), sided( rows + QStringLiteral( "</table>" ) ), tr( "Install" ), [this] { agreed( false ); } );
 					if ( contents.hasModels() )
 					{
 						warning_->setText( known( addon::trust_models ) );

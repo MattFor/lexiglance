@@ -827,7 +827,12 @@ namespace
 		test::expectEqual( gui::tr( "Close" ).toStdString(), "bastan" );
 		test::expectEqual( gui::tr( "No such text" ).toStdString(), "No such text" );
 		test::expect( QGuiApplication::isRightToLeft() );
+		// Plain digits, as in the texts, and a table's first column on the right.
+		test::expectEqual( QLocale().toString( 12 ).toStdString(), "12" );
+		const QString table = QStringLiteral( "<table><tr><td>first</td><td>second</td></tr></table>" );
+		test::expect( gui::sided( table ).indexOf( QStringLiteral( "first" ) ) > gui::sided( table ).indexOf( QStringLiteral( "second" ) ) );
 		gui::useInterfaceLanguage( "en" );
+		test::expect( gui::sided( table ) == table );
 		test::expectEqual( gui::tr( "Close" ).toStdString(), "Close" );
 		test::expect( !QGuiApplication::isRightToLeft() );
 		std::filesystem::remove_all( folder );

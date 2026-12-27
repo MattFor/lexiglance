@@ -85,7 +85,8 @@ namespace lexiglance::gui
 		QString folder( const std::filesystem::path& path )
 		{
 			const QString local = qs( path.string() );
-			return link( QUrl::fromLocalFile( local ).toString(), local );
+			// A path keeps its order in a right-to-left text.
+			return link( QUrl::fromLocalFile( local ).toString(), QStringLiteral( "\u2066%1\u2069" ).arg( local ) );
 		}
 
 		QString platformName()
@@ -139,6 +140,7 @@ namespace lexiglance::gui
 		name_font.setPointSizeF( name_font.pointSizeF() * 2.0 );
 		name_font.setBold( true );
 		name->setFont( name_font );
+		alignToSide( name );
 		identity->addWidget( name );
 		auto* tagline = new QLabel( tr( "A popup dictionary for every program. Point at a word and read what it means." ) );
 		tagline->setWordWrap( true );
@@ -274,7 +276,7 @@ namespace lexiglance::gui
 		const auto file = [&]( const QString& path, const QString& absent ) {
 			if ( QFileInfo::exists( path ) )
 			{
-				return link( QUrl::fromLocalFile( path ).toString(), QDir::toNativeSeparators( path ) );
+				return folder( std::filesystem::path( path.toStdU16String() ) );
 			}
 			return QStringLiteral( "<span style=\"color: %1\">%2 (%3)</span>" ).arg( muted, QDir::toNativeSeparators( path ).toHtmlEscaped(), absent.toHtmlEscaped() );
 		};
@@ -318,7 +320,7 @@ namespace lexiglance::gui
 		html += QStringLiteral( "</table>" );
 
 		const int scroll = text_->verticalScrollBar() != nullptr ? text_->verticalScrollBar()->value() : 0;
-		text_->setHtml( html );
+		text_->setHtml( sided( html ) );
 		text_->verticalScrollBar()->setValue( scroll );
 	}
 

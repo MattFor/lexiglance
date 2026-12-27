@@ -1,6 +1,7 @@
 #include "StatisticsPage.h"
 
 #include "DaemonClient.h"
+#include "InterfaceLanguage.h"
 #include "Settings.h"
 
 #include <lexiglance/language/Language.h>
@@ -35,6 +36,7 @@ namespace lexiglance::gui
 			layout->setSpacing( 2 );
 			value->setObjectName( QStringLiteral( "tileValue" ) );
 			value->setTextInteractionFlags( Qt::TextSelectableByMouse );
+			alignToSide( value );
 			label->setObjectName( QStringLiteral( "tileCaption" ) );
 			label->setWordWrap( true );
 			layout->addWidget( value );
@@ -435,7 +437,7 @@ namespace lexiglance::gui
 		}
 		else
 		{
-			summary = ( tally_.first_day.isValid() ? tr( "Counting since %1." ).arg( QLocale().toString( tally_.first_day, QLocale::LongFormat ) ) + " " : QString() ) + tr( "Sessions: %1." ).arg( number( tally_.sessions ) );
+			summary = ( tally_.first_day.isValid() ? tr( "Counting since %1." ).arg( dateLocale().toString( tally_.first_day, QLocale::LongFormat ) ) + " " : QString() ) + tr( "Sessions: %1." ).arg( number( tally_.sessions ) );
 		}
 		if ( loaded_ && !tally_.enabled && !tally_.translations_enabled )
 		{

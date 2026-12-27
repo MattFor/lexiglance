@@ -186,7 +186,7 @@ namespace lexiglance::gui
 		highlight_radius_( spin( 0, 32, QStringLiteral( " px" ), tr( "Square" ) ) ),
 		highlight_padding_x_( spin( -16, 16, QStringLiteral( " px" ) ) ),
 		highlight_padding_y_( spin( -16, 16, QStringLiteral( " px" ) ) ),
-		compositor_( combo( { tr( "Automatic (check for a compositor)" ), tr( "Translucent (needs a compositor)" ), tr( "Highlighter (no compositor)" ) } ) ),
+		compositor_( combo( { tr( "Automatic" ), tr( "Translucent (needs a compositor)" ), tr( "Highlighter (no compositor)" ) } ) ),
 		preview_text_( new QLineEdit() ),
 		highlight_preview_( new QLabel() ),
 		preview_( new QLabel() ),
@@ -348,7 +348,8 @@ namespace lexiglance::gui
 		scroll->setWidget( settings_column );
 		scroll->setWidgetResizable( true );
 		scroll->setFrameShape( QFrame::NoFrame );
-		scroll->setMinimumWidth( 400 );
+		// As wide as its longest row, which nothing could scroll to.
+		scroll->setMinimumWidth( std::max( 400, settings_column->minimumSizeHint().width() + scroll->verticalScrollBar()->sizeHint().width() ) );
 		scroll->setHorizontalScrollBarPolicy( Qt::ScrollBarAlwaysOff );
 
 		auto* preview_column = new QVBoxLayout();

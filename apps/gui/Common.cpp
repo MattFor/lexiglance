@@ -11,6 +11,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHash>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
@@ -60,6 +61,41 @@ namespace lexiglance::gui
 		QString path = steps.join( QGuiApplication::isRightToLeft() ? QStringLiteral( " ← " ) : QStringLiteral( " → " ) );
 		// Of a button that opens a dialog.
 		return path.remove( QStringLiteral( "…" ) );
+	}
+
+	QString sided( const QString& html )
+	{
+		if ( !QGuiApplication::isRightToLeft() )
+		{
+			return html;
+		}
+		// Qt lays a table's columns out from the left whatever its direction, so the cells change places.
+		static const QRegularExpression row( QStringLiteral( "<tr>(.*?)</tr>" ), QRegularExpression::DotMatchesEverythingOption );
+		static const QRegularExpression cell( QStringLiteral( "<td(.*?)</td>" ), QRegularExpression::DotMatchesEverythingOption );
+		QString                         out;
+		qsizetype                       end = 0;
+		for ( auto rows = row.globalMatch( html ); rows.hasNext(); )
+		{
+			const auto match = rows.next();
+			QString    cells;
+			for ( auto each = cell.globalMatch( match.captured( 1 ) ); each.hasNext(); )
+			{
+				cells.prepend( QStringLiteral( "<td dir=\"rtl\"%1</td>" ).arg( each.next().captured( 1 ).replace( QStringLiteral( "padding-right:" ), QStringLiteral( "padding-left:" ) ) ) );
+			}
+			// The names on the right stay the narrow column.
+			cells.insert( 3, QStringLiteral( " width=\"70%\"" ) );
+			out += html.sliced( end, match.capturedStart() - end ) + QStringLiteral( "<tr>" ) + cells + QStringLiteral( "</tr>" );
+			end = match.capturedEnd();
+		}
+		return ( out + html.sliced( end ) ).replace( QStringLiteral( "<table" ), QStringLiteral( "<table width=\"100%\"" ) );
+	}
+
+	void alignToSide( QLabel* label )
+	{
+		if ( QGuiApplication::isRightToLeft() )
+		{
+			label->setAlignment( Qt::AlignRight | Qt::AlignAbsolute | Qt::AlignVCenter );
+		}
 	}
 
 	QString withLinks( QString escaped )

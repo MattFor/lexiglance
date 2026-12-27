@@ -47,7 +47,7 @@ namespace lexiglance::gui
 			{
 				html += QStringLiteral( "<tr><td style=\"padding-right: 18px\">%1</td><td>%2</td></tr>" ).arg( what, where );
 			}
-			return html + QStringLiteral( "</table>" );
+			return sided( html + QStringLiteral( "</table>" ) );
 		}
 
 	} // namespace

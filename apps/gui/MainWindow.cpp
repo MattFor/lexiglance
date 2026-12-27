@@ -70,7 +70,7 @@ namespace lexiglance::gui
 			const QString accent  = QStringLiteral( "#3578d2" );
 			return QStringLiteral( R"(
 QGroupBox { background: %1; border: 1px solid %3; border-radius: 10px; margin-top: 1.6em; padding: 10px 12px 12px 12px; }
-QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 4px; padding: 0 2px; color: %5; font-weight: 600; }
+QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 4px; padding: 2px 2px 0 2px; color: %5; font-weight: 600; }
 QPushButton { background: %4; border: 1px solid %3; border-radius: 6px; padding: 5px 14px; }
 QPushButton:hover { border-color: %8; }
 QPushButton:pressed { background: %3; }
@@ -297,6 +297,8 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		} );
 		navigation_->setCurrentRow( 0 );
 
+		// Cut off rather than widening the window.
+		connection_->setSizePolicy( QSizePolicy::Ignored, QSizePolicy::Preferred );
 		statusBar()->addWidget( connection_, 1 );
 		statusBar()->addPermanentWidget( summary_ );
 		statusBar()->addPermanentWidget( start_button_ );
