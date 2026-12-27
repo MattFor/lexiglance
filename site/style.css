@@ -34,6 +34,7 @@ img, svg, video { display: block; }
 img { max-width: 100%; height: auto; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .lead { max-width: 720px; margin: 14px 0 30px; }
+main { outline: none; }
 main > section { padding-top: 76px; padding-bottom: 76px; }
 .band { background: var(--band); }
 .js .rise { opacity: 0; transform: translateY(26px); }

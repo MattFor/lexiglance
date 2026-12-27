@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const all = (what, where = document) => [...where.querySelectorAll(what)];
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const wait = ms => new Promise(done => setTimeout(done, ms));
-const onTheme = [];
+const onTheme = [], onLeave = [];
 
 // ---- Theme: the new one opens as a circle from the button.
 $("theme").addEventListener("click", e => {
@@ -25,7 +25,6 @@ $("theme").addEventListener("click", e => {
 const seen = new IntersectionObserver(list => list.forEach(e => {
   if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); }
 }), { rootMargin: "0px 0px -12% 0px" });
-all(".rise").forEach(part => seen.observe(part));
 
 // ---- The eye in the footer looks at the pointer.
 const eye = document.querySelector(".eye"), pupil = document.querySelector(".pupil");
@@ -55,6 +54,7 @@ function swap(box, name) {
 
 // Lays the marks over the given words, one for each line that they stand on.
 function mark(marks, words) {
+  if (!marks[0].offsetParent) return;
   const home = marks[0].offsetParent.getBoundingClientRect(), lines = [];
   for (const word of words) for (const r of word.getClientRects()) {
     const last = lines.at(-1);
@@ -67,10 +67,9 @@ function mark(marks, words) {
   });
 }
 
-const try_ = $("try");
-if (try_) {
+function home(try_) {
   // ---- The text at the top.
-  const popup = $("popup"), english = $("english"), key = $("sentence"), bar = document.querySelector("#langs .bar");
+  const popup = $("popup"), said = $("said"), english = $("english"), key = $("sentence"), bar = document.querySelector("#langs .bar");
   const cursor = document.querySelector(".cursor"), marks = all(".text > .mark");
   let sample = document.querySelector(".sample:not([hidden])"), word, held = false, locked = false, touring = false;
 
@@ -84,7 +83,7 @@ if (try_) {
     }
     mark(marks, parts);
     swap(popup, word.dataset.p);
-    $("said").textContent = word.dataset.alt;
+    said.textContent = word.dataset.alt;
   }
 
   function translate() {
@@ -103,7 +102,7 @@ if (try_) {
   }
 
   function underline() {
-    const on = document.querySelector("#langs [aria-pressed=true]");
+    const on = bar.parentElement.querySelector("[aria-pressed=true]");
     bar.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px) scaleX(${on.offsetWidth / 100})`;
   }
 
@@ -135,6 +134,7 @@ if (try_) {
   addEventListener("pointermove", e => { if (e.isTrusted) shift(e.shiftKey); }, { passive: true });
   addEventListener("blur", () => shift(false));
   document.querySelector(".desk").addEventListener("pointermove", mine, { passive: true });
+  onLeave.push(mine);
 
   // ---- Until the visitor points, a pointer shows how it goes: some words, then the sentence.
   async function glide(to) {
@@ -167,7 +167,7 @@ if (try_) {
     mine();
   }
   new IntersectionObserver((list, me) => {
-    if (list[0].isIntersecting && !still.matches) { me.disconnect(); setTimeout(() => { if (!word.matches(":hover")) tour(); }, 1300); }
+    if (list[0].isIntersecting && !still.matches) { me.disconnect(); setTimeout(() => { if (try_.isConnected && !word.matches(":hover")) tour(); }, 1300); }
   }, { threshold: .6 }).observe(try_);
 
   const again = () => { underline(); mark(marks, all(".on", sample)); };
@@ -220,7 +220,7 @@ if (try_) {
   onTheme.push(() => { clips.forEach(v => { if (v.dataset.has) load(v); else poster(v); }); run(); });
 
   // ---- The wheel and the flashcard.
-  const make = $("make"), letters = all(".line b"), wheel = $("wheel"), rat = document.querySelector(".rat i"), line = [make.querySelector(".mark")];
+  const make = $("make"), fewer = $("fewer"), more = $("more"), letters = all(".line b"), wheel = $("wheel"), rat = document.querySelector(".rat i"), line = [make.querySelector(".mark")];
   let length = 3;
   const turn = to => {
     length = to;
@@ -228,8 +228,8 @@ if (try_) {
     letters.forEach((b, i) => b.classList.toggle("on", i < length));
     mark(line, letters.slice(0, length));
     swap(wheel, `wheel-${length - 1}`);
-    $("fewer").disabled = length === 1;
-    $("more").disabled = length === 3;
+    fewer.disabled = length === 1;
+    more.disabled = length === 3;
     make.classList.toggle("whole", length === 3);
   };
   const deal = () => {
@@ -240,8 +240,8 @@ if (try_) {
   };
   let busy = false;
   const hands = f => () => { busy = false; f(); };
-  $("fewer").addEventListener("click", hands(() => turn(Math.max(1, length - 1))));
-  $("more").addEventListener("click", hands(() => turn(Math.min(3, length + 1))));
+  fewer.addEventListener("click", hands(() => turn(Math.max(1, length - 1))));
+  more.addEventListener("click", hands(() => turn(Math.min(3, length + 1))));
   $("plus").addEventListener("click", hands(deal));
   addEventListener("resize", () => mark(line, letters.slice(0, length)));
   document.fonts.ready.then(() => mark(line, letters.slice(0, length)));
@@ -268,3 +268,53 @@ if (try_) {
     $("get").textContent = `Download for ${{ windows: "Windows", linux: "Linux", macos: "macOS" }[os]}`;
   }
 }
+
+function begin(main) {
+  all(".rise", main).forEach(part => seen.observe(part));
+  const hero = main.querySelector("#try");
+  if (hero) home(hero);
+}
+begin(document.querySelector("main"));
+
+// ---- The pages change in place: a page load shows an empty window for a moment, and that looks like a flash.
+const pages = new Map([[location.pathname, Promise.resolve({ main: document.querySelector("main"), title: document.title })]]);
+const page = path => {
+  if (!pages.has(path)) pages.set(path, fetch(path).then(async answer => {
+    if (!answer.ok) throw new Error(answer.status);
+    const there = new DOMParser().parseFromString(await answer.text(), "text/html");
+    return { main: document.adoptNode(there.querySelector("main")), title: there.title, fresh: true };
+  }).catch(error => { pages.delete(path); throw error; }));
+  return pages.get(path);
+};
+let asked = 0;
+async function go(url, back) {
+  const turn = ++asked, now = document.querySelector("main"), to = await page(url.pathname);
+  if (turn !== asked) return;
+  history.scrollRestoration = "manual";
+  if (!back) { history.replaceState({ y: scrollY }, ""); history.pushState(null, "", url); }
+  const other = to.main !== now;
+  if (other) {
+    onLeave.forEach(f => f());
+    now.replaceWith(to.main);
+    document.title = to.title;
+    if (to.fresh) { to.fresh = false; begin(to.main); }
+    // For who reads by ear or by key: on from the top of the new page.
+    to.main.tabIndex = -1;
+    to.main.focus({ preventScroll: true });
+    document.fonts.ready.then(() => dispatchEvent(new Event("resize")));
+  }
+  const behavior = other || back ? "instant" : "auto", part = url.hash && $(url.hash.slice(1));
+  if (back?.y === undefined && part) part.scrollIntoView({ behavior }); else scrollTo({ top: back?.y ?? 0, behavior });
+}
+const inside = e => {
+  const link = e.target.closest?.("a[href]"), url = link && new URL(link.href);
+  return url && url.origin === location.origin && url.pathname.endsWith("/") ? url : null;
+};
+addEventListener("pointerover", e => { const url = inside(e); if (url) page(url.pathname).catch(() => {}); }, { passive: true });
+addEventListener("click", e => {
+  const url = inside(e);
+  if (!url || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  go(url).catch(() => { location.href = url; });
+});
+addEventListener("popstate", e => go(new URL(location), e.state ?? {}).catch(() => location.reload()));
