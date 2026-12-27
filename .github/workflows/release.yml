@@ -119,6 +119,16 @@ jobs:
           # shellcheck disable=SC2016 # the hook's own variables, not the step's
           sed -i 's/"${CHECKRT_LIBS}:${LD_LIBRARY_PATH}"/"${CHECKRT_LIBS}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"/' "$hook"
           grep -qF 'LD_LIBRARY_PATH:+' "$hook"
+          # The copy that an update replaces starts this one and hands down its library path. Its mount goes away as it
+          # ends, and a library mapped from there would end this copy with SIGBUS.
+          cat - "$hook" > hook <<'EOF'
+          IFS=: read -ra paths <<< "${LD_LIBRARY_PATH:-}"
+          unset LD_LIBRARY_PATH
+          for path in "${paths[@]}"; do
+              [[ $path == */checkrt/* ]] || export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$path"
+          done
+          EOF
+          mv hook "$hook"
           # The AppImage's own icon (.DirIcon) is made from a PNG in the top level.
           cp data/windows/lexiglance.png AppDir/lexiglance.png
           # Under its published name and from dist: zsyncmake writes the .zsync to the working directory, and the file
@@ -131,6 +141,10 @@ jobs:
           [ "$(env -u APPIMAGE_EXTRACT_AND_RUN ./Lexiglance-x86_64.AppImage --appimage-updateinformation)" = "$UPDATE_INFORMATION" ]
           # Started as a user starts it: the runtime, AppRun and its hooks, the bundled libraries, then the daemon.
           ./Lexiglance-x86_64.AppImage --daemon --version
+          # Started by a copy whose libraries are gone.
+          mkdir -p old/checkrt/cxx && : > old/checkrt/cxx/libstdc++.so.6
+          LD_LIBRARY_PATH="$PWD/old/checkrt/cxx" ./Lexiglance-x86_64.AppImage --daemon --version
+          rm -r old
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-appimage

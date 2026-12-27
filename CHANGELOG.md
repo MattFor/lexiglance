@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Linux: the AppImage always starts again after an update. Before, the tray icon or the lookups could be gone until the
+  next login.
+
 ## [2.0.0] - 04:43 CET 27-12-2026
 
 ### Added
