@@ -92,8 +92,13 @@ jobs:
         run: ctest --test-dir build --output-on-failure
 
   tidy:
-    name: clang-tidy
+    name: clang-tidy (${{ matrix.part }} of 4)
     runs-on: ubuntu-24.04
+    # A quarter of the sources each: one machine needs half an hour for all of them.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install dependencies
@@ -109,12 +114,9 @@ jobs:
         # fails the first missing include and then reports a cascade of false positives.
         run: >-
           git ls-files 'src/*.cpp' 'apps/*.cpp' 'tests/*.cpp'
-          ':!:src/platform/windows/*' ':!:src/platform/linux/*' ':!:tests/TestElevation.cpp'
-          | xargs -P "$(nproc)" -n 4 clang-tidy -p build --quiet --warnings-as-errors='*'
-      - name: Run clang-tidy (Linux platform)
-        run: >-
-          git ls-files 'src/platform/linux/*.cpp'
-          | xargs -P "$(nproc)" -n 4 clang-tidy -p build --quiet --warnings-as-errors='*'
+          ':!:src/platform/windows/*' ':!:tests/TestElevation.cpp'
+          | awk 'NR % 4 + 1 == ${{ matrix.part }}'
+          | xargs -P "$(nproc)" -n 1 clang-tidy -p build --quiet --warnings-as-errors='*'
 
   fedora:
     name: Fedora (GCC, .rpm package)
