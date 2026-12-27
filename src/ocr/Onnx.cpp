@@ -172,7 +172,7 @@ namespace lexiglance::ocr
 			{
 				return {};
 			}
-			std::string message = api->GetErrorMessage( status );
+			const std::string message = api->GetErrorMessage( status );
 			api->ReleaseStatus( status );
 			return fail( "{}", message );
 		}

@@ -81,8 +81,6 @@ namespace lexiglance::gui
 		class Catalogue final : public QTranslator
 		{
 		public:
-			using QTranslator::QTranslator;
-
 			[[nodiscard]] bool isEmpty() const override
 			{
 				return false;
@@ -112,7 +110,8 @@ namespace lexiglance::gui
 	void useInterfaceLanguage( std::string_view setting )
 	{
 		static const QLocale system;
-		static const bool    installed = QCoreApplication::installTranslator( new Catalogue( qApp ) );
+		static Catalogue     catalogue;
+		static const bool    installed = QCoreApplication::installTranslator( &catalogue );
 		( void )installed;
 		inUse() = text::use( setting );
 		const QLocale own( qs( inUse() ) );
