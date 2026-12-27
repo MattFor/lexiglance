@@ -75,13 +75,13 @@ namespace lexiglance::gui
 		query_( new QLineEdit() ),
 		results_( new QTextBrowser() ),
 		timing_( new QLabel() ),
-		watch_( new QCheckBox( QStringLiteral( "Watch clipboard" ) ) ),
+		watch_( new QCheckBox( tr( "Watch clipboard" ) ) ),
 		debounce_( new QTimer( this ) )
 	{
 		auto* layout = new QVBoxLayout( this );
 		layout->setContentsMargins( 24, 20, 24, 20 );
 		auto* row = new QHBoxLayout();
-		query_->setPlaceholderText( QStringLiteral( "Type or paste a word or sentence (inflected forms work too)" ) );
+		query_->setPlaceholderText( tr( "Type or paste a word or sentence (inflected forms work too)" ) );
 		query_->setClearButtonEnabled( true );
 		QFont font = query_->font();
 		font.setPointSizeF( font.pointSizeF() * 1.4 );
@@ -90,12 +90,12 @@ namespace lexiglance::gui
 		timing_->setEnabled( false );
 		timing_->setTextFormat( Qt::PlainText );
 		row->addWidget( timing_ );
-		watch_->setToolTip( QStringLiteral( "Looks up text as soon as it's copied, for example by a text hooker" ) );
+		watch_->setToolTip( tr( "Looks up text as soon as it's copied, for example by a text hooker" ) );
 		watch_->setChecked( applicationMemory().value( QStringLiteral( "search/watch_clipboard" ) ).toBool() );
 		row->addWidget( watch_ );
 		layout->addLayout( row );
 		results_->setOpenLinks( false );
-		results_->setPlaceholderText( QStringLiteral( "Results appear as you type. Words you look up on screen show up here too." ) );
+		results_->setPlaceholderText( tr( "Results appear as you type. Words you look up on screen show up here too." ) );
 		layout->addWidget( results_, 1 );
 		query_->installEventFilter( this );
 
@@ -219,7 +219,7 @@ namespace lexiglance::gui
 		{
 			links << QStringLiteral( "<a href=\"?query=%1\" style=\"text-decoration:none;\">%2</a>" ).arg( QString::fromLatin1( QUrl::toPercentEncoding( word ) ), word.toHtmlEscaped() );
 		}
-		results_->setHtml( QStringLiteral( "<p style=\"color:#8a8d94;\">Recently looked up</p><p style=\"font-size:18pt;\">%1</p>" ).arg( links.join( QStringLiteral( "&emsp; " ) ) ) );
+		results_->setHtml( QStringLiteral( "<p style=\"color:#8a8d94;\">%1</p><p style=\"font-size:18pt;\">%2</p>" ).arg( tr( "Recent lookups" ), links.join( QStringLiteral( "&emsp; " ) ) ) );
 	}
 
 	void SearchPage::act( const QUrl& url )
@@ -236,27 +236,27 @@ namespace lexiglance::gui
 		{
 			copied_ = term.expression;
 			QGuiApplication::clipboard()->setText( term.expression );
-			timing_->setText( QStringLiteral( "Copied %1" ).arg( term.expression ) );
+			timing_->setText( tr( "Copied %1" ).arg( term.expression ) );
 		}
 		else if ( action == QStringLiteral( "audio" ) )
 		{
 			params.beginObject().field( "expression", ss( term.expression ) ).field( "reading", ss( term.reading ) ).endObject();
-			timing_->setText( QStringLiteral( "Playing %1…" ).arg( term.expression ) );
+			timing_->setText( tr( "Playing %1…" ).arg( term.expression ) );
 			client().call(
 					"audio.play",
 					params.take(),
-					[this, word = term.expression]( const json::Value* result, const QString& error ) { timing_->setText( result != nullptr ? QStringLiteral( "Played %1" ).arg( word ) : error ); },
+					[this, word = term.expression]( const json::Value* result, const QString& error ) { timing_->setText( result != nullptr ? tr( "Played %1" ).arg( word ) : error ); },
 					25000
 			);
 		}
 		else if ( action == QStringLiteral( "anki" ) )
 		{
 			params.beginObject().field( "text", ss( shown_query_ ) ).field( "entry", entry ).field( "max_length", search_length ).endObject();
-			timing_->setText( QStringLiteral( "Adding %1 to Anki…" ).arg( term.expression ) );
+			timing_->setText( tr( "Adding %1 to Anki…" ).arg( term.expression ) );
 			client().call(
 					"anki.add",
 					params.take(),
-					[this, word = term.expression]( const json::Value* result, const QString& error ) { timing_->setText( result != nullptr ? QStringLiteral( "Added %1 to Anki" ).arg( word ) : error ); },
+					[this, word = term.expression]( const json::Value* result, const QString& error ) { timing_->setText( result != nullptr ? tr( "Added %1 to Anki" ).arg( word ) : error ); },
 					35000
 			);
 		}
@@ -292,12 +292,12 @@ namespace lexiglance::gui
 			const auto  link = [entry]( const QString& action, const QString& label ) { return QStringLiteral( "<a href=\"lexiglance:%1?entry=%2\">%3</a>" ).arg( action ).arg( entry ).arg( label ); };
 			if ( config.audio.enabled )
 			{
-				actions << link( QStringLiteral( "audio" ), QStringLiteral( "Play" ) );
+				actions << link( QStringLiteral( "audio" ), tr( "Play" ) );
 			}
-			actions << link( QStringLiteral( "copy" ), QStringLiteral( "Copy" ) );
+			actions << link( QStringLiteral( "copy" ), tr( "Copy" ) );
 			if ( config.anki.enabled )
 			{
-				actions << link( QStringLiteral( "anki" ), QStringLiteral( "Add to Anki" ) );
+				actions << link( QStringLiteral( "anki" ), tr( "Add to Anki" ) );
 			}
 			html += QStringLiteral( "<div style=\"margin:2px 0 4px 0;\">%1</div>" ).arg( actions.join( QStringLiteral( "&nbsp;&nbsp;·&nbsp;&nbsp;" ) ) );
 
@@ -354,7 +354,7 @@ namespace lexiglance::gui
 			                      qs( kanji["kunyomi"].asString() ).toHtmlEscaped() );
 		}
 
-		results_->setHtml( html.isEmpty() ? QStringLiteral( "<p>No results.</p>" ) : html );
+		results_->setHtml( html.isEmpty() ? "<p>" + tr( "No results." ) + "</p>" : html );
 		results_->verticalScrollBar()->setValue( scrolled );
 	}
 

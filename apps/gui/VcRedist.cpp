@@ -56,10 +56,10 @@ namespace lexiglance::gui::vcredist
 			// 1602 and 1223: the permission prompt was dismissed, which is an answer rather than a fault.
 			if ( code == 1602 || code == 1223 )
 			{
-				done( QStringLiteral( "the Visual C++ Redistributable was not installed, so OCR cannot read anything yet" ) );
+				done( tr( "the Visual C++ Redistributable was not installed, so OCR cannot read anything yet" ) );
 				return;
 			}
-			done( QStringLiteral( "the Visual C++ Redistributable installer failed (code %1); you can install it yourself from https://aka.ms/vs/17/release/vc_redist.%2.exe" ).arg( code ).arg( architecture() ) );
+			done( tr( "the Visual C++ Redistributable installer failed (code %1); you can install it yourself from https://aka.ms/vs/17/release/vc_redist.%2.exe" ).arg( code ).arg( architecture() ) );
 		} );
 		// A process that never starts sends no finished(), so its answer comes from here instead.
 		QObject::connect( process, &QProcess::errorOccurred, owner, [process, installer, done]( QProcess::ProcessError error ) {
@@ -69,7 +69,7 @@ namespace lexiglance::gui::vcredist
 			}
 			process->deleteLater();
 			QFile::remove( installer );
-			done( QStringLiteral( "couldn't start the Visual C++ Redistributable installer (%1)" ).arg( installer ) );
+			done( tr( "couldn't start the Visual C++ Redistributable installer (%1)" ).arg( installer ) );
 		} );
 		process->start( installer, { QStringLiteral( "/install" ), QStringLiteral( "/passive" ), QStringLiteral( "/norestart" ) } );
 	}

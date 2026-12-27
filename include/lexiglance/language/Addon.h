@@ -54,7 +54,7 @@ namespace lexiglance::lang::addon
 	[[nodiscard]] std::vector<std::pair<text::Both, text::Both>> describe( const Contents& contents );
 
 	// To be read before an add-on with models is installed.
-	inline constexpr std::string_view trust_models = "It has models, which run inside Lexiglance. Install it only if it comes from someone trusted.";
+	inline constexpr std::string_view trust_models = text::mark( "It has models, which run inside Lexiglance. Install it only if it comes from someone trusted." );
 
 	// An add-on unpacked beside the languages and checked, with nothing changed yet. What was unpacked goes with it.
 	class Addon

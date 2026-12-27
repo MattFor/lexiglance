@@ -64,7 +64,7 @@ namespace lexiglance::gui::desktop
 			{
 				if ( error != nullptr )
 				{
-					*error = QStringLiteral( "Couldn't write %1" ).arg( QDir::toNativeSeparators( path ) );
+					*error = tr( "Couldn't write %1" ).arg( QDir::toNativeSeparators( path ) );
 				}
 				return false;
 			}
@@ -172,17 +172,15 @@ namespace lexiglance::gui::desktop
 
 		QString autostartText()
 		{
-			return QStringLiteral(
-						   "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-						   "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
-						   "<plist version=\"1.0\">\n<dict>\n"
-						   "\t<key>Label</key>\n\t<string>io.github.mattfor.lexiglance</string>\n"
-						   "\t<key>AssociatedBundleIdentifiers</key>\n\t<string>io.github.mattfor.lexiglance</string>\n"
-						   "\t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>%1</string>\n\t\t<string>--tray</string>\n\t</array>\n"
-						   "\t<key>RunAtLoad</key>\n\t<true/>\n"
-						   "\t<key>ProcessType</key>\n\t<string>Interactive</string>\n"
-						   "</dict>\n</plist>\n"
-			)
+			return QStringLiteral( "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+			                       "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+			                       "<plist version=\"1.0\">\n<dict>\n"
+			                       "\t<key>Label</key>\n\t<string>io.github.mattfor.lexiglance</string>\n"
+			                       "\t<key>AssociatedBundleIdentifiers</key>\n\t<string>io.github.mattfor.lexiglance</string>\n"
+			                       "\t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>%1</string>\n\t\t<string>--tray</string>\n\t</array>\n"
+			                       "\t<key>RunAtLoad</key>\n\t<true/>\n"
+			                       "\t<key>ProcessType</key>\n\t<string>Interactive</string>\n"
+			                       "</dict>\n</plist>\n" )
 			        .arg( QFileInfo( QCoreApplication::applicationFilePath() ).canonicalFilePath().toHtmlEscaped() );
 		}
 
@@ -214,7 +212,7 @@ namespace lexiglance::gui::desktop
 	{
 		if ( error != nullptr )
 		{
-			*error = QStringLiteral( "Drag Lexiglance into Applications to find it in Launchpad and Spotlight." );
+			*error = tr( "Drag Lexiglance into Applications to find it in Launchpad and Spotlight." );
 		}
 		return false;
 	}
@@ -330,7 +328,7 @@ namespace lexiglance::gui::desktop
 		{
 			if ( error != nullptr )
 			{
-				*error = QStringLiteral( "Couldn't remove %1" ).arg( QDir::toNativeSeparators( shortcut() ) );
+				*error = tr( "Couldn't remove %1" ).arg( QDir::toNativeSeparators( shortcut() ) );
 			}
 			return false;
 		}
@@ -339,7 +337,7 @@ namespace lexiglance::gui::desktop
 		{
 			if ( error != nullptr )
 			{
-				*error = QStringLiteral( "Couldn't write %1" ).arg( QDir::toNativeSeparators( shortcut() ) );
+				*error = tr( "Couldn't write %1" ).arg( QDir::toNativeSeparators( shortcut() ) );
 			}
 			return false;
 		}
@@ -763,7 +761,7 @@ namespace lexiglance::gui::desktop
 				}
 				if ( generated( entry.text ) && entryProgram( entry.text ).isEmpty() ? !QFile::remove( entry.path ) : !save( entry.path, QString( entry.text ).remove( hiding_line ) ) )
 				{
-					return failed( error, QStringLiteral( "Couldn't change %1" ), entry.path );
+					return failed( error, tr( "Couldn't change %1" ), entry.path );
 				}
 			}
 			return menuEntryShown() || save( userEntry(), entryText(), error );
@@ -784,16 +782,16 @@ namespace lexiglance::gui::desktop
 					const QString cover = userApplications() + "/" + entry.relative;
 					if ( QFile::exists( cover ) || !save( cover, QStringLiteral( "[Desktop Entry]\nType=Application\nName=Lexiglance\nNoDisplay=true\nHidden=true\n%1true\n" ).arg( generated_key ), error ) )
 					{
-						return failed( error, QStringLiteral( "Couldn't hide %1" ), entry.path );
+						return failed( error, tr( "Couldn't hide %1" ), entry.path );
 					}
 				}
 				else if ( generated( entry.text ) && unedited( entry.text ) ? !QFile::remove( entry.path ) : !save( entry.path, QString( entry.text ).replace( QStringLiteral( "[Desktop Entry]\n" ), QStringLiteral( "[Desktop Entry]\nNoDisplay=true\n" ) ) ) )
 				{
-					return failed( error, QStringLiteral( "Couldn't change %1" ), entry.path );
+					return failed( error, tr( "Couldn't change %1" ), entry.path );
 				}
 			}
 		}
-		return !menuEntryShown() || failed( error, QStringLiteral( "Couldn't remove %1 from the menu" ), QStringLiteral( "Lexiglance" ) );
+		return !menuEntryShown() || failed( error, tr( "Couldn't remove %1 from the menu" ), tr( "Lexiglance" ) );
 	}
 
 	bool autostartEnabled()

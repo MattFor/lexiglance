@@ -35,26 +35,26 @@ namespace lexiglance::gui
 	} // namespace
 
 	LanguageGroup::LanguageGroup( Context context, std::function<void()> toggled, QWidget* parent ) :
-		QGroupBox( QStringLiteral( "Languages" ), parent ),
+		QGroupBox( tr( "Languages" ), parent ),
 		context_( std::move( context ) ),
 		toggled_( std::move( toggled ) ),
 		list_( new QTreeWidget() ),
 		details_( new QLabel() ),
-		share_( new QPushButton( QIcon::fromTheme( QStringLiteral( "document-send" ) ), QStringLiteral( "Share..." ) ) ),
-		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), QStringLiteral( "Remove..." ) ) ),
+		share_( new QPushButton( QIcon::fromTheme( QStringLiteral( "document-send" ) ), tr( "Share..." ) ) ),
+		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), tr( "Remove..." ) ) ),
 		form_( new QFormLayout() )
 	{
 		auto* layout = new QVBoxLayout( this );
-		layout->addWidget( note( QStringLiteral( "Text in the ticked languages is looked up. Fewer languages make lookups and OCR faster; at least one must stay on. "
-		                                         "Others can be added: from a file somebody shared, which can also be dropped on this window, or made here." ) ) );
+		layout->addWidget( note( tr( "Text in the ticked languages is looked up. Fewer languages make lookups and OCR faster; at least one must stay on. "
+		                             "Others can be added: from a file somebody shared, which can also be dropped on this window, or made here." ) ) );
 
 		auto* toolbar = new QHBoxLayout();
-		auto* install = new QPushButton( QIcon::fromTheme( QStringLiteral( "document-open" ) ), QStringLiteral( "Install from file..." ) );
-		auto* create  = new QPushButton( QStringLiteral( "New language..." ) );
-		install->setToolTip( QStringLiteral( "A language somebody shared (.zip), or a language file (.json)" ) );
-		create->setToolTip( QStringLiteral( "Makes a language from its name and alphabet" ) );
-		share_->setToolTip( QStringLiteral( "Writes the selected added language to a file for others to install" ) );
-		remove_->setToolTip( QStringLiteral( "Removes the selected added language" ) );
+		auto* install = new QPushButton( QIcon::fromTheme( QStringLiteral( "document-open" ) ), tr( "Install from file..." ) );
+		auto* create  = new QPushButton( tr( "New language..." ) );
+		install->setToolTip( tr( "A language somebody shared (.zip), or a language file (.json)" ) );
+		create->setToolTip( tr( "Makes a language from its name and alphabet" ) );
+		share_->setToolTip( tr( "Writes the selected added language to a file for others to install" ) );
+		remove_->setToolTip( tr( "Removes the selected added language" ) );
 		toolbar->addWidget( install );
 		toolbar->addWidget( create );
 		toolbar->addStretch( 1 );
@@ -62,9 +62,9 @@ namespace lexiglance::gui
 		toolbar->addWidget( remove_ );
 		layout->addLayout( toolbar );
 
-		list_->setAccessibleName( QStringLiteral( "Languages" ) );
+		list_->setAccessibleName( tr( "Languages" ) );
 		list_->setColumnCount( 2 );
-		list_->setHeaderLabels( { QStringLiteral( "Language" ), QStringLiteral( "Origin" ) } );
+		list_->setHeaderLabels( { tr( "Language" ), tr( "Origin" ) } );
 		list_->setRootIsDecorated( false );
 		list_->setAlternatingRowColors( true );
 		list_->setUniformRowHeights( true );
@@ -82,9 +82,9 @@ namespace lexiglance::gui
 		connect( install, &QPushButton::clicked, this, [this] {
 			const auto files = QFileDialog::getOpenFileNames(
 					this,
-					QStringLiteral( "Install languages" ),
+					tr( "Install languages" ),
 					QStandardPaths::writableLocation( QStandardPaths::DownloadLocation ),
-					QStringLiteral( "Languages (*.zip *.json)" )
+					tr( "Languages (*.zip *.json)" )
 			);
 			if ( !files.isEmpty() && context_.languages != nullptr )
 			{
@@ -136,14 +136,14 @@ namespace lexiglance::gui
 		for ( const lang::Language* language : lang::languages() )
 		{
 			const auto file   = std::ranges::find_if( own, [&]( const lang::OwnLanguage& mine ) { return mine.problem.empty() && mine.code == language->code(); } );
-			QString    origin = QStringLiteral( "Built in" );
+			QString    origin = tr( "Built in" );
 			if ( file != own.end() )
 			{
-				origin = lang::writtenInCode( language->code() ) ? QStringLiteral( "Built in, with other dictionaries offered" )
-				       : lang::builtIn( language->code() )       ? QStringLiteral( "Added, in place of the built-in one" )
-				                                                 : QStringLiteral( "Added" );
+				origin = lang::writtenInCode( language->code() ) ? tr( "Built in, with other dictionaries offered" )
+				       : lang::builtIn( language->code() )       ? tr( "Added, in place of the built-in one" )
+				                                                 : tr( "Added" );
 			}
-			auto* item = row( qs( language->name() ), origin, file != own.end() ? file - own.begin() : -1 );
+			auto* item = row( known( language->name() ), origin, file != own.end() ? file - own.begin() : -1 );
 			item->setData( 0, code_role, qs( language->code() ) );
 			item->setCheckState( 0, Qt::Checked );
 		}
@@ -151,7 +151,7 @@ namespace lexiglance::gui
 		{
 			if ( !mine.problem.empty() )
 			{
-				auto* item = row( qs( mine.file.filename().string() ), QStringLiteral( "Not used: %1" ).arg( qs( mine.problem ) ), &mine - own.data() );
+				auto* item = row( qs( mine.file.filename().string() ), tr( "Not used: %1" ).arg( qs( mine.problem ) ), &mine - own.data() );
 				item->setForeground( 0, palette().color( QPalette::Disabled, QPalette::Text ) );
 			}
 		}
@@ -226,26 +226,21 @@ namespace lexiglance::gui
 		QStringList lines;
 		if ( !own->problem.empty() )
 		{
-			lines << QStringLiteral( "This file is not used: %1." ).arg( qs( own->problem ) );
+			lines << tr( "This file is not used: %1." ).arg( qs( own->problem ) );
 		}
-		QStringList about;
 		if ( !own->version.empty() )
 		{
-			about << QStringLiteral( "Version %1" ).arg( qs( own->version ) );
+			lines << tr( "Version %1" ).arg( qs( own->version ) );
 		}
 		if ( !own->author.empty() )
 		{
-			about << QStringLiteral( "by %1" ).arg( qs( own->author ) );
-		}
-		if ( !about.isEmpty() )
-		{
-			lines << about.join( u' ' );
+			lines << tr( "Made by %1" ).arg( qs( own->author ) );
 		}
 		if ( !own->homepage.empty() )
 		{
 			lines << qs( own->homepage );
 		}
-		lines << QStringLiteral( "File: %1" ).arg( QDir::toNativeSeparators( qs( own->file.string() ) ) );
+		lines << tr( "File: %1" ).arg( QDir::toNativeSeparators( qs( own->file.string() ) ) );
 		details_->setText( lines.join( u'\n' ) );
 	}
 

@@ -70,7 +70,7 @@ namespace lexiglance::gui
 		}
 		if ( with_picture && !picture.empty() )
 		{
-			out.push_back( { .name = std::string( picture_name ), .title = "A picture of the latest popup", .contents = picture } );
+			out.push_back( { .name = std::string( picture_name ), .title = text::both( "A picture of the latest popup" ), .contents = picture } );
 		}
 		return out;
 	}
@@ -143,8 +143,8 @@ namespace lexiglance::gui
 		client_( &client ),
 		extra_( std::move( extra ) ),
 		what_( new QPlainTextEdit() ),
-		picture_( new QCheckBox( QStringLiteral( "Include a picture of the latest popup" ) ) ),
-		extras_( new QCheckBox( QStringLiteral( "Include the Developer page's trace" ) ) ),
+		picture_( new QCheckBox( tr( "Include a picture of the latest popup" ) ) ),
+		extras_( new QCheckBox( tr( "Include the Developer page's trace" ) ) ),
 		contents_( new QLabel() ),
 		form_( new QWidget() ),
 		viewer_( new QWidget() ),
@@ -153,23 +153,23 @@ namespace lexiglance::gui
 		part_image_( new QLabel() ),
 		part_image_scroll_( new QScrollArea() ),
 		status_( new QLabel() ),
-		send_( new QPushButton( QStringLiteral( "Save and open GitHub" ) ) ),
-		cancel_( new QPushButton( QStringLiteral( "Cancel" ) ) )
+		send_( new QPushButton( tr( "Save and open GitHub" ) ) ),
+		cancel_( new QPushButton( tr( "Cancel" ) ) )
 	{
 		auto* layout = cardLayout();
-		layout->addWidget( cardTitle( QStringLiteral( "Report a problem" ) ) );
-		layout->addWidget( wrapped( QStringLiteral( "Lexiglance doesn't send anything by itself. This saves a report on your computer and opens GitHub's issue "
-		                                            "form with the main facts filled in, for you to drag the report into. You can check what it holds below." ) ) );
+		layout->addWidget( cardTitle( tr( "Report a problem" ) ) );
+		layout->addWidget( wrapped( tr( "Lexiglance doesn't send anything by itself. This saves a report on your computer and opens GitHub's issue "
+		                                "form with the main facts filled in, for you to drag the report into. You can check what it holds below." ) ) );
 
 		auto* form_layout = new QVBoxLayout( form_ );
 		form_layout->setContentsMargins( 0, 0, 0, 0 );
 		form_layout->setSpacing( 8 );
-		what_->setPlaceholderText( QStringLiteral( "What happened? What did you do, what did you expect, and what happened instead?" ) );
+		what_->setPlaceholderText( tr( "What happened? What did you do, what did you expect, and what happened instead?" ) );
 		what_->setFixedHeight( 96 );
 		form_layout->addWidget( what_ );
-		picture_->setToolTip( QStringLiteral( "The popup drawn again as it was: the word and the entries it showed, nothing else from your screen" ) );
+		picture_->setToolTip( tr( "The popup drawn again as it was: the word and the entries it showed, nothing else from your screen" ) );
 		form_layout->addWidget( picture_ );
-		extras_->setToolTip( QStringLiteral( "Every lookup since the Developer page was opened: the text read, where, in which window, and how long each step took" ) );
+		extras_->setToolTip( tr( "Every lookup since the Developer page was opened: the text read, where, in which window, and how long each step took" ) );
 		form_layout->addWidget( extras_ );
 		contents_->setTextFormat( Qt::RichText );
 		contents_->setWordWrap( true );
@@ -181,7 +181,7 @@ namespace lexiglance::gui
 		auto* viewer_header = new QHBoxLayout();
 		part_title_->setWordWrap( true );
 		viewer_header->addWidget( part_title_, 1 );
-		auto* back = new QPushButton( QStringLiteral( "Back" ) );
+		auto* back = new QPushButton( tr( "Back" ) );
 		viewer_header->addWidget( back );
 		viewer_layout->addLayout( viewer_header );
 		part_text_->setReadOnly( true );
@@ -235,11 +235,11 @@ namespace lexiglance::gui
 	{
 		saved_.clear();
 		gathered_.reset();
-		send_->setText( QStringLiteral( "Save and open GitHub" ) );
+		send_->setText( tr( "Save and open GitHub" ) );
 		send_->setEnabled( false );
 		cancel_->show();
-		status_->setText( QStringLiteral( "Collecting the status and the health report..." ) );
-		contents_->setText( QStringLiteral( "The report holds: ..." ) );
+		status_->setText( tr( "Collecting the status and the health report..." ) );
+		contents_->setText( tr( "The report holds:" ) );
 		form_->show();
 		viewer_->hide();
 		// Nothing more than what is needed unless ticked, each time.
@@ -252,7 +252,7 @@ namespace lexiglance::gui
 			gathered_ = std::move( gathered );
 			picture_->setEnabled( !gathered_->picture.empty() );
 			extras_->setVisible( !gathered_->extra.empty() );
-			status_->setText( gathered_->status ? QString() : QStringLiteral( "Lexiglance isn't running, so the report holds only what can be found without it." ) );
+			status_->setText( gathered_->status ? QString() : tr( "Lexiglance isn't running, so the report holds only what can be found without it." ) );
 			send_->setEnabled( true );
 			showList();
 		} );
@@ -267,13 +267,12 @@ namespace lexiglance::gui
 			return;
 		}
 		const QString muted = palette().color( QPalette::PlaceholderText ).name();
-		QString       html  = QStringLiteral( "<p style=\"margin-bottom: 4px\">The report holds:</p><table cellspacing=\"0\" cellpadding=\"2\">" );
+		QString       html  = QStringLiteral( "<p style=\"margin-bottom: 4px\">%1</p><table cellspacing=\"0\" cellpadding=\"2\">" ).arg( tr( "The report holds:" ) );
 		const auto    parts = gathered_->parts( what_->toPlainText(), picture_->isChecked(), extras_->isChecked() );
 		for ( std::size_t i = 0; i < parts.size(); ++i )
 		{
-			html += QStringLiteral( "<tr><td style=\"padding-right: 12px\">%1</td><td style=\"padding-right: 12px; color: %2\">%3</td><td><a href=\"%4\">View</a></td></tr>" )
-			                .arg( qs( parts[i].title ).toHtmlEscaped(), muted, qs( parts[i].name ).toHtmlEscaped() )
-			                .arg( i );
+			html += QStringLiteral( "<tr><td style=\"padding-right: 12px\">%1</td><td style=\"padding-right: 12px; color: %2\">%3</td><td><a href=\"%4\">%5</a></td></tr>" )
+			                .arg( qs( parts[i].title ).toHtmlEscaped(), muted, qs( parts[i].name ).toHtmlEscaped(), QString::number( i ), tr( "View" ) );
 		}
 		contents_->setText( html + QStringLiteral( "</table>" ) );
 		refit();
@@ -322,7 +321,7 @@ namespace lexiglance::gui
 		saved_ = saveReport( parts, &error );
 		if ( saved_.isEmpty() )
 		{
-			status_->setText( QStringLiteral( "<span style=\"color: #e0605a\">Couldn't save the report: %1</span>" ).arg( error.toHtmlEscaped() ) );
+			status_->setText( tr( "<span style=\"color: #e0605a\">Couldn't save the report: %1</span>" ).arg( error.toHtmlEscaped() ) );
 			return;
 		}
 		const std::string summary = report::summary( gathered_->input( what ) );
@@ -330,10 +329,10 @@ namespace lexiglance::gui
 		const QString folder = QFileInfo( saved_ ).absolutePath();
 		QDesktopServices::openUrl( QUrl::fromLocalFile( folder ) );
 		QDesktopServices::openUrl( QUrl::fromEncoded( QByteArray::fromStdString( report::issueUrl( ss( what ), summary ) ) ) );
-		status_->setText( QStringLiteral( "Saved as <a href=\"%1\">%2</a>. Drag it into the issue form that opened in your browser, then submit it. The summary is on the clipboard too." )
+		status_->setText( tr( "Saved as <a href=\"%1\">%2</a>. Drag it into the issue form that opened in your browser, then submit it. The summary is on the clipboard too." )
 		                          .arg( QUrl::fromLocalFile( folder ).toString(), QDir::toNativeSeparators( saved_ ).toHtmlEscaped() ) );
 		cancel_->hide();
-		send_->setText( QStringLiteral( "Done" ) );
+		send_->setText( tr( "Done" ) );
 		form_->hide();
 		refit();
 	}

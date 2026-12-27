@@ -62,6 +62,19 @@ namespace lexiglance::gui
 			QT_TR_NOOP( "&Save" ),
 			QT_TR_NOOP( "&Choose" ),
 			QT_TR_NOOP( "Directory:" ),
+			QT_TR_NOOP( "Host %1 not found" ),
+			QT_TR_NOOP( "Host unreachable" ),
+			QT_TR_NOOP( "Network unreachable" ),
+			QT_TR_NOOP( "Connection refused" ),
+			QT_TR_NOOP( "Connection closed" ),
+			QT_TR_NOOP( "Connection timed out" ),
+			QT_TR_NOOP( "Socket operation timed out" ),
+			QT_TR_NOOP( "Error transferring %1 - server replied with status code %2" ),
+			QT_TR_NOOP( "Error transferring %1 - server replied: %2" ),
+			QT_TR_NOOP( "Permission denied" ),
+			QT_TR_NOOP( "No such file or directory" ),
+			QT_TR_NOOP( "No space left on device" ),
+			QT_TR_NOOP( "Process failed to start" ),
 		};
 
 		// Whatever the class a text is in: the same English text has one translation.

@@ -122,46 +122,46 @@ namespace lexiglance::gui
 	} // namespace
 
 	OcrGroup::OcrGroup( Context context, QWidget* parent ) :
-		QGroupBox( QStringLiteral( "Screen text recognition (OCR)" ), parent ),
+		QGroupBox( tr( "Screen text recognition (OCR)" ), parent ),
 		context_( std::move( context ) ),
 		downloader_( new Downloader( this ) ),
 		mode_( new QComboBox() ),
 		engine_( new QComboBox() ),
-		vertical_( new QCheckBox( QStringLiteral( "Vertical text (manga, vertical novels)" ) ) ),
+		vertical_( new QCheckBox( tr( "Vertical text (manga, vertical novels)" ) ) ),
 		model_( new QComboBox() ),
 		own_( new QLabel() ),
-		choose_( new QPushButton( QStringLiteral( "Choose..." ) ) ),
-		remove_( new QPushButton( QStringLiteral( "Remove" ) ) ),
+		choose_( new QPushButton( tr( "Choose..." ) ) ),
+		remove_( new QPushButton( tr( "Remove" ) ) ),
 		windows_( new QPlainTextEdit() ),
 		status_( new QLabel() ),
 		download_( new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), QString() ) ),
-		runtime_( new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), QStringLiteral( "Install the Visual C++ Redistributable" ) ) ),
+		runtime_( new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), tr( "Install the Visual C++ Redistributable" ) ) ),
 		progress_( new QProgressBar() )
 	{
 		auto* layout = new QVBoxLayout( this );
-		layout->addWidget( note( QStringLiteral( "Reads text from the picture of the screen when an application exposes none: games, images, videos, "
-		                                         "Wine programs and some terminals. It reads only a small area around the pointer, and only while you hold the trigger." ) ) );
+		layout->addWidget( note( tr( "Reads text from the picture of the screen when an application exposes none: games, images, videos, "
+		                             "Wine programs and some terminals. It reads only a small area around the pointer, and only while you hold the trigger." ) ) );
 
 		auto* form = new QFormLayout();
-		mode_->addItems( { QStringLiteral( "Off" ), QStringLiteral( "When an application exposes no text" ), QStringLiteral( "Always" ) } );
-		engine_->addItems( { QStringLiteral( "Automatic (PaddleOCR when installed)" ), QStringLiteral( "PaddleOCR (most accurate)" ), QStringLiteral( "Tesseract" ) } );
-		model_->addItems( { QStringLiteral( "Fast" ), QStringLiteral( "Accurate (slower)" ) } );
-		form->addRow( QStringLiteral( "Use OCR" ), mode_ );
-		form->addRow( QStringLiteral( "Engine" ), engine_ );
-		form->addRow( QStringLiteral( "Tesseract model" ), model_ );
+		mode_->addItems( { tr( "Off" ), tr( "When an application exposes no text" ), tr( "Always" ) } );
+		engine_->addItems( { tr( "Automatic (PaddleOCR when installed)" ), tr( "PaddleOCR (most accurate)" ), tr( "Tesseract" ) } );
+		model_->addItems( { tr( "Fast" ), tr( "Accurate (slower)" ) } );
+		form->addRow( tr( "Use OCR" ), mode_ );
+		form->addRow( tr( "Engine" ), engine_ );
+		form->addRow( tr( "Tesseract model" ), model_ );
 		auto* own = new QHBoxLayout();
-		choose_->setToolTip( QStringLiteral( "A PaddleOCR text recognition model (.onnx) to read with instead of the downloaded one. A model without a character list of its own needs it beside it, as a .txt with the same name." ) );
-		remove_->setToolTip( QStringLiteral( "Deletes Lexiglance's copy of the model. The downloaded one reads again." ) );
-		choose_->setAccessibleName( QStringLiteral( "Choose own recognition model" ) );
-		remove_->setAccessibleName( QStringLiteral( "Remove own recognition model" ) );
+		choose_->setToolTip( tr( "A PaddleOCR text recognition model (.onnx) to read with instead of the downloaded one. A model without a character list of its own needs it beside it, as a .txt with the same name." ) );
+		remove_->setToolTip( tr( "Deletes Lexiglance's copy of the model. The downloaded one reads again." ) );
+		choose_->setAccessibleName( tr( "Choose own recognition model" ) );
+		remove_->setAccessibleName( tr( "Remove own recognition model" ) );
 		own->addWidget( own_, 1 );
 		own->addWidget( choose_ );
 		own->addWidget( remove_ );
-		form->addRow( QStringLiteral( "Own recognition model" ), own );
+		form->addRow( tr( "Own recognition model" ), own );
 		form->addRow( vertical_ );
 		layout->addLayout( form );
 
-		layout->addWidget( note( QStringLiteral( "Windows that always use OCR first (window class patterns, one per line):" ) ) );
+		layout->addWidget( note( tr( "Windows that always use OCR first (window class patterns, one per line):" ) ) );
 		windows_->setMaximumHeight( 80 );
 		windows_->setPlaceholderText( QStringLiteral( "steam_app_*" ) );
 		layout->addWidget( windows_ );
@@ -172,7 +172,7 @@ namespace lexiglance::gui
 		status_->setTextInteractionFlags( Qt::TextSelectableByMouse );
 		row->addWidget( status_, 1 );
 		// Only on a Windows that has no Visual C++ Redistributable, which PaddleOCR's runtime imports (updateDownloadButton).
-		runtime_->setToolTip( QStringLiteral( "Microsoft's runtime, which ONNX Runtime needs: without it PaddleOCR can't read anything. Windows will ask for permission, then Lexiglance restarts to use it." ) );
+		runtime_->setToolTip( tr( "Microsoft's runtime, which ONNX Runtime needs: without it PaddleOCR can't read anything. Windows will ask for permission, then Lexiglance restarts to use it." ) );
 		runtime_->hide();
 		row->addWidget( runtime_ );
 		row->addWidget( download_ );
@@ -202,7 +202,7 @@ namespace lexiglance::gui
 		} );
 		connect( runtime_, &QPushButton::clicked, this, [this] { downloadRedist(); } );
 		connect( choose_, &QPushButton::clicked, this, [this] {
-			const QString file = QFileDialog::getOpenFileName( this, QStringLiteral( "Choose a recognition model" ), QStandardPaths::writableLocation( QStandardPaths::DownloadLocation ), QStringLiteral( "ONNX models (*.onnx)" ) );
+			const QString file = QFileDialog::getOpenFileName( this, tr( "Choose a recognition model" ), QStandardPaths::writableLocation( QStandardPaths::DownloadLocation ), tr( "ONNX models (*.onnx)" ) );
 			if ( !file.isEmpty() )
 			{
 				ownModelChanged( ocr_install::installOwnModel( file ) );
@@ -289,8 +289,8 @@ namespace lexiglance::gui
 	void OcrGroup::showStatus( const json::Value& status )
 	{
 		// The reason in full here, where the download that fixes it is: the overview keeps to the summary.
-		const QString problem = qs( status["capture_problem"].asString() );
-		status_->setText( QStringLiteral( "Text capture: " ) + qs( status["capture"].asString() ) + ( problem.isEmpty() ? QString() : "\n" + problem ) );
+		const QString problem = qs( json::bothIn( status, "capture_problem" ) );
+		status_->setText( tr( "Text capture: %1" ).arg( qs( json::bothIn( status, "capture" ) ) ) + ( problem.isEmpty() ? QString() : "\n" + problem ) );
 		// Models are for the languages the daemon reads: turned on, with dictionaries.
 		std::vector<std::string> in_use;
 		for ( const json::Value& code : status["languages"].items() )
@@ -310,7 +310,7 @@ namespace lexiglance::gui
 		const auto languages = ocrLanguages();
 		model_->setEnabled( engine_->currentIndex() != 1 );
 		const bool own = ocr_install::ownModelInstalled();
-		own_->setText( own ? QStringLiteral( "Installed" ) : QStringLiteral( "None" ) );
+		own_->setText( own ? tr( "Installed" ) : tr( "None" ) );
 		own_->setEnabled( !tesseract );
 		choose_->setEnabled( !tesseract );
 		remove_->setEnabled( own );
@@ -318,22 +318,22 @@ namespace lexiglance::gui
 		runtime_->setVisible( !tesseract && !vcredist::missing().isEmpty() );
 		if ( tesseract )
 		{
-			download_->setText( modelInstalled( model_->currentIndex() == 1 ? "best" : "fast", languages ) ? QStringLiteral( "Re-download models" ) : QStringLiteral( "Download Tesseract models" ) );
+			download_->setText( modelInstalled( model_->currentIndex() == 1 ? "best" : "fast", languages ) ? tr( "Re-download models" ) : tr( "Download Tesseract models" ) );
 		}
 		else
 		{
-			QString text = QStringLiteral( "Download PaddleOCR (about 40 MB)" );
+			QString text = tr( "Download PaddleOCR (30–100 MB)" );
 			if ( ocr_install::paddleInstalled( languages ) )
 			{
-				text = QStringLiteral( "Re-download PaddleOCR" );
+				text = tr( "Re-download PaddleOCR" );
 			}
 			else if ( ocr_install::paddleOutdated( languages ) )
 			{
-				text = QStringLiteral( "Download better PaddleOCR models" );
+				text = tr( "Download better PaddleOCR models" );
 			}
 			else if ( QFile::exists( ocr_install::ocrPath( "paddle" ) + "/det.onnx" ) )
 			{
-				text = QStringLiteral( "Download PaddleOCR for more languages" );
+				text = tr( "Download PaddleOCR for more languages" );
 			}
 			download_->setText( text );
 		}
@@ -351,7 +351,7 @@ namespace lexiglance::gui
 	{
 		download_->setEnabled( false );
 		runtime_->setEnabled( false );
-		status_->setText( QStringLiteral( "Downloading %1..." ).arg( what ) );
+		status_->setText( tr( "Downloading %1..." ).arg( what ) );
 		auto remaining = std::make_shared<std::size_t>( files.size() );
 		auto failure   = std::make_shared<QString>();
 		auto after     = std::make_shared<std::function<QString()>>( std::move( finish ) );
@@ -395,7 +395,7 @@ namespace lexiglance::gui
 						{
 							// Whatever was downloaded towards the runtime is not installed after a failure.
 							QFile::remove( std::exchange( redist_, QString() ) );
-							status_->setText( QStringLiteral( "Download failed: " ) + *failure );
+							status_->setText( tr( "Download failed: %1" ).arg( *failure ) );
 							return;
 						}
 						updateDownloadButton();
@@ -415,7 +415,7 @@ namespace lexiglance::gui
 	void OcrGroup::reloadCapture()
 	{
 		// The daemon says when it is ready (status.changed).
-		status_->setText( QStringLiteral( "Text capture: loading the new files..." ) );
+		status_->setText( tr( "Text capture: loading the new files..." ) );
 		context_.client->call( "capture.reset", "{}", [this]( const json::Value*, const QString& reset_error ) {
 			if ( !reset_error.isEmpty() )
 			{
@@ -446,7 +446,7 @@ namespace lexiglance::gui
 		{
 			files.emplace_back( QUrl( base + name + ".traineddata" ), directory + "/" + name + ".traineddata" );
 		}
-		fetchAll( QStringLiteral( "Tesseract models" ), ocr_install::toDownload( std::move( files ) ), {} );
+		fetchAll( tr( "Tesseract models" ), ocr_install::toDownload( std::move( files ) ), {} );
 	}
 
 	void OcrGroup::downloadPaddle()
@@ -474,13 +474,13 @@ namespace lexiglance::gui
 	void OcrGroup::downloadRedist()
 	{
 		redist_ = vcredist::installerPath();
-		fetchAll( QStringLiteral( "the Visual C++ Redistributable" ), { { vcredist::url(), redist_ } }, {} );
+		fetchAll( QStringLiteral( "Visual C++ Redistributable" ), { { vcredist::url(), redist_ } }, {} );
 	}
 
 	void OcrGroup::installRedist()
 	{
 		const QString installer = std::exchange( redist_, QString() );
-		status_->setText( QStringLiteral( "Installing the Microsoft Visual C++ Redistributable. Windows will ask for permission." ) );
+		status_->setText( tr( "Installing the Microsoft Visual C++ Redistributable. Windows will ask for permission." ) );
 		download_->setEnabled( false );
 		runtime_->setEnabled( false );
 		log::info( "installing the Visual C++ Redistributable ({})", ss( installer ) );
@@ -490,12 +490,12 @@ namespace lexiglance::gui
 			updateDownloadButton();
 			if ( !error.isEmpty() )
 			{
-				log::error( "the Visual C++ Redistributable was not installed: {}", ss( error ) );
-				status_->setText( QStringLiteral( "Not installed: " ) + error );
+				log::error( "the Visual C++ Redistributable was not installed: {}", text::english( ss( error ) ) );
+				status_->setText( tr( "Not installed: %1" ).arg( error ) );
 				return;
 			}
 			log::info( "the Visual C++ Redistributable is installed; starting the daemon again" );
-			status_->setText( QStringLiteral( "Text capture: restarting Lexiglance to use the new runtime..." ) );
+			status_->setText( tr( "Text capture: restarting Lexiglance to use the new runtime..." ) );
 			context_.client->startDaemon( true );
 		} );
 	}

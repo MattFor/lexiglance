@@ -137,26 +137,26 @@ namespace lexiglance::gui
 			switch ( kind )
 			{
 				case Kind::WindowsSetup:
-					return QStringLiteral( "Installed with the Windows setup: updates run the new setup in the background and reopen Lexiglance." );
+					return tr( "Installed with the Windows setup: updates run the new setup in the background and reopen Lexiglance." );
 				case Kind::WindowsPortable:
-					return QStringLiteral( "Portable copy: updates unpack the new .zip over this folder and reopen Lexiglance." );
+					return tr( "Portable copy: updates unpack the new .zip over this folder and reopen Lexiglance." );
 				case Kind::AppImage:
-					return QStringLiteral( "AppImage: updates replace %1 and reopen Lexiglance." ).arg( qEnvironmentVariable( "APPIMAGE" ) );
+					return tr( "AppImage: updates replace %1 and reopen Lexiglance." ).arg( qEnvironmentVariable( "APPIMAGE" ) );
 				case Kind::MacApp:
-					return QStringLiteral( "Updates replace %1 and reopen Lexiglance." ).arg( appBundle() );
+					return tr( "Updates replace %1 and reopen Lexiglance." ).arg( appBundle() );
 				case Kind::Deb:
-					return QStringLiteral( "Installed from the .deb package: updates install the new package and ask for your password." );
+					return tr( "Installed from the .deb package: updates install the new package and ask for your password." );
 				case Kind::Rpm:
-					return QStringLiteral( "Installed from the .rpm package: updates install the new package and ask for your password." );
+					return tr( "Installed from the .rpm package: updates install the new package and ask for your password." );
 				case Kind::Pacman:
-					return QStringLiteral( "Installed from the AUR: update it with your AUR helper, such as paru -Syu or yay -Syu." );
+					return tr( "Installed from the AUR: update it with your AUR helper, such as paru -Syu or yay -Syu." );
 				case Kind::Source:
-					return channel != "stable" ? QStringLiteral( "Built from source: update it with git pull and a rebuild, or use Install release to put the newest release in its place." )
-					                           : QStringLiteral( "Built from source: update it with git pull and a rebuild." );
+					return channel != "stable" ? tr( "Built from source: update it with git pull and a rebuild, or use Install release to put the newest release in its place." )
+					                           : tr( "Built from source: update it with git pull and a rebuild." );
 				case Kind::Other:
 					break;
 			}
-			return QStringLiteral( "This copy can't update itself. Download gets the newest build for this system." );
+			return tr( "This copy can't update itself. Download gets the newest build for this system." );
 		}
 
 		// Installing without asking: not the .deb or the .rpm, whose password prompt would come out of nowhere.
@@ -283,11 +283,11 @@ chmod 755 "$folder"
 	} // namespace
 
 	UpdateGroup::UpdateGroup( QWidget* parent, bool background ) :
-		QGroupBox( QStringLiteral( "Updates" ), parent ),
+		QGroupBox( tr( "Updates" ), parent ),
 		downloader_( new Downloader( this ) ),
 		status_( new QLabel() ),
 		note_( new QLabel() ),
-		look_( new QPushButton( QStringLiteral( "Check now" ) ) ),
+		look_( new QPushButton( tr( "Check now" ) ) ),
 		update_( new QPushButton() ),
 		automatic_( new QCheckBox() ),
 		progress_( new QProgressBar() ),
@@ -305,8 +305,8 @@ chmod 755 "$folder"
 		layout->addLayout( row );
 		progress_->hide();
 		layout->addWidget( progress_ );
-		automatic_->setText( installsAutomatically( kind ) ? QStringLiteral( "Install updates automatically" ) : QStringLiteral( "Check for updates automatically" ) );
-		automatic_->setToolTip( QStringLiteral( "Looks for a new version when Lexiglance starts, when these settings open and every hour." ) );
+		automatic_->setText( installsAutomatically( kind ) ? tr( "Install updates automatically" ) : tr( "Check for updates automatically" ) );
+		automatic_->setToolTip( tr( "Looks for a new version when Lexiglance starts, when these settings open and every hour." ) );
 		layout->addWidget( automatic_ );
 		note_->setText( describe( kind ) );
 		note_->setTextFormat( Qt::PlainText );
@@ -316,7 +316,7 @@ chmod 755 "$folder"
 
 		auto memory = applicationMemory();
 		automatic_->setChecked( memory.value( QStringLiteral( "update/automatic" ), true ).toBool() );
-		status_->setText( QStringLiteral( "You have Lexiglance %1." ).arg( qs( version ) ) );
+		status_->setText( tr( "You have Lexiglance %1." ).arg( qs( version ) ) );
 		if ( background_ )
 		{
 			// Only when updates are automatic, and only where they need no questions. What comes after an update (its
@@ -337,7 +337,7 @@ chmod 755 "$folder"
 		{
 			memory.remove( QStringLiteral( "update/installing" ) );
 			QDir( updateDirectory() ).removeRecursively();
-			status_->setText( QStringLiteral( "Updated to Lexiglance %1." ).arg( qs( version ) ) );
+			status_->setText( tr( "Updated to Lexiglance %1." ).arg( qs( version ) ) );
 			// What changed, when the window is next shown.
 			memory.setValue( QStringLiteral( "update/changes" ), qs( version ) );
 			ensureVcRedist();
@@ -394,7 +394,7 @@ chmod 755 "$folder"
 	{
 		if ( installed )
 		{
-			status_->setText( QStringLiteral( "Updated to Lexiglance %1." ).arg( latest ) );
+			status_->setText( tr( "Updated to Lexiglance %1." ).arg( latest ) );
 			return;
 		}
 		latest_  = latest;
@@ -421,7 +421,7 @@ chmod 755 "$folder"
 
 	void UpdateGroup::check( std::function<void()> then )
 	{
-		status_->setText( QStringLiteral( "Looking for a newer version..." ) );
+		status_->setText( tr( "Looking for a newer version..." ) );
 		looked_          = QDateTime::currentSecsSinceEpoch();
 		failed_          = false;
 		auto       found = std::make_shared<std::function<void()>>( std::move( then ) );
@@ -443,7 +443,7 @@ chmod 755 "$folder"
 				return;
 			}
 			// A proxy or a changed page in the way: GitHub's API says the same.
-			log::info( "update: the release page gave no version ({}); asking GitHub's API", ss( error.isEmpty() ? url.toString() : error ) );
+			log::info( "update: the release page gave no version ({}); asking GitHub's API", text::english( ss( error.isEmpty() ? url.toString() : error ) ) );
 			const QString api = qs( project_url ).replace( QStringLiteral( "https://github.com/" ), QStringLiteral( "https://api.github.com/repos/" ) ) + QStringLiteral( "/releases/latest" );
 			downloader_->fetch( QUrl( api ), [this, take, error]( const QByteArray& answer, const QString& api_error ) {
 				auto          document = json::Document::parse( answer.toStdString() );
@@ -451,8 +451,8 @@ chmod 755 "$folder"
 				if ( !api_error.isEmpty() || tag.isEmpty() )
 				{
 					failed_ = true;
-					fail( QStringLiteral( "Couldn't check for the newest version: %1" ).arg( !error.isEmpty() ? error : !api_error.isEmpty() ? api_error
-					                                                                                                                         : QStringLiteral( "no release is published" ) ) );
+					fail( tr( "Couldn't check for the newest version: %1" ).arg( !error.isEmpty() ? error : !api_error.isEmpty() ? api_error
+					                                                                                                             : tr( "no release is published" ) ) );
 					return;
 				}
 				take( tag );
@@ -485,7 +485,7 @@ chmod 755 "$folder"
 		if ( !lock_->tryLock( 0 ) )
 		{
 			lock_.reset();
-			status_->setText( QStringLiteral( "Another update is already running." ) );
+			status_->setText( tr( "Another update is already running." ) );
 			done();
 			return;
 		}
@@ -516,12 +516,12 @@ chmod 755 "$folder"
 		// Next to the AppImage, to replace it in one step; elsewhere with the other downloads.
 		const QString target = kind == Kind::AppImage ? appImagePath() + QStringLiteral( ".update" ) : updateDirectory() + "/" + name;
 		QDir().mkpath( QFileInfo( target ).absolutePath() );
-		status_->setText( QStringLiteral( "Downloading %1..." ).arg( name ) );
+		status_->setText( tr( "Downloading %1..." ).arg( name ) );
 		downloader_->fetch( QUrl( base + QStringLiteral( "SHA256SUMS" ) ), [this, kind, automatic, name, base, target]( const QByteArray& sums, const QString& error ) {
 			const QByteArray expected = listedChecksum( sums, name );
 			if ( !error.isEmpty() || expected.isEmpty() )
 			{
-				fail( QStringLiteral( "Update failed: %1" ).arg( error.isEmpty() ? QStringLiteral( "the release has no checksum for %1" ).arg( name ) : error ) );
+				fail( tr( "Update failed: %1" ).arg( error.isEmpty() ? tr( "the release has no checksum for %1" ).arg( name ) : error ) );
 				return;
 			}
 			downloader_->download(
@@ -531,7 +531,7 @@ chmod 755 "$folder"
 					[this, kind, automatic, target, expected]( const QString& download_error ) {
 						if ( !download_error.isEmpty() )
 						{
-							fail( QStringLiteral( "Update failed: %1" ).arg( download_error ) );
+							fail( tr( "Update failed: %1" ).arg( download_error ) );
 							return;
 						}
 						if ( automatic && Downloader::running() > 0 )
@@ -547,7 +547,7 @@ chmod 755 "$folder"
 						if ( checksum( target ) != expected )
 						{
 							QFile::remove( target );
-							fail( QStringLiteral( "Update failed: the download was damaged (its checksum doesn't match). Try again." ) );
+							fail( tr( "Update failed: the download was damaged (its checksum doesn't match). Try again." ) );
 							return;
 						}
 						install( kind, target, expected );
@@ -567,7 +567,7 @@ chmod 755 "$folder"
 			memory.setValue( QStringLiteral( "update/installing" ), latest_ );
 			memory.setValue( QStringLiteral( "update/started" ), QDateTime::currentSecsSinceEpoch() );
 		}
-		status_->setText( QStringLiteral( "Installing Lexiglance %1..." ).arg( latest_ ) );
+		status_->setText( tr( "Installing Lexiglance %1..." ).arg( latest_ ) );
 		progress_->hide();
 
 		switch ( kind )
@@ -583,7 +583,7 @@ chmod 755 "$folder"
 				}
 				if ( !QProcess::startDetached( file, { QStringLiteral( "/S" ), relaunch } ) )
 				{
-					fail( QStringLiteral( "Update failed: cannot start %1" ).arg( file ) );
+					fail( tr( "Update failed: cannot start %1" ).arg( file ) );
 					return;
 				}
 				QApplication::quit();
@@ -596,7 +596,7 @@ chmod 755 "$folder"
 				QFile         out( script );
 				if ( !out.open( QIODevice::WriteOnly | QIODevice::Truncate ) || out.write( portable_script ) < 0 )
 				{
-					fail( QStringLiteral( "Update failed: cannot write %1" ).arg( script ) );
+					fail( tr( "Update failed: cannot write %1" ).arg( script ) );
 					return;
 				}
 				out.close();
@@ -604,7 +604,7 @@ chmod 755 "$folder"
 				const QString root       = QDir( QCoreApplication::applicationDirPath() + QStringLiteral( "/.." ) ).absolutePath();
 				if ( !QProcess::startDetached( powershell, { QStringLiteral( "-NoProfile" ), QStringLiteral( "-ExecutionPolicy" ), QStringLiteral( "Bypass" ), QStringLiteral( "-WindowStyle" ), QStringLiteral( "Hidden" ), QStringLiteral( "-File" ), QDir::toNativeSeparators( script ), QStringLiteral( "-Zip" ), QDir::toNativeSeparators( file ), QStringLiteral( "-Target" ), QDir::toNativeSeparators( root ), QStringLiteral( "-Wait" ), QString::number( QCoreApplication::applicationPid() ), QStringLiteral( "-Program" ), background_ ? QStringLiteral( "lexiglanced.exe" ) : QStringLiteral( "lexiglance.exe" ), QStringLiteral( "-Arguments" ), background_ ? QString() : arguments.join( ' ' ) } ) )
 				{
-					fail( QStringLiteral( "Update failed: cannot start PowerShell" ) );
+					fail( tr( "Update failed: cannot start PowerShell" ) );
 					return;
 				}
 				QApplication::quit();
@@ -621,7 +621,7 @@ chmod 755 "$folder"
 				if ( ec )
 				{
 					QFile::remove( file );
-					fail( QStringLiteral( "Update failed: cannot replace %1 (%2)" ).arg( appimage, qs( ec.message() ) ) );
+					fail( tr( "Update failed: cannot replace %1 (%2)" ).arg( appimage, qs( ec.message() ) ) );
 					return;
 				}
 				// A dev build's daemon gives way to the AppImage's as well.
@@ -644,7 +644,7 @@ chmod 755 "$folder"
 					if ( error == QProcess::FailedToStart )
 					{
 						installer->deleteLater();
-						fail( QStringLiteral( "Update failed: cannot start the shell (%1)" ).arg( installer->errorString() ) );
+						fail( tr( "Update failed: cannot start the shell (%1)" ).arg( installer->errorString() ) );
 					}
 				} );
 				connect( installer, &QProcess::finished, this, [this, installer, arguments]( int code, QProcess::ExitStatus status ) {
@@ -652,7 +652,7 @@ chmod 755 "$folder"
 					if ( status != QProcess::NormalExit || code != 0 )
 					{
 						const QString output = QString::fromLocal8Bit( installer->readAllStandardError() ).trimmed().section( '\n', -1 );
-						fail( QStringLiteral( "Update failed: %1" ).arg( output.isEmpty() ? QStringLiteral( "exit code %1" ).arg( code ) : output ) );
+						fail( tr( "Update failed: %1" ).arg( output.isEmpty() ? tr( "exit code %1" ).arg( code ) : output ) );
 						return;
 					}
 					// After an update in the background only the daemon, in place of the one still running from the old app.
@@ -671,7 +671,7 @@ chmod 755 "$folder"
 				const QString pkexec = QStandardPaths::findExecutable( QStringLiteral( "pkexec" ) );
 				if ( pkexec.isEmpty() )
 				{
-					fail( QStringLiteral( "Update failed: installing needs pkexec, which isn't installed. Install %1 with %2 instead." ).arg( file, tool ) );
+					fail( tr( "Update failed: installing needs pkexec, which isn't installed. Install %1 with %2 instead." ).arg( file, tool ) );
 					return;
 				}
 				auto* installer = new QProcess( this );
@@ -680,7 +680,7 @@ chmod 755 "$folder"
 					if ( error == QProcess::FailedToStart )
 					{
 						installer->deleteLater();
-						fail( QStringLiteral( "Update failed: cannot start pkexec (%1)" ).arg( installer->errorString() ) );
+						fail( tr( "Update failed: cannot start pkexec (%1)" ).arg( installer->errorString() ) );
 					}
 				} );
 				connect( installer, &QProcess::finished, this, [this, installer, arguments, tool]( int code, QProcess::ExitStatus status ) {
@@ -689,7 +689,7 @@ chmod 755 "$folder"
 					{
 						// pkexec: 126 when the password dialog was dismissed, 127 when it was wrong.
 						const QString output = QString::fromLocal8Bit( installer->readAllStandardError() ).trimmed().section( '\n', -1 );
-						fail( code == 126 || code == 127 ? QStringLiteral( "Update cancelled, as no password was given." ) : QStringLiteral( "Update failed: %1: %2" ).arg( tool, output ) );
+						fail( code == 126 || code == 127 ? tr( "Update cancelled, as no password was given." ) : tr( "Update failed: %1" ).arg( tool + ": " + output ) );
 						return;
 					}
 					QProcess::startDetached( QCoreApplication::applicationFilePath(), arguments );
@@ -721,60 +721,60 @@ chmod 755 "$folder"
 		{
 			if ( newer )
 			{
-				status_->setText( QStringLiteral( "Lexiglance %1 is out. You have %2." ).arg( latest_, current ) );
+				status_->setText( tr( "Lexiglance %1 is out. You have %2." ).arg( latest_, current ) );
 			}
 			else if ( ahead )
 			{
-				status_->setText( QStringLiteral( "You have Lexiglance %1, newer than the latest release (%2)." ).arg( current, latest_ ) );
+				status_->setText( tr( "You have Lexiglance %1, newer than the latest release (%2)." ).arg( current, latest_ ) );
 			}
 			else
 			{
-				status_->setText( QStringLiteral( "Lexiglance %1 is up to date. Checked at %2." ).arg( current, checked_ ) );
+				status_->setText( tr( "Lexiglance %1 is up to date. Checked at %2." ).arg( current, checked_ ) );
 			}
 		}
 
 		update_->setVisible( ( kind != Kind::Source && kind != Kind::Pacman ) || devBuild( kind ) );
 		if ( devBuild( kind ) )
 		{
-			update_->setText( latest_.isEmpty() ? QStringLiteral( "Install release" ) : QStringLiteral( "Install release %1" ).arg( latest_ ) );
-			update_->setToolTip( QStringLiteral( "Dev build: downloads the newest release for this system and installs it in place of this build" ) );
+			update_->setText( latest_.isEmpty() ? tr( "Install release" ) : tr( "Install release %1" ).arg( latest_ ) );
+			update_->setToolTip( tr( "Dev build: downloads the newest release for this system and installs it in place of this build" ) );
 			update_->setProperty( "primary", false );
 			repolish( update_ );
 			return;
 		}
 		if ( kind == Kind::Other )
 		{
-			update_->setText( QStringLiteral( "Download the latest" ) );
+			update_->setText( tr( "Download the latest" ) );
 		}
 		else if ( latest_.isEmpty() )
 		{
-			update_->setText( QStringLiteral( "Update to the latest" ) );
+			update_->setText( tr( "Update to the latest" ) );
 		}
 		else
 		{
 			QString action;
 			if ( newer )
 			{
-				action = QStringLiteral( "Update to %1" );
+				action = tr( "Update to %1" );
 			}
 			else if ( ahead )
 			{
-				action = QStringLiteral( "Install %1" );
+				action = tr( "Install %1" );
 			}
 			else
 			{
-				action = QStringLiteral( "Reinstall %1" );
+				action = tr( "Reinstall %1" );
 			}
 			update_->setText( action.arg( latest_ ) );
 		}
-		update_->setToolTip( kind == Kind::Other ? QStringLiteral( "Opens the download page of the newest release for this system" ) : QStringLiteral( "Downloads %1 from the newest release and installs it, even if it's the version you have" ).arg( assetName( kind ) ) );
+		update_->setToolTip( kind == Kind::Other ? tr( "Opens the download page of the newest release for this system" ) : tr( "Downloads %1 from the newest release and installs it, even if it's the version you have" ).arg( assetName( kind ) ) );
 		update_->setProperty( "primary", newer );
 		repolish( update_ );
 	}
 
 	void UpdateGroup::fail( const QString& message )
 	{
-		log::warn( "update: {}", ss( message ) );
+		log::warn( "update: {}", text::english( ss( message ) ) );
 		status_->setText( message );
 		progress_->hide();
 		setBusy( false );
@@ -805,7 +805,7 @@ chmod 755 "$folder"
 			return;
 		}
 		const QString installer = vcredist::installerPath();
-		status_->setText( QStringLiteral( "Updated to Lexiglance %1. Downloading the Visual C++ Redistributable, which OCR needs..." ).arg( qs( version ) ) );
+		status_->setText( tr( "Updated to Lexiglance %1. Downloading the Visual C++ Redistributable, which OCR needs..." ).arg( qs( version ) ) );
 		progress_->show();
 		setBusy( true );
 		downloader_->download(
@@ -817,20 +817,20 @@ chmod 755 "$folder"
 					setBusy( false );
 					if ( !error.isEmpty() )
 					{
-						log::warn( "update: Visual C++ Redistributable download failed ({})", ss( error ) );
-						status_->setText( QStringLiteral( "Updated to Lexiglance %1. OCR still needs the Visual C++ Redistributable (Overview → Health)." ).arg( qs( version ) ) );
+						log::warn( "update: Visual C++ Redistributable download failed ({})", text::english( ss( error ) ) );
+						status_->setText( tr( "Updated to Lexiglance %1. OCR still needs the Visual C++ Redistributable (Overview → Health)." ).arg( qs( version ) ) );
 						return;
 					}
-					status_->setText( QStringLiteral( "Updated to Lexiglance %1. Installing the Visual C++ Redistributable. Windows will ask for permission." ).arg( qs( version ) ) );
+					status_->setText( tr( "Updated to Lexiglance %1. Installing the Visual C++ Redistributable. Windows will ask for permission." ).arg( qs( version ) ) );
 					vcredist::install( this, installer, [this]( const QString& problem ) {
 						if ( !problem.isEmpty() )
 						{
-							log::warn( "update: Visual C++ Redistributable not installed ({})", ss( problem ) );
-							status_->setText( QStringLiteral( "Updated to Lexiglance %1. %2" ).arg( qs( version ), problem ) );
+							log::warn( "update: Visual C++ Redistributable not installed ({})", text::english( ss( problem ) ) );
+							status_->setText( tr( "Updated to Lexiglance %1." ).arg( qs( version ) ) + " " + problem );
 							return;
 						}
 						log::info( "update: Visual C++ Redistributable installed; restarting the daemon" );
-						status_->setText( QStringLiteral( "Updated to Lexiglance %1. Visual C++ Redistributable installed." ).arg( qs( version ) ) );
+						status_->setText( tr( "Updated to Lexiglance %1. Visual C++ Redistributable installed." ).arg( qs( version ) ) );
 						// Windows only finds the new libraries in a process that starts after they are there.
 						QProcess::startDetached( daemonExecutable(), { QStringLiteral( "--replace" ) } );
 					} );

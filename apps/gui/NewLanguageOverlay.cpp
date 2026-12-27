@@ -82,11 +82,11 @@ namespace lexiglance::gui
 		letters_( new QLineEdit() ),
 		notes_( wrapped() ),
 		problem_( wrapped() ),
-		make_button_( new QPushButton( QStringLiteral( "Create" ) ) ),
+		make_button_( new QPushButton( tr( "Create" ) ) ),
 		wait_( new QTimer( this ) )
 	{
 		auto* layout = cardLayout();
-		layout->addWidget( cardTitle( QStringLiteral( "New language" ) ) );
+		layout->addWidget( cardTitle( tr( "New language" ) ) );
 
 		auto* form = new QFormLayout();
 		form->setFieldGrowthPolicy( QFormLayout::AllNonFixedFieldsGrow );
@@ -98,19 +98,19 @@ namespace lexiglance::gui
 		}
 		language_->completer()->setCompletionMode( QCompleter::PopupCompletion );
 		language_->completer()->setFilterMode( Qt::MatchContains );
-		language_->lineEdit()->setPlaceholderText( QStringLiteral( "Name or code, such as Spanish or es" ) );
-		form->addRow( QStringLiteral( "Language" ), language_ );
+		language_->lineEdit()->setPlaceholderText( tr( "Name or code, such as Spanish or es" ) );
+		form->addRow( tr( "Language" ), language_ );
 		code_->setMaxLength( 16 );
-		code_->setToolTip( QStringLiteral( "The short name of the language: its ISO 639 code where it has one" ) );
-		form->addRow( QStringLiteral( "Code" ), code_ );
+		code_->setToolTip( tr( "The short name of the language: its ISO 639 code where it has one" ) );
+		form->addRow( tr( "Code" ), code_ );
 		for ( const addon::Alphabet& alphabet : addon::alphabets() )
 		{
-			alphabet_->addItem( qs( alphabet.name ) );
+			alphabet_->addItem( known( alphabet.name ) );
 		}
-		form->addRow( QStringLiteral( "Alphabet" ), alphabet_ );
-		letters_->setPlaceholderText( QStringLiteral( "Optional, such as ñ" ) );
-		letters_->setToolTip( QStringLiteral( "Letters that tell it from other languages in the same alphabet, or that the alphabet lacks" ) );
-		form->addRow( QStringLiteral( "Special letters" ), letters_ );
+		form->addRow( tr( "Alphabet" ), alphabet_ );
+		letters_->setPlaceholderText( tr( "Optional, such as ñ" ) );
+		letters_->setToolTip( tr( "Letters that tell it from other languages in the same alphabet, or that the alphabet lacks" ) );
+		form->addRow( tr( "Special letters" ), letters_ );
 		layout->addLayout( form );
 
 		layout->addWidget( notes_ );
@@ -121,7 +121,7 @@ namespace lexiglance::gui
 
 		auto* footer = new QHBoxLayout();
 		footer->addStretch( 1 );
-		auto* cancel = new QPushButton( QStringLiteral( "Cancel" ) );
+		auto* cancel = new QPushButton( tr( "Cancel" ) );
 		footer->addWidget( cancel );
 		make_button_->setProperty( "primary", true );
 		footer->addWidget( make_button_ );
@@ -195,24 +195,24 @@ namespace lexiglance::gui
 		QStringList lines;
 		if ( !code.empty() && known_ )
 		{
-			lines << ( !dictionary_ ? QStringLiteral( "Dictionary: looking for one made from Wiktionary..." ) : *dictionary_ ? QStringLiteral( "Dictionary: Wiktionary %1-English, to download once the language is made." ).arg( name_ )
-			                                                                                                                 : QStringLiteral( "Dictionary: none found to download. Any Yomitan dictionary of the language can be imported from a file." ) );
+			lines << ( !dictionary_ ? tr( "Dictionary: looking for one made from Wiktionary..." ) : *dictionary_ ? tr( "Dictionary: Wiktionary %1-English, to download once the language is made." ).arg( name_ )
+			                                                                                                     : tr( "Dictionary: none found to download. Any Yomitan dictionary of the language can be imported from a file." ) );
 		}
 		else if ( !code.empty() )
 		{
-			lines << QStringLiteral( "Dictionary: any Yomitan dictionary of the language, imported from a file." );
+			lines << tr( "Dictionary: any Yomitan dictionary of the language, imported from a file." );
 		}
 		if ( alphabet.right_to_left )
 		{
-			lines << QStringLiteral( "Right-to-left text works only in part: words are found on the Search page and in selected text. Pointing at a word often finds nothing, and OCR reads the letters in the wrong order." );
+			lines << tr( "Right-to-left text works only in part: words are found on the Search page and in selected text. Pointing at a word often finds nothing, and OCR reads the letters in the wrong order." );
 		}
 		else if ( alphabet.ocr )
 		{
-			lines << ( alphabet.paddle.empty() ? QStringLiteral( "OCR: the usual model reads this alphabet." ) : QStringLiteral( "OCR: PaddleOCR has a model for this alphabet (about 10 MB), to download on the Scanning page." ) );
+			lines << ( alphabet.paddle.empty() ? tr( "OCR: the usual model reads this alphabet." ) : tr( "OCR: PaddleOCR has a model for this alphabet (about 10 MB), to download on the Scanning page." ) );
 		}
 		else
 		{
-			lines << QStringLiteral( "OCR: PaddleOCR has no model for this alphabet, so words are found only in programs that share their text%1." ).arg( known_ && !addon::tesseractName( ss( QLocale::languageToCode( *known_, QLocale::ISO639Part2T ) ) ).empty() ? QStringLiteral( ", or with Tesseract" ) : QString() );
+			lines << ( known_ && !addon::tesseractName( ss( QLocale::languageToCode( *known_, QLocale::ISO639Part2T ) ) ).empty() ? tr( "OCR: PaddleOCR has no model for this alphabet, so words are found only with Tesseract or in programs that share their text." ) : tr( "OCR: PaddleOCR has no model for this alphabet, so words are found only in programs that share their text." ) );
 		}
 		if ( lang::writtenInCode( code ) )
 		{
@@ -220,14 +220,14 @@ namespace lexiglance::gui
 		}
 		else if ( lang::builtIn( code ) )
 		{
-			lines << QStringLiteral( "It takes the place of the built-in %1, which is back once this one is removed." ).arg( qs( lang::findLanguage( code )->name() ) );
+			lines << tr( "It takes the place of the built-in %1, which is back once this one is removed." ).arg( known( lang::findLanguage( code )->name() ) );
 		}
 		else if ( std::ranges::contains( lang::ownLanguages(), code, &lang::OwnLanguage::code ) && !code.empty() )
 		{
-			lines << QStringLiteral( "It takes the place of the added language with this code." );
+			lines << tr( "It takes the place of the added language with this code." );
 			if ( addon::bringsModels( code ) )
 			{
-				lines << QStringLiteral( "The models that came with that one are deleted." );
+				lines << tr( "The models that came with that one are deleted." );
 			}
 		}
 		notes_->setText( lines.join( u'\n' ) );
@@ -236,11 +236,11 @@ namespace lexiglance::gui
 		QString problem;
 		if ( lang::writtenInCode( code ) )
 		{
-			problem = QStringLiteral( "%1 is built into Lexiglance and needs nothing more." ).arg( qs( lang::findLanguage( code )->name() ) );
+			problem = tr( "%1 is built into Lexiglance and needs nothing more." ).arg( known( lang::findLanguage( code )->name() ) );
 		}
 		else if ( alphabet.ranges.empty() && letters_->text().trimmed().isEmpty() && !code.empty() )
 		{
-			problem = QStringLiteral( "Type the letters of the alphabet under Special letters." );
+			problem = tr( "Type the letters of the alphabet under Special letters." );
 		}
 		problem_->setText( problem );
 		problem_->setVisible( !problem.isEmpty() );

@@ -70,7 +70,7 @@ namespace lexiglance::gui
 			if ( !unpacked || !QFile::exists( fresh + "/" + QFileInfo( pathOf( translate::runnerProgram() ) ).fileName() ) )
 			{
 				QDir( fresh ).removeRecursively();
-				return QStringLiteral( "cannot unpack llama.cpp: " ) + QString::fromLocal8Bit( tar.readAllStandardError() ).trimmed();
+				return tr( "cannot unpack llama.cpp: %1" ).arg( QString::fromLocal8Bit( tar.readAllStandardError() ).trimmed() );
 			}
 			const QDir parent( QFileInfo( directory.absolutePath() ).absolutePath() );
 			const auto before = parent.entryList( QDir::Dirs | QDir::NoDotAndDotDot );
@@ -81,13 +81,13 @@ namespace lexiglance::gui
 					QDir( parent.filePath( release ) ).removeRecursively();
 				}
 			}
-			return QDir().rename( fresh, directory.absolutePath() ) ? QString() : QStringLiteral( "cannot install llama.cpp: the old copy is still in use" );
+			return QDir().rename( fresh, directory.absolutePath() ) ? QString() : tr( "cannot install llama.cpp: the old copy is still in use" );
 		}
 
 	} // namespace
 
 	LanguageModelGroup::LanguageModelGroup( Context context, QWidget* parent ) :
-		QGroupBox( QStringLiteral( "What translates" ), parent ),
+		QGroupBox( tr( "What translates" ), parent ),
 		context_( std::move( context ) ),
 		downloader_( new Downloader( this ) ),
 		engine_( new QComboBox() ),
@@ -95,20 +95,20 @@ namespace lexiglance::gui
 		rows_( new QStackedWidget() ),
 		file_( new QComboBox() ),
 		download_( new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), QString() ) ),
-		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), QStringLiteral( "Remove" ) ) ),
+		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), tr( "Remove" ) ) ),
 		progress_( new QProgressBar() ),
 		url_( new QLineEdit() ),
 		model_( new QComboBox() ),
-		find_( new QPushButton( QStringLiteral( "List models" ) ) ),
+		find_( new QPushButton( tr( "List models" ) ) ),
 		key_( new QLineEdit() ),
 		prompt_( new QPlainTextEdit() ),
 		prompt_row_( new QWidget() ),
 		status_( new QLabel() )
 	{
 		auto* layout = new QVBoxLayout( this );
-		engine_->addItems( { QStringLiteral( "The models below (small and fast)" ), QStringLiteral( "A language model on this computer (more accurate, slower)" ), QStringLiteral( "A server (Ollama, LM Studio, an online service)" ) } );
+		engine_->addItems( { tr( "The models below (small and fast)" ), tr( "A language model on this computer (more accurate, slower)" ), tr( "A server (Ollama, LM Studio, an online service)" ) } );
 		auto* form = new QFormLayout();
-		form->addRow( QStringLiteral( "Translate with" ), engine_ );
+		form->addRow( tr( "Translate with" ), engine_ );
 		layout->addLayout( form );
 		about_->setWordWrap( true );
 		about_->setOpenExternalLinks( true );
@@ -118,7 +118,7 @@ namespace lexiglance::gui
 		auto* file_layout = new QVBoxLayout( file_page );
 		file_layout->setContentsMargins( 0, 0, 0, 0 );
 		auto* file_form = new QFormLayout();
-		file_form->addRow( QStringLiteral( "Model" ), file_ );
+		file_form->addRow( tr( "Model" ), file_ );
 		file_layout->addLayout( file_form );
 		auto* buttons = new QHBoxLayout();
 		buttons->addWidget( download_ );
@@ -133,18 +133,18 @@ namespace lexiglance::gui
 		auto* server_form = new QFormLayout( server_page );
 		server_form->setContentsMargins( 0, 0, 0, 0 );
 		url_->setPlaceholderText( QStringLiteral( "http://localhost:11434 (Ollama), http://localhost:1234 (LM Studio), https://…" ) );
-		server_form->addRow( QStringLiteral( "Address" ), url_ );
+		server_form->addRow( tr( "Address" ), url_ );
 		model_->setEditable( true );
-		model_->setAccessibleName( QStringLiteral( "Model" ) );
+		model_->setAccessibleName( tr( "Model" ) );
 		model_->setInsertPolicy( QComboBox::NoInsert );
 		model_->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Fixed );
 		auto* model_row = new QHBoxLayout();
 		model_row->addWidget( model_, 1 );
 		model_row->addWidget( find_ );
-		server_form->addRow( QStringLiteral( "Model" ), model_row );
+		server_form->addRow( tr( "Model" ), model_row );
 		key_->setEchoMode( QLineEdit::Password );
-		key_->setPlaceholderText( QStringLiteral( "Only if the server asks for one" ) );
-		server_form->addRow( QStringLiteral( "Key" ), key_ );
+		key_->setPlaceholderText( tr( "Only if the server asks for one" ) );
+		server_form->addRow( tr( "Key" ), key_ );
 
 		rows_->addWidget( new QWidget() );
 		rows_->addWidget( file_page );
@@ -155,8 +155,8 @@ namespace lexiglance::gui
 		prompt_form->setContentsMargins( 0, 0, 0, 0 );
 		prompt_->setMaximumHeight( 72 );
 		prompt_->setTabChangesFocus( true );
-		prompt_->setToolTip( QStringLiteral( "What the model is told. {language} is the language's name and {text} the text; without {text}, the text follows as a message of its own." ) );
-		prompt_form->addRow( QStringLiteral( "Instructions" ), prompt_ );
+		prompt_->setToolTip( tr( "What the model is told. {language} is the language's name and {text} the text; without {text}, the text follows as a message of its own." ) );
+		prompt_form->addRow( tr( "Instructions" ), prompt_ );
 		layout->addWidget( prompt_row_ );
 		status_->setWordWrap( true );
 		status_->setTextFormat( Qt::PlainText );
@@ -210,7 +210,7 @@ namespace lexiglance::gui
 		file_->clear();
 		for ( const translate::LocalModel& model : translate::localModels() )
 		{
-			const QString kind = &model == &translate::localModels().front() ? QStringLiteral( "suggested" ) : QStringLiteral( "bigger, more languages" );
+			const QString kind = &model == &translate::localModels().front() ? tr( "suggested" ) : tr( "bigger, more languages" );
 			file_->addItem( QStringLiteral( "%1 (%2, %3)" ).arg( qs( model.name ), kind, translation_install::megabytes( model.bytes ) ), qs( model.file ) );
 		}
 		if ( !translation.file.empty() && translate::localModel( translation.file ) == nullptr )
@@ -218,7 +218,7 @@ namespace lexiglance::gui
 			file_->addItem( QFileInfo( qs( translation.file ) ).fileName(), qs( translation.file ) );
 		}
 		file_->setCurrentIndex( std::max( 0, file_->findData( qs( translation.file ) ) ) );
-		file_->addItem( QStringLiteral( "Another GGUF file…" ) );
+		file_->addItem( tr( "Another GGUF file…" ) );
 		const auto fill = []( QLineEdit* edit, const std::string& text ) {
 			// Not under the hand of someone typing.
 			if ( !edit->hasFocus() )
@@ -288,7 +288,7 @@ namespace lexiglance::gui
 			missing += model != nullptr && !here ? model->bytes : 0;
 			if ( runner.archive.empty() )
 			{
-				about_->setText( QStringLiteral( "llama.cpp, which runs such a model, has no download for this kind of computer. A server still works." ) );
+				about_->setText( tr( "llama.cpp, which runs such a model, has no download for this kind of computer. A server still works." ) );
 			}
 			else if ( model != nullptr )
 			{
@@ -297,34 +297,34 @@ namespace lexiglance::gui
 				{
 					if ( model->translates( language->code() ) )
 					{
-						names << qs( language->name() );
+						names << known( language->name() );
 					}
 				}
-				about_->setText( QStringLiteral( "<a href=\"%1\">%2</a> translates %3 without an internet connection. It uses about %4 of memory while it is loaded. Other languages use the models below. Licence: %5." )
+				about_->setText( tr( "<a href=\"%1\">%2</a> translates %3 without an internet connection. It uses about %4 of memory while it is loaded. Other languages use the models below. Licence: %5." )
 				                         .arg( qs( model->homepage ), qs( model->name ), names.join( QStringLiteral( ", " ) ), translation_install::megabytes( model->memory ), qs( model->licence ) ) );
 			}
 			else
 			{
-				about_->setText( QStringLiteral( "llama.cpp runs this file on this computer. The models below translate when it cannot. Only use a file from a source that can be trusted." ) );
+				about_->setText( tr( "llama.cpp runs this file on this computer. The models below translate when it cannot. Only use a file from a source that can be trusted." ) );
 			}
 			if ( administrator_ )
 			{
 				// Its daemon starts no program (process::guard()).
-				about_->setText( QStringLiteral( "No language model runs on this computer while Run as administrator is on. " ) + about_->text() );
+				about_->setText( tr( "No language model runs on this computer while Run as administrator is on." ) + " " + about_->text() );
 			}
 			download_->setVisible( !busy_ && missing > 0 && !runner.archive.empty() );
-			download_->setText( QStringLiteral( "Download (%1)" ).arg( translation_install::megabytes( missing ) ) );
+			download_->setText( tr( "Download (%1)" ).arg( translation_install::megabytes( missing ) ) );
 			remove_->setVisible( !busy_ && model != nullptr && here );
-			prompt_->setPlaceholderText( model != nullptr ? QStringLiteral( "What %1 was trained with" ).arg( qs( model->name ) ) : qs( translate::defaultPrompt().system ) );
+			prompt_->setPlaceholderText( model != nullptr ? tr( "What %1 was trained with" ).arg( qs( model->name ) ) : qs( translate::defaultPrompt().system ) );
 			if ( model == nullptr && !file.isEmpty() && !here )
 			{
-				say( QStringLiteral( "%1 is not there any more." ).arg( QDir::toNativeSeparators( file ) ) );
+				say( tr( "%1 is not there any more." ).arg( QDir::toNativeSeparators( file ) ) );
 			}
 		}
 		else if ( engine == server )
 		{
 			const auto address = translate::chatAddress( ss( url_->text() ) );
-			about_->setText( address && translate::onThisComputer( *address ) ? QStringLiteral( "Text stays on this computer. The models below translate when the server cannot." ) : QStringLiteral( "Every text that is translated is sent to this address, with the key. The models below translate when the server cannot." ) );
+			about_->setText( address && translate::onThisComputer( *address ) ? tr( "Text stays on this computer. The models below translate when the server cannot." ) : tr( "Every text that is translated is sent to this address, with the key. The models below translate when the server cannot." ) );
 			prompt_->setPlaceholderText( qs( translate::defaultPrompt().system ) );
 			if ( !url_->text().trimmed().isEmpty() && !address )
 			{
@@ -336,7 +336,7 @@ namespace lexiglance::gui
 
 	void LanguageModelGroup::chooseFile()
 	{
-		const QString path = QFileDialog::getOpenFileName( this, QStringLiteral( "Choose a model" ), QStandardPaths::writableLocation( QStandardPaths::DownloadLocation ), QStringLiteral( "GGUF models (*.gguf)" ) );
+		const QString path = QFileDialog::getOpenFileName( this, tr( "Choose a model" ), QStandardPaths::writableLocation( QStandardPaths::DownloadLocation ), tr( "GGUF models (*.gguf)" ) );
 		if ( !path.isEmpty() )
 		{
 			context_.settings->config().translation.file = ss( path );
@@ -380,7 +380,7 @@ namespace lexiglance::gui
 		file_->setEnabled( false );
 		progress_->setRange( 0, 0 );
 		progress_->show();
-		say( QStringLiteral( "Downloading…" ) );
+		say( tr( "Downloading…" ) );
 		updateState();
 		auto       remaining = std::make_shared<std::size_t>( files.size() );
 		auto       failure   = std::make_shared<QString>();
@@ -416,7 +416,7 @@ namespace lexiglance::gui
 						}
 						if ( failure->isEmpty() && !redist.isEmpty() )
 						{
-							say( QStringLiteral( "Installing Microsoft's runtime…" ) );
+							say( tr( "Installing Microsoft's runtime…" ) );
 							vcredist::install( this, redist, [this]( const QString& problem ) { finish( problem ); } );
 							return;
 						}
@@ -432,10 +432,10 @@ namespace lexiglance::gui
 		busy_ = false;
 		file_->setEnabled( true );
 		progress_->hide();
-		say( problem.isEmpty() ? QStringLiteral( "The model is ready." ) : QStringLiteral( "Download failed: %1" ).arg( problem ) );
+		say( problem.isEmpty() ? tr( "The model is ready." ) : tr( "Download failed: %1" ).arg( problem ) );
 		if ( !problem.isEmpty() )
 		{
-			log::warn( "translation: the language model's download failed: {}", ss( problem ) );
+			log::warn( "translation: the language model's download failed: {}", text::english( ss( problem ) ) );
 		}
 		context_.client->call( "translation.reload" );
 		updateState();
@@ -444,14 +444,14 @@ namespace lexiglance::gui
 	void LanguageModelGroup::remove()
 	{
 		const auto* model = chosen();
-		if ( model == nullptr || !confirm( this, QStringLiteral( "Remove the model" ), QStringLiteral( "%1 (%2) is deleted from this computer. It can be downloaded again." ).arg( qs( model->name ), translation_install::megabytes( model->bytes ) ), QStringLiteral( "Remove" ) ) )
+		if ( model == nullptr || !confirm( this, tr( "Remove the model" ), tr( "%1 (%2) is deleted from this computer. It can be downloaded again." ).arg( qs( model->name ), translation_install::megabytes( model->bytes ) ), tr( "Remove" ) ) )
 		{
 			return;
 		}
 		// The daemon lets go of the file first: Windows deletes none that is in use.
 		context_.client->call( "translation.reload", "{}", [this, model]( const json::Value*, const QString& ) {
 			QFile file( pathOf( translate::localModelPath( model->file ) ) );
-			say( file.remove() ? QStringLiteral( "Removed %1." ).arg( qs( model->name ) ) : QStringLiteral( "Cannot delete %1: %2" ).arg( QDir::toNativeSeparators( file.fileName() ), file.errorString() ) );
+			say( file.remove() ? tr( "Removed %1." ).arg( qs( model->name ) ) : tr( "Cannot delete %1: %2" ).arg( QDir::toNativeSeparators( file.fileName() ), file.errorString() ) );
 			updateState();
 		} );
 	}
@@ -461,7 +461,7 @@ namespace lexiglance::gui
 		json::Writer params;
 		params.beginObject().field( "url", ss( url_->text().trimmed() ) ).field( "key", ss( key_->text().trimmed() ) ).endObject();
 		find_->setEnabled( false );
-		say( QStringLiteral( "Asking the server…" ) );
+		say( tr( "Asking the server…" ) );
 		context_.client->call(
 				"translation.server_models",
 				params.take(),
@@ -482,7 +482,7 @@ namespace lexiglance::gui
 						}
 						model_->setCurrentText( current.isEmpty() ? model_->itemText( 0 ) : current );
 					}
-					say( model_->count() == 0 ? QStringLiteral( "The server has no models yet." ) : QStringLiteral( "%1 models to choose from." ).arg( model_->count() ) );
+					say( model_->count() == 0 ? tr( "The server has no models yet." ) : tr( "Models to choose from: %1" ).arg( model_->count() ) );
 					store();
 				},
 				15000

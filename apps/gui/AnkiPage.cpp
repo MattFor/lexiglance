@@ -78,21 +78,21 @@ namespace lexiglance::gui
 	AnkiPage::AnkiPage( Context context, QWidget* parent ) :
 		Page( std::move( context ), parent ),
 		network_( new QNetworkAccessManager( this ) ),
-		audio_enabled_( new QCheckBox( QStringLiteral( "Show a play button on every entry" ) ) ),
-		autoplay_( new QCheckBox( QStringLiteral( "Play the first entry automatically" ) ) ),
+		audio_enabled_( new QCheckBox( tr( "Show a play button on every entry" ) ) ),
+		autoplay_( new QCheckBox( tr( "Play the first entry automatically" ) ) ),
 		sources_( new QPlainTextEdit() ),
-		test_audio_( new QPushButton( QIcon::fromTheme( QStringLiteral( "audio-volume-high" ) ), QStringLiteral( "Test" ) ) ),
+		test_audio_( new QPushButton( QIcon::fromTheme( QStringLiteral( "audio-volume-high" ) ), tr( "Test" ) ) ),
 		audio_status_( new QLabel() ),
-		anki_enabled_( new QCheckBox( QStringLiteral( "Show an \"add to Anki\" button on every entry" ) ) ),
+		anki_enabled_( new QCheckBox( tr( "Show an \"add to Anki\" button on every entry" ) ) ),
 		url_( new QLineEdit() ),
 		key_( new QLineEdit() ),
-		connect_( new QPushButton( QIcon::fromTheme( QStringLiteral( "network-connect" ) ), QStringLiteral( "Connect" ) ) ),
+		connect_( new QPushButton( QIcon::fromTheme( QStringLiteral( "network-connect" ) ), tr( "Connect" ) ) ),
 		anki_status_( new QLabel() ),
 		deck_( new QComboBox() ),
 		model_( new QComboBox() ),
 		fields_( new QTableWidget( 0, 2 ) ),
 		tags_( new QLineEdit() ),
-		duplicates_( new QCheckBox( QStringLiteral( "Allow duplicate notes" ) ) )
+		duplicates_( new QCheckBox( tr( "Allow duplicate notes" ) ) )
 	{
 		auto* scroll  = new QScrollArea();
 		auto* content = new QWidget();
@@ -100,20 +100,20 @@ namespace lexiglance::gui
 		layout->setContentsMargins( 24, 20, 24, 20 );
 		layout->setSpacing( 14 );
 
-		auto* audio_box = new QGroupBox( QStringLiteral( "Audio" ) );
+		auto* audio_box = new QGroupBox( tr( "Audio" ) );
 		auto* audio     = new QVBoxLayout( audio_box );
 		audio->addWidget( audio_enabled_ );
 		audio->addWidget( autoplay_ );
 #ifdef Q_OS_WIN
-		const QString players = QStringLiteral( "Clips play through Windows (MP3 and WAV); other formats need ffplay or mpv." );
+		const QString players = tr( "Clips play through Windows (MP3 and WAV); other formats need ffplay or mpv." );
 #elifdef Q_OS_MACOS
-		const QString players = QStringLiteral( "Clips play with macOS's afplay (MP3, AAC and WAV)." );
+		const QString players = tr( "Clips play with macOS's afplay (MP3, AAC and WAV)." );
 #else
-		const QString players = QStringLiteral( "Clips play with ffplay, mpv or mpg123." );
+		const QString players = tr( "Clips play with ffplay, mpv or mpg123." );
 #endif
-		audio->addWidget( note( QStringLiteral( "One source per line, tried in order: <b>jpod101</b> (JapanesePod101, Japanese words), <b>commons</b> (Wikimedia Commons, many languages) "
-		                                        "or a URL with {term}, {reading} and {language}, such as a local audio server. If none of them has the word, Wikimedia Commons is tried. " ) +
-		                        players ) );
+		audio->addWidget( note( tr( "One source per line, tried in order: <b>jpod101</b> (JapanesePod101, Japanese words), <b>commons</b> (Wikimedia Commons, many languages) "
+		                            "or a URL with {term}, {reading} and {language}, such as a local audio server. If none of them has the word, Wikimedia Commons is tried." ) +
+		                        " " + players ) );
 		sources_->setMaximumHeight( 70 );
 		sources_->setPlaceholderText( QStringLiteral( "jpod101\ncommons" ) );
 		audio->addWidget( sources_ );
@@ -125,10 +125,10 @@ namespace lexiglance::gui
 		audio->addLayout( audio_row );
 		layout->addWidget( audio_box );
 
-		auto* anki_box = new QGroupBox( QStringLiteral( "Anki" ) );
+		auto* anki_box = new QGroupBox( tr( "Anki" ) );
 		auto* anki     = new QVBoxLayout( anki_box );
-		anki->addWidget( note( QStringLiteral( "Install the <a href=\"https://ankiweb.net/shared/info/2055492159\">AnkiConnect</a> add-on and keep Anki "
-		                                       "running. Notes get the word, reading, definitions, the sentence it was found in and its audio." ) ) );
+		anki->addWidget( note( tr( "Install the <a href=\"https://ankiweb.net/shared/info/2055492159\">AnkiConnect</a> add-on and keep Anki "
+		                           "running. Notes get the word, reading, definitions, the sentence it was found in and its audio." ) ) );
 		qobject_cast<QLabel*>( anki->itemAt( 0 )->widget() )->setOpenExternalLinks( true );
 		anki->addWidget( anki_enabled_ );
 		auto* form    = new QFormLayout();
@@ -139,12 +139,12 @@ namespace lexiglance::gui
 		url_row->addWidget( connect_ );
 		form->addRow( QStringLiteral( "AnkiConnect" ), url_row );
 		key_->setEchoMode( QLineEdit::Password );
-		key_->setPlaceholderText( QStringLiteral( "Only if AnkiConnect needs one" ) );
-		form->addRow( QStringLiteral( "API key" ), key_ );
-		form->addRow( QStringLiteral( "Deck" ), deck_ );
-		form->addRow( QStringLiteral( "Note type" ), model_ );
-		tags_->setPlaceholderText( QStringLiteral( "Separated by spaces" ) );
-		form->addRow( QStringLiteral( "Tags" ), tags_ );
+		key_->setPlaceholderText( tr( "Only if AnkiConnect needs one" ) );
+		form->addRow( tr( "API key" ), key_ );
+		form->addRow( tr( "Deck" ), deck_ );
+		form->addRow( tr( "Note type" ), model_ );
+		tags_->setPlaceholderText( tr( "Separated by spaces" ) );
+		form->addRow( tr( "Tags" ), tags_ );
 		form->addRow( duplicates_ );
 		anki->addLayout( form );
 		anki_status_->setWordWrap( true );
@@ -152,7 +152,7 @@ namespace lexiglance::gui
 		anki_status_->setEnabled( false );
 		anki->addWidget( anki_status_ );
 
-		fields_->setHorizontalHeaderLabels( { QStringLiteral( "Field" ), QStringLiteral( "Content" ) } );
+		fields_->setHorizontalHeaderLabels( { tr( "Field" ), tr( "Content" ) } );
 		fields_->horizontalHeader()->setSectionResizeMode( 0, QHeaderView::ResizeToContents );
 		fields_->horizontalHeader()->setStretchLastSection( true );
 		fields_->verticalHeader()->hide();
@@ -163,7 +163,7 @@ namespace lexiglance::gui
 		{
 			markers << QStringLiteral( "{%1}" ).arg( qs( marker ) );
 		}
-		anki->addWidget( note( QStringLiteral( "Markers you can use in a field: " ) + markers.join( QStringLiteral( " " ) ) ) );
+		anki->addWidget( note( tr( "Markers you can use in a field: %1" ).arg( markers.join( QStringLiteral( " " ) ) ) ) );
 		layout->addWidget( anki_box );
 		layout->addStretch( 1 );
 
@@ -178,9 +178,9 @@ namespace lexiglance::gui
 		connect( autoplay_, &QCheckBox::toggled, this, [this] { storeAudio(); } );
 		connect( sources_, &QPlainTextEdit::textChanged, this, [this] { storeAudio(); } );
 		connect( test_audio_, &QPushButton::clicked, this, [this] {
-			audio_status_->setText( QStringLiteral( "Playing 食べる…" ) );
+			audio_status_->setText( tr( "Playing %1…" ).arg( QStringLiteral( "食べる" ) ) );
 			client().call( "audio.play", R"({"expression":"食べる","reading":"たべる"})", [this]( const json::Value* result, const QString& error ) {
-				audio_status_->setText( result != nullptr ? QStringLiteral( "Played 食べる (たべる)." ) : error );
+				audio_status_->setText( result != nullptr ? tr( "Played %1." ).arg( QStringLiteral( "食べる (たべる)" ) ) : error );
 			} );
 		} );
 
@@ -353,7 +353,7 @@ namespace lexiglance::gui
 			reply->deleteLater();
 			if ( reply->error() != QNetworkReply::NoError )
 			{
-				done( {}, QStringLiteral( "Couldn't reach AnkiConnect. Make sure Anki is running with the AnkiConnect add-on." ) );
+				done( {}, tr( "Couldn't reach AnkiConnect. Make sure Anki is running with the AnkiConnect add-on." ) );
 				return;
 			}
 			const auto document = QJsonDocument::fromJson( reply->readAll() );
@@ -369,7 +369,7 @@ namespace lexiglance::gui
 
 	void AnkiPage::connectAnki()
 	{
-		anki_status_->setText( QStringLiteral( "Connecting…" ) );
+		anki_status_->setText( tr( "Connecting…" ) );
 		request( QStringLiteral( "version" ), {}, [this]( const QJsonValue& version, const QString& error ) {
 			anki_connected_ = error.isEmpty();
 			if ( !error.isEmpty() )
@@ -377,7 +377,7 @@ namespace lexiglance::gui
 				anki_status_->setText( error );
 				return;
 			}
-			anki_status_->setText( QStringLiteral( "Connected to AnkiConnect (version %1)." ).arg( version.toInt() ) );
+			anki_status_->setText( tr( "Connected to AnkiConnect (version %1)." ).arg( version.toInt() ) );
 			const auto fill = [this]( QComboBox* combo, const QJsonValue& names ) {
 				loading_              = true;
 				const QString current = combo->currentText();

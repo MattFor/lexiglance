@@ -55,9 +55,9 @@ namespace lexiglance::gui
 			const QLocale locale;
 			if ( period.first == period.last )
 			{
-				return locale.toString( period.first, QStringLiteral( "dddd d MMMM yyyy" ) );
+				return locale.toString( period.first, QLocale::LongFormat );
 			}
-			return QStringLiteral( "%1 – %2" ).arg( locale.toString( period.first, QStringLiteral( "d MMM" ) ), locale.toString( period.last, QStringLiteral( "d MMM yyyy" ) ) );
+			return QStringLiteral( "%1 – %2" ).arg( locale.toString( period.first, tr( "d MMM" ) ), locale.toString( period.last, tr( "d MMM yyyy" ) ) );
 		}
 
 		QColor withAlpha( QColor colour, int alpha )
@@ -73,21 +73,21 @@ namespace lexiglance::gui
 		switch ( figure )
 		{
 			case Figure::Lookups:
-				return QStringLiteral( "Lookups" );
+				return tr( "Lookups" );
 			case Figure::Found:
-				return QStringLiteral( "Words found" );
+				return tr( "Words found" );
 			case Figure::Characters:
-				return QStringLiteral( "Characters read" );
+				return tr( "Characters read" );
 			case Figure::Popups:
-				return QStringLiteral( "Popups shown" );
+				return tr( "Popups shown" );
 			case Figure::Audio:
-				return QStringLiteral( "Pronunciations played" );
+				return tr( "Pronunciations played" );
 			case Figure::Anki:
-				return QStringLiteral( "Anki notes added" );
+				return tr( "Anki notes added" );
 			case Figure::Translations:
-				return QStringLiteral( "Translations" );
+				return tr( "Translations" );
 			case Figure::TranslatedCharacters:
-				return QStringLiteral( "Characters translated" );
+				return tr( "Characters translated" );
 		}
 		return {};
 	}
@@ -198,7 +198,7 @@ namespace lexiglance::gui
 		if ( periods_.empty() || largest == 0 )
 		{
 			painter.setPen( muted );
-			painter.drawText( rect(), Qt::AlignCenter, QStringLiteral( "Nothing counted in this period yet" ) );
+			painter.drawText( rect(), Qt::AlignCenter, tr( "Nothing counted in this period yet" ) );
 			return;
 		}
 
@@ -286,13 +286,13 @@ namespace lexiglance::gui
 		// Dates under the axis, as many as fit side by side, the last one always.
 		painter.setPen( muted );
 		const QLocale locale;
-		const double  label_width = metrics.horizontalAdvance( QStringLiteral( "30 Sep" ) ) + 16.0;
+		const double  label_width = metrics.horizontalAdvance( locale.toString( QDate( 2026, 9, 30 ), tr( "d MMM" ) ) ) + 16.0;
 		const int     every       = std::max( 1, static_cast<int>( std::ceil( label_width / slot ) ) );
 		for ( int i = static_cast<int>( periods_.size() ) - 1; i >= 0; i -= every )
 		{
 			const double centre = area.left() + slot * ( i + 0.5 );
 			const QRectF box( centre - label_width / 2.0, area.bottom() + 4.0, label_width, metrics.height() + 4.0 );
-			painter.drawText( box, Qt::AlignHCenter | Qt::AlignTop, locale.toString( periods_[static_cast<std::size_t>( i )].first, QStringLiteral( "d MMM" ) ) );
+			painter.drawText( box, Qt::AlignHCenter | Qt::AlignTop, locale.toString( periods_[static_cast<std::size_t>( i )].first, tr( "d MMM" ) ) );
 		}
 
 		if ( hover_ >= 0 )

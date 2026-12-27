@@ -1,6 +1,7 @@
 #include "SetupWizard.h"
 
 #include "DaemonClient.h"
+#include "InterfaceLanguage.h"
 #include "OcrInstall.h"
 #include "Settings.h"
 #include "TranslationInstall.h"
@@ -15,6 +16,7 @@
 #include <lexiglance/core/Version.h>
 
 #include <QAbstractTextDocumentLayout>
+#include <QComboBox>
 #include <QDateTime>
 #include <QDir>
 #include <QEvent>
@@ -111,7 +113,7 @@ namespace lexiglance::gui
 			{
 				return names.join( QString() );
 			}
-			return QStringLiteral( "%1 and %2" ).arg( names.mid( 0, names.size() - 1 ).join( QStringLiteral( ", " ) ), names.back() );
+			return tr( "%1 and %2" ).arg( names.mid( 0, names.size() - 1 ).join( QStringLiteral( ", " ) ), names.back() );
 		}
 
 		// The first words of a language's sample, to show beside its name.
@@ -161,7 +163,7 @@ namespace lexiglance::gui
 			{
 				return QStringLiteral( "Visual C++ Redistributable" );
 			}
-			return QDir::fromNativeSeparators( target ).contains( QStringLiteral( "/translation/" ) ) ? QStringLiteral( "translation models" ) : QStringLiteral( "OCR models" );
+			return QDir::fromNativeSeparators( target ).contains( QStringLiteral( "/translation/" ) ) ? tr( "Translation models" ) : tr( "OCR models" );
 		}
 
 		void setPrimary( QPushButton* button, bool primary )
@@ -225,28 +227,28 @@ namespace lexiglance::gui
 		card_( new QFrame( this ) ),
 		pages_( new QStackedWidget() ),
 		welcome_title_( new QLabel() ),
-		continue_( new QPushButton( QStringLiteral( "Continue" ) ) ),
-		skip_( new QPushButton( QStringLiteral( "Skip for now" ) ) ),
+		continue_( new QPushButton( tr( "Continue" ) ) ),
+		skip_( new QPushButton( tr( "Skip for now" ) ) ),
 		install_status_( new QLabel() ),
-		overall_label_( new QLabel( QStringLiteral( "Overall" ) ) ),
+		overall_label_( new QLabel( tr( "Overall" ) ) ),
 		overall_bar_( new QProgressBar() ),
-		dict_label_( new QLabel( QStringLiteral( "Dictionaries" ) ) ),
+		dict_label_( new QLabel( tr( "Dictionaries" ) ) ),
 		dict_bar_( new QProgressBar() ),
-		ocr_label_( new QLabel( QStringLiteral( "OCR and runtime" ) ) ),
+		ocr_label_( new QLabel( tr( "OCR and runtime" ) ) ),
 		ocr_bar_( new QProgressBar() ),
-		ocr_box_( new QCheckBox( QStringLiteral( "Read text in games and videos too (OCR)" ) ) ),
-		ocr_note_( new QLabel( QStringLiteral( "For games, videos and images, where a program doesn't share its text. If you skip it now, it's on the Scanning page later." ) ) ),
-		translation_box_( new QCheckBox( QStringLiteral( "Translate sentences into English too" ) ) ),
+		ocr_box_( new QCheckBox( tr( "Read text in games and videos too (OCR)" ) ) ),
+		ocr_note_( new QLabel( tr( "For games, videos and images, where a program doesn't share its text. If you skip it now, it's on the Scanning page later." ) ) ),
+		translation_box_( new QCheckBox( tr( "Translate sentences into English too" ) ) ),
 		translation_note_( new QLabel() ),
 		tips_( new QLabel() ),
-		continue_anyway_( new QPushButton( QStringLiteral( "Continue while it downloads" ) ) ),
+		continue_anyway_( new QPushButton( tr( "Continue while it downloads" ) ) ),
 		done_blurb_( new QLabel() ),
 		permissions_( new QFrame() ),
 		permission_rows_( new QVBoxLayout() ),
 		practice_( new QTextBrowser() ),
 		practice_status_( new QLabel() ),
 		downloads_note_( new QLabel() ),
-		done_( new QPushButton( QStringLiteral( "Get started" ) ) ),
+		done_( new QPushButton( tr( "Get started" ) ) ),
 		offered_( new QLabel() ),
 		list_layout_( new QVBoxLayout() )
 	{
@@ -269,6 +271,7 @@ namespace lexiglance::gui
 		welcome_layout->setContentsMargins( 0, 0, 0, 0 );
 		welcome_layout->setSpacing( 10 );
 
+		welcome_layout->addWidget( interfaceLanguageBox( *context_.settings ), 0, Qt::AlignRight );
 		auto* logo = new QLabel();
 		logo->setAlignment( Qt::AlignHCenter );
 		const QPixmap mark( QStringLiteral( ":/lexiglance/lexiglance.png" ) );
@@ -276,12 +279,12 @@ namespace lexiglance::gui
 		welcome_layout->addWidget( logo );
 
 		welcome_title_->setFont( title_font );
-		welcome_title_->setText( QStringLiteral( "Welcome to Lexiglance" ) );
+		welcome_title_->setText( tr( "Welcome to Lexiglance" ) );
 		welcome_title_->setAlignment( Qt::AlignHCenter );
 		welcome_title_->setWordWrap( true );
 		welcome_layout->addWidget( welcome_title_ );
 
-		auto* blurb = new QLabel( QStringLiteral( "A pop-up dictionary for the languages you're learning, in any program." ) );
+		auto* blurb = new QLabel( tr( "A pop-up dictionary for the languages you're learning, in any program." ) );
 		blurb->setAlignment( Qt::AlignHCenter );
 		blurb->setWordWrap( true );
 		welcome_layout->addWidget( blurb );
@@ -289,10 +292,10 @@ namespace lexiglance::gui
 		auto* features = new QVBoxLayout();
 		features->setContentsMargins( 20, 14, 20, 4 );
 		features->setSpacing( 12 );
-		features->addWidget( feature( QStringLiteral( "edit-find" ), new QLabel( featureText( QStringLiteral( "Point at a word" ), QStringLiteral( "Hold a key over text anywhere: a browser, a chat, a game, a video. A popup shows what it means." ) ) ) ) );
-		features->addWidget( feature( QStringLiteral( "preferences-desktop-locale" ), new QLabel( featureText( QStringLiteral( "Whole sentences in English" ), QStringLiteral( "Hold one more key and the sentence is translated, right on this computer." ) ) ) ) );
+		features->addWidget( feature( QStringLiteral( "edit-find" ), new QLabel( featureText( tr( "Point at a word" ), tr( "Hold a key over text anywhere: a browser, a chat, a game, a video. A popup shows what it means." ) ) ) ) );
+		features->addWidget( feature( QStringLiteral( "preferences-desktop-locale" ), new QLabel( featureText( tr( "Whole sentences in English" ), tr( "Hold one more key and the sentence is translated, right on this computer." ) ) ) ) );
 		features->addWidget( feature( QStringLiteral( "accessories-dictionary" ), offered_ ) );
-		features->addWidget( feature( QStringLiteral( "document-send" ), new QLabel( featureText( QStringLiteral( "Keep what you learn" ), QStringLiteral( "Send words to Anki along with the sentence they came from." ) ) ) ) );
+		features->addWidget( feature( QStringLiteral( "document-send" ), new QLabel( featureText( tr( "Keep what you learn" ), tr( "Send words to Anki along with the sentence they came from." ) ) ) ) );
 		welcome_layout->addLayout( features );
 
 		welcome_layout->addStretch( 1 );
@@ -308,12 +311,12 @@ namespace lexiglance::gui
 		auto* languages_page   = new QWidget();
 		auto* languages_layout = new QVBoxLayout( languages_page );
 		languages_layout->setContentsMargins( 0, 0, 0, 0 );
-		auto* languages_title = new QLabel( QStringLiteral( "Which languages do you read?" ) );
+		auto* languages_title = new QLabel( tr( "Which languages do you read?" ) );
 		languages_title->setFont( title_font );
 		languages_title->setWordWrap( true );
 		languages_layout->addWidget( languages_title );
-		auto* languages_blurb = new QLabel( QStringLiteral( "Setup downloads the recommended dictionaries for each language you tick. You can change your "
-		                                                    "languages later on the Scanning page." ) );
+		auto* languages_blurb = new QLabel( tr( "Setup downloads the recommended dictionaries for each language you tick. You can change your "
+		                                        "languages later on the Scanning page." ) );
 		languages_blurb->setWordWrap( true );
 		languages_layout->addWidget( languages_blurb );
 
@@ -344,8 +347,8 @@ namespace lexiglance::gui
 		languages_layout->addWidget( translation_note_ );
 
 		auto* languages_footer = new QHBoxLayout();
-		auto* back             = new QPushButton( QStringLiteral( "Back" ) );
-		auto* install          = new QPushButton( QStringLiteral( "Install and continue" ) );
+		auto* back             = new QPushButton( tr( "Back" ) );
+		auto* install          = new QPushButton( tr( "Install and continue" ) );
 		install->setProperty( "primary", true );
 		languages_footer->addWidget( back );
 		languages_footer->addStretch( 1 );
@@ -358,13 +361,13 @@ namespace lexiglance::gui
 		auto* install_layout = new QVBoxLayout( install_page );
 		install_layout->setContentsMargins( 0, 0, 0, 0 );
 		install_layout->setSpacing( 10 );
-		auto* install_title = new QLabel( QStringLiteral( "Setting up" ) );
+		auto* install_title = new QLabel( tr( "Setting up" ) );
 		install_title->setFont( title_font );
 		install_layout->addWidget( install_title );
 		install_status_->setWordWrap( true );
 		// It quotes import errors, which name dictionaries.
 		install_status_->setTextFormat( Qt::PlainText );
-		install_status_->setText( QStringLiteral( "Getting ready..." ) );
+		install_status_->setText( tr( "Getting ready..." ) );
 		install_layout->addWidget( install_status_ );
 
 		styleBar( overall_bar_ );
@@ -388,7 +391,7 @@ namespace lexiglance::gui
 		install_layout->addWidget( tips_ );
 
 		// There from the start: offline, every download waits for the connection to time out.
-		continue_anyway_->setToolTip( QStringLiteral( "The downloads keep going while you try Lexiglance out." ) );
+		continue_anyway_->setToolTip( tr( "The downloads keep going while you try Lexiglance out." ) );
 		auto* install_footer = new QHBoxLayout();
 		install_footer->addStretch( 1 );
 		install_footer->addWidget( continue_anyway_ );
@@ -405,7 +408,7 @@ namespace lexiglance::gui
 		done_logo->setAlignment( Qt::AlignHCenter );
 		done_logo->setPixmap( mark.scaled( 56, 56, Qt::KeepAspectRatio, Qt::SmoothTransformation ) );
 		done_layout->addWidget( done_logo );
-		auto* done_title = new QLabel( QStringLiteral( "Try it now" ) );
+		auto* done_title = new QLabel( tr( "Try it now" ) );
 		done_title->setFont( title_font );
 		done_title->setAlignment( Qt::AlignHCenter );
 		done_layout->addWidget( done_title );
@@ -415,8 +418,8 @@ namespace lexiglance::gui
 		done_layout->addWidget( done_blurb_ );
 		permissions_->setObjectName( QStringLiteral( "healthRow" ) );
 		auto* permissions_layout = new QVBoxLayout( permissions_ );
-		auto* permissions_text   = new QLabel( QStringLiteral( "<b>First, allow Lexiglance in System Settings.</b> macOS needs your permission before Lexiglance can see "
-		                                                       "the trigger and read the text under the pointer. Turn Lexiglance on in each list, then reopen it if macOS asks." ) );
+		auto* permissions_text   = new QLabel( tr( "<b>First, allow Lexiglance in System Settings.</b> macOS needs your permission before Lexiglance can see "
+		                                           "the trigger and read the text under the pointer. Turn Lexiglance on in each list, then reopen it if macOS asks." ) );
 		permissions_text->setWordWrap( true );
 		permissions_layout->addWidget( permissions_text );
 		permissions_layout->addLayout( permission_rows_ );
@@ -447,7 +450,7 @@ namespace lexiglance::gui
 		done_layout->addSpacing( 6 );
 		done_layout->addWidget( downloads_note_ );
 		done_layout->addStretch( 1 );
-		auto* later = new QLabel( QStringLiteral( "Everything else is in Help, at the bottom of the sidebar." ) );
+		auto* later = new QLabel( tr( "Everything else is in Help, at the bottom of the sidebar." ) );
 		later->setAlignment( Qt::AlignHCenter );
 		later->setEnabled( false );
 		done_layout->addWidget( later );
@@ -485,22 +488,22 @@ namespace lexiglance::gui
 			}
 			if ( name == "trigger.changed" && params["held"].asBool() && !tried_ )
 			{
-				practice_status_->setText( QStringLiteral( "Now point at a word in the sentence." ) );
+				practice_status_->setText( tr( "Now point at a word in the sentence." ) );
 			}
 			else if ( name == "capture.result" && params["found"].asBool() && params["entries"].asInt() > 0 )
 			{
 				tried_ = true;
-				practice_status_->setText( QStringLiteral( "<span style=\"color:#3fa45b; font-weight:600\">✓ It works.</span> Do the same in any program." ) );
+				practice_status_->setText( QStringLiteral( "<span style=\"color:#3fa45b; font-weight:600\">✓ %1</span> %2" ).arg( tr( "It works." ), tr( "Do the same in any program." ) ) );
 			}
 			else if ( name == "capture.result" && !tried_ )
 			{
-				practice_status_->setText( dicts_pending_ ? QStringLiteral( "<span style=\"color:#d19a1f\">Nothing found yet</span>: the dictionary is still downloading." ) : QStringLiteral( "<span style=\"color:#d19a1f\">Nothing found there.</span> Point at the middle of a word." ) );
+				practice_status_->setText( QStringLiteral( "<span style=\"color:#d19a1f\">%1</span> %2" ).arg( tr( "Nothing found." ), dicts_pending_ ? tr( "The dictionary is still downloading." ) : tr( "Point at the middle of a word." ) ) );
 			}
 		} );
 		context_.client->onConnection( [this]( bool connected ) {
 			if ( !connected && import_batch_ )
 			{
-				importDone( QStringLiteral( "Lexiglance stopped during the import" ) );
+				importDone( tr( "Lexiglance stopped during the import" ) );
 			}
 		} );
 
@@ -576,7 +579,7 @@ namespace lexiglance::gui
 		}
 		list_layout_->addStretch( 1 );
 		updateTranslationBox();
-		offered_->setText( featureText( QStringLiteral( "Dictionaries ready to use" ), QStringLiteral( "For %1. Setup downloads them for you in the next step." ).arg( listed( offered ) ) ) );
+		offered_->setText( featureText( tr( "Dictionaries ready to use" ), tr( "For %1. Setup downloads them for you in the next step." ).arg( listed( offered ) ) ) );
 	}
 
 	void SetupWizard::open( int lock_seconds, bool reinstall, bool required )
@@ -620,7 +623,7 @@ namespace lexiglance::gui
 			resume = Page::Languages;
 		}
 		showPage( resume );
-		continue_->setText( QStringLiteral( "Continue" ) );
+		continue_->setText( tr( "Continue" ) );
 		continue_->setEnabled( !locked() );
 		skip_->setEnabled( !locked() );
 		if ( locked() )
@@ -630,11 +633,11 @@ namespace lexiglance::gui
 			const auto tick      = [this, countdown] {
 				if ( const qint64 left = ( unlock_at_ms_ - QDateTime::currentMSecsSinceEpoch() + 999 ) / 1000; left > 0 )
 				{
-					continue_->setText( QStringLiteral( "Continue (%1)" ).arg( left ) );
+					continue_->setText( tr( "Continue (%1)" ).arg( left ) );
 					return;
 				}
 				countdown->deleteLater();
-				continue_->setText( QStringLiteral( "Continue" ) );
+				continue_->setText( tr( "Continue" ) );
 				continue_->setEnabled( true );
 				skip_->setEnabled( true );
 				if ( QPushButton* button = primaryButton() )
@@ -663,23 +666,23 @@ namespace lexiglance::gui
 		overall_label_->show();
 		dict_label_->show();
 		ocr_label_->show();
-		setOverall( 0, 1, QStringLiteral( "Overall" ) );
-		continue_anyway_->setText( QStringLiteral( "Continue while it downloads" ) );
+		setOverall( 0, 1, tr( "Overall" ) );
+		continue_anyway_->setText( tr( "Continue while it downloads" ) );
 		setPrimary( continue_anyway_, false );
 		continue_anyway_->show();
 		downloads_note_->hide();
 		tips_->show();
-		dict_label_->setText( QStringLiteral( "Dictionaries" ) );
+		dict_label_->setText( tr( "Dictionaries" ) );
 		dict_label_->setEnabled( false );
 		dict_bar_->setRange( 0, 1 );
 		dict_bar_->setValue( 0 );
 		dict_bar_->setFormat( QStringLiteral( "%p%" ) );
-		ocr_label_->setText( QStringLiteral( "OCR and translation models" ) );
+		ocr_label_->setText( tr( "OCR and translation models" ) );
 		ocr_label_->setEnabled( false );
 		ocr_bar_->setRange( 0, 1 );
 		ocr_bar_->setValue( 0 );
 		ocr_bar_->setFormat( QStringLiteral( "%p%" ) );
-		install_status_->setText( QStringLiteral( "Getting ready..." ) );
+		install_status_->setText( tr( "Getting ready..." ) );
 	}
 
 	void SetupWizard::setOverall( int value, int maximum, const QString& text )
@@ -691,7 +694,7 @@ namespace lexiglance::gui
 		overall_bar_->setFormat( QStringLiteral( "%v / %m" ) );
 		if ( installing_ )
 		{
-			downloads_note_->setText( QStringLiteral( "Still downloading in the background: %1 of %2 files done." ).arg( overall_bar_->value() ).arg( overall_bar_->maximum() ) );
+			downloads_note_->setText( tr( "Still downloading in the background: %1 of %2 files done." ).arg( overall_bar_->value() ).arg( overall_bar_->maximum() ) );
 			if ( downloads_note_->isHidden() )
 			{
 				downloads_note_->show();
@@ -833,13 +836,13 @@ namespace lexiglance::gui
 						layout->setContentsMargins( 0, 0, 0, 0 );
 						// Named as the list is in System Settings, where it is looked for.
 						static const QHash<QString, QString> lists{
-							{ QStringLiteral( "open-privacy-accessibility" ), QStringLiteral( "Accessibility" ) },
-							{ QStringLiteral( "open-privacy-input-monitoring" ), QStringLiteral( "Input Monitoring" ) },
-							{ QStringLiteral( "open-privacy-screen-recording" ), QStringLiteral( "Screen & System Audio Recording" ) },
+							{ QStringLiteral( "open-privacy-accessibility" ), tr( "Accessibility" ) },
+							{ QStringLiteral( "open-privacy-input-monitoring" ), tr( "Input Monitoring" ) },
+							{ QStringLiteral( "open-privacy-screen-recording" ), tr( "Screen & System Audio Recording" ) },
 						};
 						auto* title = new QLabel( lists.value( action, qs( check.title ) ) );
 						title->setToolTip( plain( qs( check.detail ) ) );
-						auto* open = new QPushButton( QStringLiteral( "Open System Settings" ) );
+						auto* open = new QPushButton( tr( "Open System Settings" ) );
 						connect( open, &QPushButton::clicked, this, [action] { openPrivacySettings( action ); } );
 						layout->addWidget( title, 1 );
 						layout->addWidget( open );
@@ -990,25 +993,25 @@ namespace lexiglance::gui
 		ocr_label_->setEnabled( true );
 		if ( batch->dicts.empty() )
 		{
-			dict_label_->setText( QStringLiteral( "Dictionaries (already installed)" ) );
+			dict_label_->setText( tr( "%1 (already installed)" ).arg( tr( "Dictionaries" ) ) );
 			dict_bar_->setRange( 0, 1 );
 			dict_bar_->setValue( 1 );
 		}
 		else
 		{
-			dict_label_->setText( QStringLiteral( "Dictionaries" ) );
+			dict_label_->setText( tr( "Dictionaries" ) );
 			dict_bar_->setRange( 0, 0 );
 		}
 		const bool    ocr         = ocr_box_->isChecked();
 		const bool    translation = translation_box_->isChecked() && translation_box_->isEnabled();
-		const QString models      = ocr ? ( translation ? QStringLiteral( "OCR and translation models" ) : QStringLiteral( "OCR models" ) ) : QStringLiteral( "Translation models" );
+		const QString models      = ocr ? ( translation ? tr( "OCR and translation models" ) : tr( "OCR models" ) ) : tr( "Translation models" );
 		const bool    any_models  = ocr || translation || !batch->ocr.empty();
 		ocr_label_->setVisible( any_models );
 		ocr_bar_->setVisible( any_models );
 		dicts_pending_ = !batch->dicts.empty();
 		if ( batch->ocr.empty() )
 		{
-			ocr_label_->setText( models + QStringLiteral( " (already installed)" ) );
+			ocr_label_->setText( tr( "%1 (already installed)" ).arg( models ) );
 			ocr_bar_->setRange( 0, 1 );
 			ocr_bar_->setValue( 1 );
 		}
@@ -1019,16 +1022,15 @@ namespace lexiglance::gui
 		}
 
 		const int overall_max = static_cast<int>( batch->dicts.size() + batch->ocr.size() );
-		setOverall( 0, std::max( 1, overall_max ), QStringLiteral( "Overall" ) );
+		setOverall( 0, std::max( 1, overall_max ), tr( "Overall" ) );
 		if ( batch->dicts.empty() && batch->ocr.empty() )
 		{
-			setOverall( 1, 1, QStringLiteral( "Overall" ) );
+			setOverall( 1, 1, tr( "Overall" ) );
 			finishInstall( {} );
 			return;
 		}
 
-		const auto files = batch->dicts.size() + batch->ocr.size();
-		install_status_->setText( QStringLiteral( "Downloading %1 %2..." ).arg( files ).arg( files == 1 ? QStringLiteral( "file" ) : QStringLiteral( "files" ) ) );
+		install_status_->setText( tr( "Files to download: %1" ).arg( batch->dicts.size() + batch->ocr.size() ) );
 
 		for ( std::size_t i = 0; i < batch->dicts.size(); ++i )
 		{
@@ -1075,7 +1077,7 @@ namespace lexiglance::gui
 		const int all  = static_cast<int>( batch->dicts.size() + batch->ocr.size() );
 		if ( all > 0 )
 		{
-			setOverall( done, all, QStringLiteral( "Overall" ) );
+			setOverall( done, all, tr( "Overall" ) );
 		}
 	}
 
@@ -1114,8 +1116,8 @@ namespace lexiglance::gui
 		const auto [name, target] = batch->import_queue.front();
 		batch->import_queue.pop_front();
 		batch->import_name = name;
-		install_status_->setText( QStringLiteral( "Installing %1..." ).arg( name ) );
-		dict_label_->setText( QStringLiteral( "Dictionaries: installing %1" ).arg( name ) );
+		install_status_->setText( tr( "Installing %1..." ).arg( name ) );
+		dict_label_->setText( tr( "Dictionaries: installing %1" ).arg( name ) );
 		json::Writer params;
 		params.beginObject().field( "path", ss( target ) ).field( "delete_source", true ).field( "replace", reinstall_ ).endObject();
 		context_.client->call( "dictionaries.import", params.take(), [this, batch]( const json::Value* result, const QString& import_error ) {
@@ -1192,7 +1194,7 @@ namespace lexiglance::gui
 				dict_bar_->setRange( 0, 1 );
 				dict_bar_->setValue( 1 );
 				dict_bar_->setFormat( QStringLiteral( "%p%" ) );
-				dict_label_->setText( QStringLiteral( "Dictionaries" ) );
+				dict_label_->setText( tr( "Dictionaries" ) );
 			}
 			if ( !batch->ocr.empty() )
 			{
@@ -1200,16 +1202,16 @@ namespace lexiglance::gui
 				ocr_bar_->setValue( 1 );
 				ocr_bar_->setFormat( QStringLiteral( "%p%" ) );
 			}
-			setOverall( overall_bar_->maximum(), overall_bar_->maximum(), QStringLiteral( "Overall" ) );
+			setOverall( overall_bar_->maximum(), overall_bar_->maximum(), tr( "Overall" ) );
 
 			if ( !redist_.isEmpty() )
 			{
 				const QString installer = std::exchange( redist_, QString() );
-				install_status_->setText( QStringLiteral( "Installing the Microsoft Visual C++ Redistributable, which ONNX Runtime needs..." ) );
+				install_status_->setText( tr( "Installing the Microsoft Visual C++ Redistributable, which ONNX Runtime needs..." ) );
 				vcredist::install( this, installer, [this]( const QString& redist_error ) {
 					if ( !redist_error.isEmpty() )
 					{
-						finishInstall( failureText( { { QStringLiteral( "Visual C++ Redistributable" ), redist_error } } ) );
+						finishInstall( failureText( { { tr( "Visual C++ Redistributable" ), redist_error } } ) );
 						return;
 					}
 					context_.client->startDaemon( true );
@@ -1237,17 +1239,17 @@ namespace lexiglance::gui
 
 		if ( batch->failures.empty() && batch->unpack_runtime )
 		{
-			install_status_->setText( QStringLiteral( "Unpacking ONNX Runtime, which runs OCR and translation..." ) );
+			install_status_->setText( tr( "Unpacking ONNX Runtime, which runs OCR and translation..." ) );
 			const QString installed = batch->runtime + "/" + ocr_install::runtimeLibraryName();
 			const auto    unpack    = [this, batch, after_runtime, installed] {
 				QString error = ocr_install::unpackRuntime( batch->runtime, batch->archive );
 				// Simulate / reinstall: if the daemon still held the library, keep the working copy already on disk.
 				if ( !error.isEmpty() && reinstall_ && QFile::exists( installed ) )
 				{
-					log::warn( "setup: {} (keeping the ONNX Runtime already installed)", ss( error ) );
+					log::warn( "setup: {} (keeping the ONNX Runtime already installed)", text::english( ss( error ) ) );
 					error.clear();
 				}
-				after_runtime( error.isEmpty() ? QString() : failureText( { { QStringLiteral( "ONNX Runtime" ), error } } ) );
+				after_runtime( error.isEmpty() ? QString() : failureText( { { tr( "ONNX Runtime" ), error } } ) );
 			};
 			// The daemon keeps onnxruntime.dll mapped; replace it only after that process has gone.
 			if ( QFile::exists( installed ) && context_.client->connected() )
@@ -1283,7 +1285,7 @@ namespace lexiglance::gui
 		const auto    chosen = selectedLanguages();
 		const auto    size   = translation_install::bytes( translation_install::wanted( chosen, context_.settings->config().translation ) );
 		const bool    any    = !translation_install::withModel( chosen ).empty();
-		const QString label  = size > 0 ? QStringLiteral( "Translate sentences into English too (%1 more)" ).arg( translation_install::megabytes( size ) ) : QStringLiteral( "Translate sentences into English too" );
+		const QString label  = size > 0 ? tr( "Translate sentences into English too (%1 more)" ).arg( translation_install::megabytes( size ) ) : tr( "Translate sentences into English too" );
 		translation_box_->setText( label );
 		translation_box_->setEnabled( any );
 		translation_note_->setVisible( any );
@@ -1293,26 +1295,26 @@ namespace lexiglance::gui
 	{
 		const auto&   config   = context_.settings->config();
 		const QString trigger  = chordText( config.scan.trigger ).toHtmlEscaped();
-		const QString sentence = config.translation.sentence_key.empty() ? QString() : qs( config::displayName( config.translation.sentence_key ) ).toHtmlEscaped();
-		translation_note_->setText( sentence.isEmpty() ? QStringLiteral( "It's translated on this computer, so nothing you read is sent anywhere." ) : QStringLiteral( "Hold %1 with the trigger to see the sentence in English. It's translated on this computer, so nothing you read is sent anywhere." ).arg( sentence ) );
-		QString    tips = QStringLiteral( "<b>While you wait, here's how it works</b><table cellspacing=\"0\" cellpadding=\"3\" style=\"margin-top:6px\">" );
+		const QString sentence = config.translation.sentence_key.empty() ? QString() : known( config::displayName( config.translation.sentence_key ) ).toHtmlEscaped();
+		translation_note_->setText( sentence.isEmpty() ? tr( "It's translated on this computer, so nothing you read is sent anywhere." ) : tr( "Hold %1 with the trigger to see the sentence in English. It's translated on this computer, so nothing you read is sent anywhere." ).arg( sentence ) );
+		QString    tips = QStringLiteral( "<b>%1</b><table cellspacing=\"0\" cellpadding=\"3\" style=\"margin-top:6px\">" ).arg( tr( "How it works" ) );
 		const auto tip  = [&]( const QString& what, const QString& how ) { tips += QStringLiteral( "<tr><td style=\"padding-right:14px\">%1</td><td>%2</td></tr>" ).arg( what, how ); };
-		tip( QStringLiteral( "Look up a word" ), QStringLiteral( "Hold <b>%1</b> and point at it" ).arg( trigger ) );
-		tip( QStringLiteral( "Select more characters" ), QStringLiteral( "Keep holding it and turn the scroll wheel" ) );
+		tip( tr( "Look up a word" ), tr( "Hold <b>%1</b> and point at it" ).arg( trigger ) );
+		tip( tr( "Select more characters" ), tr( "Keep holding it and turn the scroll wheel" ) );
 		if ( !sentence.isEmpty() )
 		{
-			tip( QStringLiteral( "Translate the sentence" ), QStringLiteral( "Hold <b>%1</b> as well" ).arg( sentence ) );
+			tip( tr( "Translate the sentence" ), tr( "Hold <b>%1</b> as well" ).arg( sentence ) );
 		}
-		tip( QStringLiteral( "Use the popup" ), QStringLiteral( "Move onto it before you let go. Scroll for more entries, click one to copy it" ) );
+		tip( tr( "Use the popup" ), tr( "Move onto it before you let go. Scroll for more entries, click one to copy it" ) );
 		tips_->setText( tips + QStringLiteral( "</table>" ) );
-		done_blurb_->setText( sentence.isEmpty() ? QStringLiteral( "Hold <b>%1</b> and point at a word below." ).arg( trigger ) : QStringLiteral( "Hold <b>%1</b> and point at a word below. Add <b>%2</b> to see the sentence in English." ).arg( trigger, sentence ) );
+		done_blurb_->setText( sentence.isEmpty() ? tr( "Hold <b>%1</b> and point at a word below." ).arg( trigger ) : tr( "Hold <b>%1</b> and point at a word below. Add <b>%2</b> to see the sentence in English." ).arg( trigger, sentence ) );
 	}
 
 	void SetupWizard::updatePractice()
 	{
 		const auto chosen = selectedLanguages();
 		tried_            = false;
-		practice_status_->setText( QStringLiteral( "<span style=\"color:gray\">Tip: keep holding the keys and turn the scroll wheel to select more characters.</span>" ) );
+		practice_status_->setText( QStringLiteral( "<span style=\"color:gray\">%1</span>" ).arg( tr( "Tip: keep holding the keys and turn the scroll wheel to select more characters." ) ) );
 		QString html;
 		if ( !chosen.empty() )
 		{
@@ -1347,9 +1349,13 @@ namespace lexiglance::gui
 		context_.client->call( "translation.reload" );
 		if ( !error.isEmpty() )
 		{
-			log::warn( "setup: {}", ss( QString( error ).replace( QStringLiteral( "\n• " ), QStringLiteral( "; " ) ).mid( 2 ) ) );
-			install_status_->setText( QStringLiteral( "Some downloads didn't work:%1\n\nGet them later on the Dictionaries, Scanning (OCR) and Translation pages." ).arg( error ) );
-			downloads_note_->setText( QStringLiteral( "Some downloads didn't work. Get them later on the Dictionaries, Scanning (OCR) and Translation pages." ) );
+			for ( const QString& line : error.split( QStringLiteral( "\n• " ), Qt::SkipEmptyParts ) )
+			{
+				log::warn( "setup: {}: {}", ss( line.section( QStringLiteral( ": " ), 0, 0 ) ), text::english( ss( line.section( QStringLiteral( ": " ), 1 ) ) ) );
+			}
+			const QString later = tr( "Get them later on the Dictionaries, Scanning (OCR) and Translation pages." );
+			install_status_->setText( tr( "Some downloads failed:" ) + error + "\n\n" + later );
+			downloads_note_->setText( tr( "Some downloads failed." ) + " " + later );
 			downloads_note_->show();
 			// Only what went wrong and the way on: the tips and the bars would push it out of the card, and a full bar reads as done.
 			tips_->hide();
@@ -1357,7 +1363,7 @@ namespace lexiglance::gui
 			{
 				widget->hide();
 			}
-			continue_anyway_->setText( QStringLiteral( "Continue anyway" ) );
+			continue_anyway_->setText( tr( "Continue anyway" ) );
 			setPrimary( continue_anyway_, true );
 			if ( pages_->currentIndex() == static_cast<int>( Page::Install ) )
 			{
@@ -1370,7 +1376,7 @@ namespace lexiglance::gui
 		// Already trying it (Continue while it downloads): only say so.
 		if ( pages_->currentIndex() == static_cast<int>( Page::Done ) )
 		{
-			downloads_note_->setText( QStringLiteral( "All downloads finished." ) );
+			downloads_note_->setText( tr( "All downloads finished." ) );
 			return;
 		}
 		downloads_note_->hide();

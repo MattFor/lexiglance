@@ -62,8 +62,8 @@ namespace lexiglance::gui
 				out.push_back(
 						{
 								.name         = qs( item.name ),
-								.category     = qs( item.category ),
-								.description  = qs( item.description ),
+								.category     = known( item.category ),
+								.description  = known( item.description ),
 								.homepage     = qs( item.homepage ),
 								.download     = qs( item.download ),
 								.title        = qs( item.title ),
@@ -79,15 +79,15 @@ namespace lexiglance::gui
 			QStringList kinds;
 			if ( d.terms > 0 )
 			{
-				kinds << QStringLiteral( "Terms" );
+				kinds << tr( "Terms" );
 			}
 			if ( d.kanji > 0 )
 			{
-				kinds << QStringLiteral( "Kanji" );
+				kinds << tr( "Kanji" );
 			}
 			if ( d.meta > 0 )
 			{
-				kinds << QStringLiteral( "Frequency / pitch" );
+				kinds << tr( "Frequency / pitch" );
 			}
 			return kinds.join( QStringLiteral( ", " ) );
 		}
@@ -172,31 +172,31 @@ namespace lexiglance::gui
 		details_( new QTextBrowser() ),
 		progress_( new QProgressBar() ),
 		activity_( new QLabel() ),
-		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), QStringLiteral( "Remove" ) ) ),
+		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), tr( "Remove" ) ) ),
 		up_( new QPushButton( QIcon::fromTheme( QStringLiteral( "go-up" ) ), QString() ) ),
 		down_( new QPushButton( QIcon::fromTheme( QStringLiteral( "go-down" ) ), QString() ) ),
-		sort_( new QPushButton( QIcon::fromTheme( QStringLiteral( "view-sort-ascending" ) ), QStringLiteral( "Sort automatically..." ) ) )
+		sort_( new QPushButton( QIcon::fromTheme( QStringLiteral( "view-sort-ascending" ) ), tr( "Sort automatically..." ) ) )
 	{
 		auto* layout = new QVBoxLayout( this );
 		layout->setContentsMargins( 24, 20, 24, 20 );
 		layout->setSpacing( 10 );
 
-		auto* intro = new QLabel( QStringLiteral( "Lexiglance reads Yomitan dictionaries. The popup shows results in the order below: drag a dictionary up or down to change it, "
-		                                          "or click Sort automatically to put word dictionaries first, then names, kanji and frequency lists. To import, drop .zip files (or folders of them) anywhere on this window." ) );
+		auto* intro = new QLabel( tr( "Lexiglance reads Yomitan dictionaries. The popup shows results in the order below: drag a dictionary up or down to change it, "
+		                              "or click Sort automatically to put word dictionaries first, then names, kanji and frequency lists. To import, drop .zip files (or folders of them) anywhere on this window." ) );
 		intro->setWordWrap( true );
 		layout->addWidget( intro );
 
 		auto* toolbar     = new QHBoxLayout();
-		auto* recommended = new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), QStringLiteral( "Get recommended dictionaries..." ) );
-		auto* import      = new QPushButton( QIcon::fromTheme( QStringLiteral( "document-open" ) ), QStringLiteral( "Import from file..." ) );
-		auto* updates     = new QPushButton( QIcon::fromTheme( QStringLiteral( "view-refresh" ) ), QStringLiteral( "Check for updates" ) );
-		up_->setToolTip( QStringLiteral( "Move up: its results show earlier" ) );
-		down_->setToolTip( QStringLiteral( "Move down: its results show later" ) );
+		auto* recommended = new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), tr( "Get recommended dictionaries..." ) );
+		auto* import      = new QPushButton( QIcon::fromTheme( QStringLiteral( "document-open" ) ), tr( "Import from file..." ) );
+		auto* updates     = new QPushButton( QIcon::fromTheme( QStringLiteral( "view-refresh" ) ), tr( "Check for updates" ) );
+		up_->setToolTip( tr( "Move up: its results show earlier" ) );
+		down_->setToolTip( tr( "Move down: its results show later" ) );
 		toolbar->addWidget( recommended );
 		toolbar->addWidget( import );
 		toolbar->addWidget( updates );
 		toolbar->addStretch( 1 );
-		sort_->setToolTip( QStringLiteral( "Puts word dictionaries first (the best-known at the top), then names, grammar, specialised and monolingual ones, kanji, and frequency and pitch lists. Shows you the new order first." ) );
+		sort_->setToolTip( tr( "Puts word dictionaries first (the best-known at the top), then names, grammar, specialised and monolingual ones, kanji, and frequency and pitch lists. Shows you the new order first." ) );
 		toolbar->addWidget( sort_ );
 		toolbar->addWidget( up_ );
 		toolbar->addWidget( down_ );
@@ -205,7 +205,7 @@ namespace lexiglance::gui
 
 		table_->setColumnCount( 5 );
 		table_->setHeaderLabels(
-				{ QStringLiteral( "Dictionary" ), QStringLiteral( "Type" ), QStringLiteral( "Entries" ), QStringLiteral( "Size" ), QStringLiteral( "Revision" ) }
+				{ tr( "Dictionary" ), tr( "Type" ), tr( "Entries" ), tr( "Size" ), tr( "Revision" ) }
 		);
 		table_->setRootIsDecorated( false );
 		table_->setAlternatingRowColors( true );
@@ -246,9 +246,9 @@ namespace lexiglance::gui
 		connect( import, &QPushButton::clicked, this, [this] {
 			const auto files = QFileDialog::getOpenFileNames(
 					this,
-					QStringLiteral( "Import Yomitan dictionaries" ),
+					tr( "Import Yomitan dictionaries" ),
 					QStandardPaths::writableLocation( QStandardPaths::DownloadLocation ),
-					QStringLiteral( "Yomitan dictionaries (*.zip)" )
+					tr( "Yomitan dictionaries (*.zip)" )
 			);
 			importFiles( files );
 		} );
@@ -294,19 +294,19 @@ namespace lexiglance::gui
 		client().onEvent( [this]( std::string_view name, const json::Value& params ) {
 			if ( name == "import.started" )
 			{
-				setBusy( QStringLiteral( "Importing %1..." ).arg( QFileInfo( qs( params["path"].asString() ) ).fileName() ), 0, 0 );
+				setBusy( tr( "Importing %1..." ).arg( QFileInfo( qs( params["path"].asString() ) ).fileName() ), 0, 0 );
 				counted_ = Downloader::counted();
 			}
 			else if ( name == "import.progress" )
 			{
 				const auto total = static_cast<int>( params["total"].asInt() );
-				setBusy( QStringLiteral( "Importing (%1)..." ).arg( qs( params["stage"].asString() ) ), static_cast<int>( params["done"].asInt() ), total );
+				setBusy( tr( "Importing (%1)..." ).arg( known( params["stage"].asString() ) ), static_cast<int>( params["done"].asInt() ), total );
 			}
 			else if ( name == "import.finished" )
 			{
 				if ( params["ok"].asBool() )
 				{
-					setBusy( QStringLiteral( "Installed %1 (%2 entries) in %3 s" )
+					setBusy( tr( "Installed %1 (%2 entries) in %3 s" )
 					                 .arg( qs( params["title"].asString() ) )
 					                 .arg( params["terms"].asInt() + params["meta"].asInt() + params["kanji"].asInt() )
 					                 .arg( params["seconds"].asDouble(), 0, 'f', 1 ),
@@ -315,7 +315,7 @@ namespace lexiglance::gui
 				}
 				else
 				{
-					setBusy( QStringLiteral( "Import failed: %1" ).arg( qs( params["error"].asString() ) ), -1, 0 );
+					setBusy( tr( "Import failed: %1" ).arg( qs( json::bothIn( params, "error" ) ) ), -1, 0 );
 				}
 				if ( import_job_ >= 0 && params["job"].asInt( -1 ) == import_job_ )
 				{
@@ -366,7 +366,7 @@ namespace lexiglance::gui
 			on_disk += d.size;
 			return d.enabled;
 		} );
-		showSummary( QStringLiteral( "%1 of %2 dictionaries enabled · %3 on disk" ).arg( enabled ).arg( installed_.size() ).arg( formatBytes( on_disk ) ) );
+		showSummary( tr( "%1 of %2 dictionaries enabled · %3 on disk" ).arg( enabled ).arg( installed_.size() ).arg( formatBytes( on_disk ) ) );
 	}
 
 	void DictionariesPage::reload()
@@ -434,16 +434,9 @@ namespace lexiglance::gui
 
 		if ( installed_.empty() )
 		{
-			QStringList languages;
-			for ( const lang::Language* language : lang::languages() )
-			{
-				if ( !recommendations( std::string( language->code() ) ).empty() )
-				{
-					languages << qs( language->name() );
-				}
-			}
-			details_->setHtml( QStringLiteral( "<h3>No dictionaries installed</h3><p>Click <b>Get recommended dictionaries</b> to download a good starter set for %1 in one go.</p>" )
-			                           .arg( languages.join( QStringLiteral( " or " ) ) ) );
+			details_->setHtml( QStringLiteral( "<h3>%1</h3><p>%2</p>" )
+			                           .arg( tr( "No dictionaries installed" ),
+			                                 tr( "Click <b>Get recommended dictionaries</b> to download a starter set for a language." ) ) );
 		}
 		showDetails();
 	}
@@ -523,7 +516,7 @@ namespace lexiglance::gui
 			client().call( "dictionaries.import", params.take(), [this]( const json::Value*, const QString& error ) {
 				if ( !error.isEmpty() )
 				{
-					QMessageBox::warning( this, QStringLiteral( "Couldn't import" ), plain( error ) );
+					QMessageBox::warning( this, tr( "Couldn't import" ), plain( error ) );
 				}
 			} );
 		}
@@ -593,18 +586,18 @@ namespace lexiglance::gui
 		client().call( "dictionaries.sort", R"({"dry_run":true})", [this]( const json::Value* result, const QString& error ) {
 			if ( result == nullptr )
 			{
-				QMessageBox::warning( this, QStringLiteral( "Sort automatically" ), plain( error ) );
+				QMessageBox::warning( this, tr( "Sort automatically" ), plain( error ) );
 				return;
 			}
 			QString list;
 			int     number = 0;
 			for ( const json::Value& entry : ( *result )["order"].items() )
 			{
-				list += QStringLiteral( "%1. %2  —  %3\n" ).arg( ++number ).arg( qs( entry["title"].asString() ), qs( entry["kind"].asString() ) );
+				list += QStringLiteral( "%1. %2  —  %3\n" ).arg( ++number ).arg( qs( entry["title"].asString() ), known( entry["kind"].asString() ) );
 			}
-			QMessageBox question( QMessageBox::Question, QStringLiteral( "Sort automatically" ), QStringLiteral( "Put the dictionaries in this order? This doesn't enable or disable any of them." ), QMessageBox::Yes | QMessageBox::Cancel, this );
+			QMessageBox question( QMessageBox::Question, tr( "Sort automatically" ), tr( "Put the dictionaries in this order? This doesn't enable or disable any of them." ), QMessageBox::Yes | QMessageBox::Cancel, this );
 			question.setDetailedText( list );
-			question.setInformativeText( plain( list.section( QLatin1Char( '\n' ), 0, 7 ) + ( number > 8 ? QStringLiteral( "..." ) : QString() ) ) );
+			question.setInformativeText( plain( list.section( QLatin1Char( '\n' ), 0, 7 ) + ( number > 8 ? QStringLiteral( "…" ) : QString() ) ) );
 			if ( question.exec() != QMessageBox::Yes )
 			{
 				return;
@@ -612,7 +605,7 @@ namespace lexiglance::gui
 			client().call( "dictionaries.sort", "{}", [this]( const json::Value* applied, const QString& apply_error ) {
 				if ( applied == nullptr )
 				{
-					QMessageBox::warning( this, QStringLiteral( "Sort automatically" ), plain( apply_error ) );
+					QMessageBox::warning( this, tr( "Sort automatically" ), plain( apply_error ) );
 					return;
 				}
 				settings().load();
@@ -629,7 +622,7 @@ namespace lexiglance::gui
 			return;
 		}
 		const QString title = installed_[static_cast<std::size_t>( row )].title;
-		if ( QMessageBox::question( this, QStringLiteral( "Remove dictionary" ), plain( QStringLiteral( "Remove \"%1\"?" ).arg( title ) ) ) != QMessageBox::Yes )
+		if ( QMessageBox::question( this, tr( "Remove dictionary" ), plain( tr( "Remove \"%1\"?" ).arg( title ) ) ) != QMessageBox::Yes )
 		{
 			return;
 		}
@@ -638,7 +631,7 @@ namespace lexiglance::gui
 		client().call( "dictionaries.remove", params.take(), [this]( const json::Value*, const QString& error ) {
 			if ( !error.isEmpty() )
 			{
-				QMessageBox::warning( this, QStringLiteral( "Remove dictionary" ), plain( error ) );
+				QMessageBox::warning( this, tr( "Remove dictionary" ), plain( error ) );
 			}
 		} );
 	}
@@ -667,7 +660,7 @@ namespace lexiglance::gui
 		downloads_.pop_front();
 		const QString target = downloadPath( next.name );
 
-		setBusy( QStringLiteral( "Downloading %1..." ).arg( next.name ), 0, 0 );
+		setBusy( tr( "Downloading %1..." ).arg( next.name ), 0, 0 );
 		downloader_->download(
 				next.url,
 				target,
@@ -675,7 +668,7 @@ namespace lexiglance::gui
 				[this, target, next]( const QString& error ) {
 					if ( !error.isEmpty() )
 					{
-						setBusy( QStringLiteral( "Couldn't download %1: %2" ).arg( next.name, error ), -1, 0 );
+						setBusy( tr( "Couldn't download %1: %2" ).arg( next.name, error ), -1, 0 );
 						startNextDownload();
 						return;
 					}
@@ -684,7 +677,7 @@ namespace lexiglance::gui
 					client().call( "dictionaries.import", params.take(), [this, next]( const json::Value* result, const QString& import_error ) {
 						if ( result == nullptr )
 						{
-							setBusy( QStringLiteral( "Couldn't import %1: %2" ).arg( next.name, import_error ), -1, 0 );
+							setBusy( tr( "Couldn't import %1: %2" ).arg( next.name, import_error ), -1, 0 );
 							startNextDownload();
 							return;
 						}
@@ -697,10 +690,10 @@ namespace lexiglance::gui
 	void DictionariesPage::showRecommended( const QString& code )
 	{
 		QDialog dialog( this );
-		dialog.setWindowTitle( QStringLiteral( "Recommended dictionaries" ) );
+		dialog.setWindowTitle( tr( "Recommended dictionaries" ) );
 		dialog.resize( 760, 480 );
 		auto* layout = new QVBoxLayout( &dialog );
-		auto* intro  = new QLabel( QStringLiteral( "Select the dictionaries to install. Each one downloads from its author's official release." ) );
+		auto* intro  = new QLabel( tr( "Select the dictionaries to install. Each one downloads from its author's official release." ) );
 		intro->setWordWrap( true );
 		layout->addWidget( intro );
 
@@ -713,13 +706,13 @@ namespace lexiglance::gui
 			}
 		}
 		auto* language_row = new QHBoxLayout();
-		language_row->addWidget( new QLabel( QStringLiteral( "Language:" ) ) );
+		language_row->addWidget( new QLabel( tr( "Language:" ) ) );
 		language_row->addWidget( language );
 		language_row->addStretch( 1 );
 		layout->addLayout( language_row );
 
 		auto* tree = new QTreeWidget();
-		tree->setHeaderLabels( { QStringLiteral( "Dictionary" ), QStringLiteral( "Type" ), QStringLiteral( "Description" ) } );
+		tree->setHeaderLabels( { tr( "Dictionary" ), tr( "Type" ), tr( "Description" ) } );
 		tree->setRootIsDecorated( false );
 		tree->setWordWrap( true );
 		tree->header()->setSectionResizeMode( 2, QHeaderView::Stretch );
@@ -741,7 +734,7 @@ namespace lexiglance::gui
 				if ( done )
 				{
 					item->setFlags( item->flags() & ~Qt::ItemIsEnabled );
-					item->setToolTip( 0, QStringLiteral( "Already installed" ) );
+					item->setToolTip( 0, tr( "Already installed" ) );
 				}
 			}
 			tree->resizeColumnToContents( 0 );
@@ -768,7 +761,7 @@ namespace lexiglance::gui
 		layout->addWidget( tree, 1 );
 
 		auto* buttons = new QDialogButtonBox( QDialogButtonBox::Cancel );
-		buttons->addButton( QStringLiteral( "Install selected" ), QDialogButtonBox::AcceptRole );
+		buttons->addButton( tr( "Install selected" ), QDialogButtonBox::AcceptRole );
 		layout->addWidget( buttons );
 		connect( buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept );
 		connect( buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject );
@@ -793,11 +786,11 @@ namespace lexiglance::gui
 		std::ranges::copy_if( installed_, std::back_inserter( candidates ), []( const InstalledDictionary& d ) { return d.updatable && !d.index_url.isEmpty(); } );
 		if ( candidates.empty() )
 		{
-			setBusy( QStringLiteral( "None of the installed dictionaries can be updated automatically." ), -1, 0 );
+			setBusy( tr( "None of the installed dictionaries can be updated automatically." ), -1, 0 );
 			return;
 		}
 
-		setBusy( QStringLiteral( "Checking %1 dictionaries for updates..." ).arg( candidates.size() ), 0, 0 );
+		setBusy( tr( "Checking %1 dictionaries for updates..." ).arg( candidates.size() ), 0, 0 );
 		auto remaining = std::make_shared<std::size_t>( candidates.size() );
 		auto updates   = std::make_shared<std::vector<Download>>();
 		for ( const auto& d : candidates )
@@ -821,7 +814,7 @@ namespace lexiglance::gui
 				}
 				if ( updates->empty() )
 				{
-					setBusy( QStringLiteral( "All dictionaries are up to date." ), -1, 0 );
+					setBusy( tr( "All dictionaries are up to date." ), -1, 0 );
 					return;
 				}
 				QStringList names;
@@ -832,8 +825,8 @@ namespace lexiglance::gui
 				setBusy( QString(), -1, 0 );
 				if ( QMessageBox::question(
 							 this,
-							 QStringLiteral( "Dictionary updates" ),
-							 plain( QStringLiteral( "Updates are available for:\n\n%1\n\nDownload and install them now?" ).arg( names.join( '\n' ) ) )
+							 tr( "Dictionary updates" ),
+							 plain( tr( "Updates are available for:\n\n%1\n\nDownload and install them now?" ).arg( names.join( '\n' ) ) )
 					 ) == QMessageBox::Yes )
 				{
 					for ( auto& u : *updates )

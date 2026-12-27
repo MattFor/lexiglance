@@ -82,7 +82,7 @@ namespace lexiglance::gui
 		CardOverlay( 620, parent ),
 		title_( cardTitle() ),
 		text_( new QTextBrowser() ),
-		close_( new QPushButton( QStringLiteral( "Got it" ) ) )
+		close_( new QPushButton( tr( "Got it" ) ) )
 	{
 		auto* layout = cardLayout();
 		layout->addWidget( title_ );
@@ -132,13 +132,13 @@ namespace lexiglance::gui
 		}
 		if ( shown.size() > 1 )
 		{
-			title_->setText( QStringLiteral( "What's new since Lexiglance %1" ).arg( since ) );
+			title_->setText( tr( "What's new since Lexiglance %1" ).arg( since ) );
 		}
 		else
 		{
-			title_->setText( shown.empty() ? QStringLiteral( "What's new" ) : QStringLiteral( "What's new in Lexiglance %1" ).arg( shown.front().version ) );
+			title_->setText( shown.empty() ? tr( "What's new" ) : tr( "What's new in Lexiglance %1" ).arg( shown.front().version ) );
 		}
-		text_->setMarkdown( text.trimmed().isEmpty() ? QStringLiteral( "Lexiglance is now version %1." ).arg( version ) : text.trimmed() );
+		text_->setMarkdown( text.trimmed().isEmpty() ? tr( "Lexiglance is now version %1." ).arg( version ) : text.trimmed() );
 		tidy( text_->document() );
 		// As tall as the changes, up to most of the window; past that it scrolls, from the newest.
 		const int text_width = std::min( 620, parentWidget()->width() - 48 ) - 56 - text_->verticalScrollBar()->sizeHint().width();

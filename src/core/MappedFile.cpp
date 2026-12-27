@@ -325,7 +325,7 @@ namespace lexiglance
 		std::error_code ec;
 		if ( !std::filesystem::remove( path, ec ) )
 		{
-			return fail( "cannot remove {}: {}", path.string(), ec ? ec.message() : "it does not exist" );
+			return fail( "cannot remove {}: {}", path.string(), ec ? text::Both( ec.message() ) : text::both( "it does not exist" ) );
 		}
 		return {};
 	}

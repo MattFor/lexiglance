@@ -568,7 +568,7 @@ namespace lexiglance::ipc
 				auto message = json::Document::parse( std::move( *line ) );
 				if ( !message )
 				{
-					return failWith( "malformed message from daemon", message.error() );
+					return failWith( text::both( "malformed message from daemon" ), message.error() );
 				}
 				const json::Value& root = message->root();
 				if ( const auto* name = root.find( "event" ); name != nullptr )

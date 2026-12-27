@@ -66,14 +66,14 @@ namespace lexiglance::gui::translation_install
 				const QString path = where.absolutePath() + "/" + qs( file );
 				if ( QFile::exists( path ) && !QFile::remove( path ) )
 				{
-					return QStringLiteral( "Cannot delete %1" ).arg( QDir::toNativeSeparators( path ) );
+					return tr( "Cannot delete %1" ).arg( QDir::toNativeSeparators( path ) );
 				}
 			}
 			return {};
 		}
 		if ( where.exists() && !where.removeRecursively() )
 		{
-			return QStringLiteral( "Cannot delete %1" ).arg( QDir::toNativeSeparators( where.absolutePath() ) );
+			return tr( "Cannot delete %1" ).arg( QDir::toNativeSeparators( where.absolutePath() ) );
 		}
 		return {};
 	}
@@ -287,7 +287,7 @@ namespace lexiglance::gui::translation_install
 		{
 			if ( done )
 			{
-				done( QStringLiteral( "a download is already running" ) );
+				done( tr( "a download is already running" ) );
 			}
 			return;
 		}
@@ -409,7 +409,7 @@ namespace lexiglance::gui::translation_install
 		busy_ = false;
 		if ( !error.isEmpty() )
 		{
-			log::warn( "translation: download failed: {}", ss( error ) );
+			log::warn( "translation: download failed: {}", text::english( ss( error ) ) );
 		}
 		if ( auto done = std::exchange( done_, {} ) )
 		{

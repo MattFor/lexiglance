@@ -82,7 +82,7 @@ namespace lexiglance::gui
 		QString languageName( const QString& code )
 		{
 			const lang::Language* language = lang::findLanguage( ss( code ) );
-			return language != nullptr ? qs( language->name() ) : code;
+			return language != nullptr ? known( language->name() ) : code;
 		}
 
 		// How the capture that read the text is called in the daemon, in words.
@@ -90,15 +90,15 @@ namespace lexiglance::gui
 		{
 			if ( source.startsWith( QStringLiteral( "ui-automation" ) ) || source.startsWith( QStringLiteral( "at-spi" ) ) )
 			{
-				return QStringLiteral( "Text from applications (%1)" ).arg( source );
+				return tr( "Text from applications (%1)" ).arg( source );
 			}
 			if ( source.startsWith( QStringLiteral( "ocr" ) ) )
 			{
-				return QStringLiteral( "Read from the screen (%1)" ).arg( source );
+				return tr( "Read from the screen (%1)" ).arg( source );
 			}
 			if ( source.startsWith( QStringLiteral( "selection" ) ) || source.startsWith( QStringLiteral( "clipboard" ) ) )
 			{
-				return QStringLiteral( "Selected or copied text" );
+				return tr( "Selected or copied text" );
 			}
 			return source;
 		}
@@ -115,8 +115,8 @@ namespace lexiglance::gui
 		languages_( new BarList() ),
 		translated_( new BarList() ),
 		sources_( new BarList() ),
-		counting_( new QCheckBox( QStringLiteral( "Count what I look up" ) ) ),
-		counting_translations_( new QCheckBox( QStringLiteral( "Count translations" ) ) ),
+		counting_( new QCheckBox( tr( "Count what I look up" ) ) ),
+		counting_translations_( new QCheckBox( tr( "Count translations" ) ) ),
 		note_( new QLabel() ),
 		poll_( new QTimer( this ) )
 	{
@@ -128,11 +128,11 @@ namespace lexiglance::gui
 
 		// The title, and the stretch of time everything below is about.
 		auto* top = new QHBoxLayout();
-		top->addWidget( heading( QStringLiteral( "Statistics" ) ) );
+		top->addWidget( heading( tr( "Statistics" ) ) );
 		top->addStretch( 1 );
-		for ( const auto& [days, name] : { std::pair{ 7, "7 days" }, std::pair{ 30, "30 days" }, std::pair{ 90, "90 days" }, std::pair{ 365, "A year" }, std::pair{ 0, "All time" } } )
+		for ( const auto& [days, name] : { std::pair{ 7, tr( "7 days" ) }, std::pair{ 30, tr( "30 days" ) }, std::pair{ 90, tr( "90 days" ) }, std::pair{ 365, tr( "A year" ) }, std::pair{ 0, tr( "All time" ) } } )
 		{
-			top->addWidget( pill( QString::fromLatin1( name ), range_, days ) );
+			top->addWidget( pill( name, range_, days ) );
 		}
 		layout->addLayout( top );
 		note_->setWordWrap( true );
@@ -152,7 +152,7 @@ namespace lexiglance::gui
 		layout->addLayout( grid );
 
 		// One figure day by day; the pointer over a day shows all of that day's.
-		auto* activity        = new QGroupBox( QStringLiteral( "Activity" ) );
+		auto* activity        = new QGroupBox( tr( "Activity" ) );
 		auto* activity_layout = new QVBoxLayout( activity );
 		auto* controls        = new QHBoxLayout();
 		for ( std::size_t i = 0; i < figure_count; ++i )
@@ -161,12 +161,12 @@ namespace lexiglance::gui
 		}
 		controls->addWidget( figure_ );
 		controls->addStretch( 1 );
-		auto* hint = new QLabel( QStringLiteral( "Point at a day to see all its figures" ) );
+		auto* hint = new QLabel( tr( "Point at a day to see all its figures" ) );
 		hint->setEnabled( false );
 		controls->addWidget( hint );
 		controls->addSpacing( 12 );
-		controls->addWidget( pill( QStringLiteral( "Bars" ), style_, static_cast<int>( ActivityChart::Style::Bars ) ) );
-		controls->addWidget( pill( QStringLiteral( "Line" ), style_, static_cast<int>( ActivityChart::Style::Line ) ) );
+		controls->addWidget( pill( tr( "Bars" ), style_, static_cast<int>( ActivityChart::Style::Bars ) ) );
+		controls->addWidget( pill( tr( "Line" ), style_, static_cast<int>( ActivityChart::Style::Line ) ) );
 		activity_layout->addLayout( controls );
 		activity_layout->addWidget( chart_ );
 		layout->addWidget( activity );
@@ -174,24 +174,24 @@ namespace lexiglance::gui
 		// What came back most, side by side.
 		auto* lists = new QGridLayout();
 		lists->setSpacing( 12 );
-		lists->addWidget( card( QStringLiteral( "Words you look up most" ), words_ ), 0, 0, 3, 1 );
-		lists->addWidget( card( QStringLiteral( "Languages" ), languages_ ), 0, 1 );
-		lists->addWidget( card( QStringLiteral( "Translated from" ), translated_ ), 1, 1 );
-		lists->addWidget( card( QStringLiteral( "How the text was read" ), sources_ ), 2, 1 );
+		lists->addWidget( card( tr( "Words you look up most" ), words_ ), 0, 0, 3, 1 );
+		lists->addWidget( card( tr( "Languages" ), languages_ ), 0, 1 );
+		lists->addWidget( card( tr( "Translated from" ), translated_ ), 1, 1 );
+		lists->addWidget( card( tr( "How the text was read" ), sources_ ), 2, 1 );
 		lists->setColumnStretch( 0, 1 );
 		lists->setColumnStretch( 1, 1 );
 		layout->addLayout( lists );
 		layout->addStretch( 1 );
 
 		auto*         row  = new QHBoxLayout();
-		const QString kept = QStringLiteral( "The counts stay on this computer and are never sent anywhere. Turning this off stops counting; what's already counted stays until you click Forget everything." );
-		counting_->setToolTip( QStringLiteral( "Counts lookups, words found, popups shown, pronunciations played and Anki notes added. " ) + kept );
-		counting_translations_->setToolTip( QStringLiteral( "Counts the sentences translated, their languages and how long each translation took. " ) + kept );
+		const QString kept = "\n" + tr( "The counts stay on this computer and are never sent anywhere. Turning this off stops counting; what's already counted stays until you click Forget everything." );
+		counting_->setToolTip( tr( "Counts lookups, words found, popups shown, pronunciations played and Anki notes added." ) + kept );
+		counting_translations_->setToolTip( tr( "Counts the sentences translated, their languages and how long each translation took." ) + kept );
 		row->addWidget( counting_ );
 		row->addSpacing( 16 );
 		row->addWidget( counting_translations_ );
 		row->addStretch( 1 );
-		auto* forget = new QPushButton( QStringLiteral( "Forget everything..." ) );
+		auto* forget = new QPushButton( tr( "Forget everything..." ) );
 		row->addWidget( forget );
 		layout->addLayout( row );
 
@@ -238,7 +238,7 @@ namespace lexiglance::gui
 			update();
 		} );
 		connect( forget, &QPushButton::clicked, this, [this] {
-			if ( !confirm( this, QStringLiteral( "Forget the statistics" ), QStringLiteral( "This deletes everything counted so far: words, languages, translations and days. Your dictionaries and settings stay as they are." ), QStringLiteral( "Forget" ) ) )
+			if ( !confirm( this, tr( "Forget the statistics" ), tr( "This deletes everything counted so far: words, languages, translations and days. Your dictionaries and settings stay as they are." ), tr( "Forget" ) ) )
 			{
 				return;
 			}
@@ -285,11 +285,11 @@ namespace lexiglance::gui
 				// A daemon from before this page knows no such request; it counts nothing until it is restarted.
 				if ( error.contains( QStringLiteral( "unknown method" ) ) )
 				{
-					note_->setText( QStringLiteral( "The running Lexiglance is older than this window and doesn't count anything yet. Restart it (Overview → Restart) to start counting." ) );
+					note_->setText( tr( "The running Lexiglance is older than this window and doesn't count anything yet. Restart it (Overview → Restart) to start counting." ) );
 				}
 				else
 				{
-					note_->setText( error.isEmpty() ? QStringLiteral( "Lexiglance isn't running, so nothing is being counted." ) : error );
+					note_->setText( error.isEmpty() ? tr( "Lexiglance isn't running, so nothing is being counted." ) : error );
 				}
 				return;
 			}
@@ -404,57 +404,58 @@ namespace lexiglance::gui
 		{
 			sums = tally_.totals;
 		}
-		const QString ever = all_time ? QString() : QStringLiteral( " (all time)" );
-		const auto    set  = [&]( std::size_t tile, const QString& value, const QString& caption ) {
+		// Not kept by day: always over all time, which the caption says beside figures of a shorter stretch.
+		const auto ever = [all_time]( const QString& caption ) { return all_time ? caption : tr( "%1 (all time)" ).arg( caption ); };
+		const auto set  = [&]( std::size_t tile, const QString& value, const QString& caption ) {
 			values_[tile]->setText( loaded_ ? value : QStringLiteral( "–" ) );
 			captions_[tile]->setText( caption );
 		};
 		const auto sum = [&]( Figure figure ) { return number( sums[static_cast<std::size_t>( figure )] ); };
-		set( 0, sum( Figure::Lookups ), QStringLiteral( "Words looked up" ) );
-		set( 1, sum( Figure::Found ), QStringLiteral( "With an entry" ) );
-		set( 2, sum( Figure::Characters ), QStringLiteral( "Characters read" ) );
-		set( 3, number( active ), QStringLiteral( "Days used" ) );
-		set( 4, sum( Figure::Popups ), QStringLiteral( "Popups shown" ) );
-		set( 5, sum( Figure::Audio ), QStringLiteral( "Pronunciations played" ) );
-		set( 6, sum( Figure::Anki ), QStringLiteral( "Anki notes added" ) );
-		set( 7, number( tally_.distinct_words ), QStringLiteral( "Different words" ) + ever );
-		set( 8, sum( Figure::Translations ), QStringLiteral( "Translations" ) );
-		set( 9, sum( Figure::TranslatedCharacters ), QStringLiteral( "Characters translated" ) );
-		set( 10, tally_.translation_ms > 0 ? QStringLiteral( "%1 ms" ).arg( tally_.translation_ms, 0, 'f', 0 ) : QStringLiteral( "–" ), QStringLiteral( "Per translation" ) + ever );
-		set( 11, tally_.lookup_us > 0 ? QStringLiteral( "%1 µs" ).arg( tally_.lookup_us, 0, 'f', 0 ) : QStringLiteral( "–" ), QStringLiteral( "Per lookup" ) + ever );
+		set( 0, sum( Figure::Lookups ), tr( "Words looked up" ) );
+		set( 1, sum( Figure::Found ), tr( "With an entry" ) );
+		set( 2, sum( Figure::Characters ), tr( "Characters read" ) );
+		set( 3, number( active ), tr( "Days used" ) );
+		set( 4, sum( Figure::Popups ), tr( "Popups shown" ) );
+		set( 5, sum( Figure::Audio ), tr( "Pronunciations played" ) );
+		set( 6, sum( Figure::Anki ), tr( "Anki notes added" ) );
+		set( 7, number( tally_.distinct_words ), ever( tr( "Different words" ) ) );
+		set( 8, sum( Figure::Translations ), tr( "Translations" ) );
+		set( 9, sum( Figure::TranslatedCharacters ), tr( "Characters translated" ) );
+		set( 10, tally_.translation_ms > 0 ? QStringLiteral( "%1 ms" ).arg( tally_.translation_ms, 0, 'f', 0 ) : QStringLiteral( "–" ), ever( tr( "Per translation" ) ) );
+		set( 11, tally_.lookup_us > 0 ? QStringLiteral( "%1 µs" ).arg( tally_.lookup_us, 0, 'f', 0 ) : QStringLiteral( "–" ), ever( tr( "Per lookup" ) ) );
 
 		QString summary;
 		if ( !loaded_ )
 		{
-			summary = QStringLiteral( "Loading the statistics..." );
+			summary = tr( "Loading the statistics..." );
 		}
 		else if ( tally_.totals[static_cast<std::size_t>( Figure::Lookups )] == 0 && tally_.totals[static_cast<std::size_t>( Figure::Translations )] == 0 )
 		{
-			summary = QStringLiteral( "Nothing looked up yet. Hold the trigger over a word and this page starts filling up." );
+			summary = tr( "Nothing looked up yet. Hold the trigger over a word and this page starts filling up." );
 		}
 		else
 		{
-			summary = QStringLiteral( "Counting since %1, over %2." ).arg( tally_.first_day.isValid() ? QLocale().toString( tally_.first_day, QLocale::LongFormat ) : QStringLiteral( "the first lookup" ), tally_.sessions == 1 ? QStringLiteral( "one session" ) : QStringLiteral( "%1 sessions" ).arg( number( tally_.sessions ) ) );
+			summary = ( tally_.first_day.isValid() ? tr( "Counting since %1." ).arg( QLocale().toString( tally_.first_day, QLocale::LongFormat ) ) + " " : QString() ) + tr( "Sessions: %1." ).arg( number( tally_.sessions ) );
 		}
 		if ( loaded_ && !tally_.enabled && !tally_.translations_enabled )
 		{
-			summary += QStringLiteral( " Counting is off, so these figures won't change." );
+			summary += " " + tr( "Counting is off, so these figures won't change." );
 		}
 		else if ( loaded_ && !tally_.enabled )
 		{
-			summary += QStringLiteral( " Lookups aren't being counted, so their figures won't change." );
+			summary += " " + tr( "Lookups aren't being counted, so their figures won't change." );
 		}
 		else if ( loaded_ && !tally_.translations_enabled )
 		{
-			summary += QStringLiteral( " Translations aren't being counted, so their figures won't change." );
+			summary += " " + tr( "Translations aren't being counted, so their figures won't change." );
 		}
 		note_->setText( summary );
 
 		chart_->setPeriods( chosen, static_cast<Figure>( std::max( 0, figure_->currentIndex() ) ), static_cast<ActivityChart::Style>( std::max( 0, style_->checkedId() ) ) );
-		words_->setRows( std::vector<BarList::Row>( tally_.words.begin(), tally_.words.begin() + static_cast<std::ptrdiff_t>( std::min<std::size_t>( tally_.words.size(), 15 ) ) ), QColor( 0x5b, 0x8d, 0xef ), QStringLiteral( "No words found yet." ) );
-		languages_->setRows( tally_.languages, QColor( 0x3f, 0xa4, 0x5b ), QStringLiteral( "Nothing found in any language yet." ) );
-		translated_->setRows( tally_.translated, QColor( 0xd0, 0x6a, 0x9c ), QStringLiteral( "Nothing translated yet." ) );
-		sources_->setRows( tally_.sources, QColor( 0xd1, 0x9a, 0x1f ), QStringLiteral( "No text read yet." ) );
+		words_->setRows( std::vector<BarList::Row>( tally_.words.begin(), tally_.words.begin() + static_cast<std::ptrdiff_t>( std::min<std::size_t>( tally_.words.size(), 15 ) ) ), QColor( 0x5b, 0x8d, 0xef ), tr( "No words found yet." ) );
+		languages_->setRows( tally_.languages, QColor( 0x3f, 0xa4, 0x5b ), tr( "Nothing found in any language yet." ) );
+		translated_->setRows( tally_.translated, QColor( 0xd0, 0x6a, 0x9c ), tr( "Nothing translated yet." ) );
+		sources_->setRows( tally_.sources, QColor( 0xd1, 0x9a, 0x1f ), tr( "No text read yet." ) );
 	}
 
 } // namespace lexiglance::gui

@@ -736,7 +736,7 @@ namespace lexiglance::lang::addon
 			const auto title = dict::readTitle( folder / "dictionaries" / std::format( "{}.zip", number ) );
 			if ( !title )
 			{
-				return failWith( "a file in dictionaries/ is not a Yomitan dictionary", title.error() );
+				return failWith( text::both( "a file in dictionaries/ is not a Yomitan dictionary" ), title.error() );
 			}
 			if ( !showable( *title, 200 ) )
 			{

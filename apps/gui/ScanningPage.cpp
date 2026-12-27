@@ -73,7 +73,7 @@ namespace lexiglance::gui
 			const QSignalBlocker blocker( combo );
 			const auto           chosen = config::parseKey( current );
 			combo->clear();
-			combo->addItem( QStringLiteral( "None" ), QString() );
+			combo->addItem( tr( "None" ), QString() );
 			for ( const std::string_view name : config::keyNames() )
 			{
 				const auto group = config::parseKey( name );
@@ -82,7 +82,7 @@ namespace lexiglance::gui
 					continue;
 				}
 				// Kept by its canonical name when it is one key ("Shift_R").
-				combo->addItem( qs( config::displayName( name ) ), qs( group->size() == 1 ? config::keyName( group->front() ) : name ) );
+				combo->addItem( known( config::displayName( name ) ), qs( group->size() == 1 ? config::keyName( group->front() ) : name ) );
 				if ( chosen && *chosen == *group )
 				{
 					combo->setCurrentIndex( combo->count() - 1 );
@@ -94,23 +94,23 @@ namespace lexiglance::gui
 
 	ScanningPage::ScanningPage( const Context& context, QWidget* parent ) :
 		Page( context, parent ),
-		record_( new QPushButton( QIcon::fromTheme( QStringLiteral( "media-record" ) ), QStringLiteral( "Record..." ) ) ),
+		record_( new QPushButton( QIcon::fromTheme( QStringLiteral( "media-record" ) ), tr( "Record..." ) ) ),
 		record_hint_( new QLabel() ),
-		length_( spin( 1, 64, QStringLiteral( " characters" ) ) ),
+		length_( spin( 1, 64, " " + tr( "characters" ) ) ),
 		delay_( spin( 0, 500, QStringLiteral( " ms" ) ) ),
 		threshold_( spin( 0, 50, QStringLiteral( " px" ) ) ),
-		hide_empty_( new QCheckBox( QStringLiteral( "Hide the popup when nothing is found under the pointer" ) ) ),
-		kanji_( new QCheckBox( QStringLiteral( "Show kanji information when no word matches" ) ) ),
-		highlight_( new QCheckBox( QStringLiteral( "Highlight the matched text" ) ) ),
-		accessibility_( new QCheckBox( QStringLiteral( "Ask applications to expose their text (accessibility bus)" ) ) ),
-		known_languages_( new QCheckBox( QStringLiteral( "Only look up text in a supported language (no popups for English interface text)" ) ) ),
+		hide_empty_( new QCheckBox( tr( "Hide the popup when nothing is found under the pointer" ) ) ),
+		kanji_( new QCheckBox( tr( "Show kanji information when no word matches" ) ) ),
+		highlight_( new QCheckBox( tr( "Highlight the matched text" ) ) ),
+		accessibility_( new QCheckBox( tr( "Ask applications to expose their text (accessibility bus)" ) ) ),
+		known_languages_( new QCheckBox( tr( "Only look up text in a supported language (no popups for English interface text)" ) ) ),
 		languages_( new LanguageGroup( context, [this] {
 			updateLanguages();
 			settings().commit();
 		} ) ),
 		preferred_( new QComboBox() ),
-		wheel_( new QCheckBox( QStringLiteral( "Scroll wheel selects more or fewer characters while you hold the trigger" ) ) ),
-		wheel_lock_( new QCheckBox( QStringLiteral( "Stop the window underneath from scrolling too (uses a mouse hook some anti-cheats dislike)" ) ) ),
+		wheel_( new QCheckBox( tr( "Scroll wheel selects more or fewer characters while you hold the trigger" ) ) ),
+		wheel_lock_( new QCheckBox( tr( "Stop the window underneath from scrolling too (uses a mouse hook some anti-cheats dislike)" ) ) ),
 		longer_( new QComboBox() ),
 		shorter_( new QComboBox() ),
 		selection_( new QComboBox() ),
@@ -126,26 +126,22 @@ namespace lexiglance::gui
 
 		// There the keys come from GNOME's global shortcuts and native windows from its screen sharing.
 		const bool gnome_wayland = qEnvironmentVariableIsSet( "WAYLAND_DISPLAY" ) && qEnvironmentVariable( "XDG_CURRENT_DESKTOP" ).contains( QStringLiteral( "GNOME" ) );
-		auto*      trigger_box   = new QGroupBox( QStringLiteral( "Trigger" ) );
+		auto*      trigger_box   = new QGroupBox( tr( "Trigger" ) );
 		auto*      trigger       = new QVBoxLayout( trigger_box );
 		trigger->addWidget( note(
-				gnome_wayland ? QStringLiteral(
-										"Hold these keys together and point at text to look it up. On Wayland they are a GNOME shortcut: the last key of the "
-										"chord no longer reaches other applications, and over native Wayland windows a chord of modifier keys is a switch, "
-										"pressed once to start and again to stop. Check health on the Overview page says whether this GNOME has such "
-										"shortcuts."
-								)
-				              : QStringLiteral(
-										"Hold these keys together and point at text to look it up. Lexiglance only watches the keys: other applications and "
-										"games still get every key press."
-								)
+				gnome_wayland ? tr( "Hold these keys together and point at text to look it up. On Wayland they are a GNOME shortcut: the last key of the "
+				                    "chord no longer reaches other applications, and over native Wayland windows a chord of modifier keys is a switch, "
+				                    "pressed once to start and again to stop. Check health on the Overview page says whether this GNOME has such "
+				                    "shortcuts." )
+				              : tr( "Hold these keys together and point at text to look it up. Lexiglance only watches the keys: other applications and "
+				                    "games still get every key press." )
 		) );
 		auto* row = new QHBoxLayout();
 		for ( std::size_t i = 0; i < keys_.size(); ++i )
 		{
 			auto* combo = new QComboBox();
 			combo->setEditable( true );
-			combo->addItem( i == 0 ? QString() : QStringLiteral( "(none)" ) );
+			combo->addItem( i == 0 ? QString() : tr( "(none)" ) );
 			for ( const auto name : config::keyNames() )
 			{
 				combo->addItem( qs( name ) );
@@ -168,25 +164,25 @@ namespace lexiglance::gui
 		trigger->addWidget( record_hint_ );
 		layout->addWidget( trigger_box );
 
-		auto* behaviour_box = new QGroupBox( QStringLiteral( "Behaviour" ) );
+		auto* behaviour_box = new QGroupBox( tr( "Behaviour" ) );
 		auto* form          = new QFormLayout( behaviour_box );
-		form->addRow( QStringLiteral( "Scan length" ), length_ );
-		form->addRow( QStringLiteral( "Rescan interval" ), delay_ );
-		form->addRow( QStringLiteral( "Movement threshold" ), threshold_ );
+		form->addRow( tr( "Scan length" ), length_ );
+		form->addRow( tr( "Rescan interval" ), delay_ );
+		form->addRow( tr( "Movement threshold" ), threshold_ );
 #if defined( Q_OS_WIN ) || defined( Q_OS_MACOS )
 		// Windows and macOS have no selection of their own; text hookers copy what they read to the clipboard.
-		selection_->addItems( { QStringLiteral( "Off" ), QStringLiteral( "Whenever text is copied" ), QStringLiteral( "When text is copied while the trigger is held" ) } );
-		form->addRow( QStringLiteral( "Look up copied text" ), selection_ );
+		selection_->addItems( { tr( "Off" ), tr( "Whenever text is copied" ), tr( "When text is copied while the trigger is held" ) } );
+		form->addRow( tr( "Look up copied text" ), selection_ );
 #else
-		selection_->addItems( { QStringLiteral( "Off" ), QStringLiteral( "Whenever text is selected" ), QStringLiteral( "When text is selected while the trigger is held" ) } );
-		form->addRow( QStringLiteral( "Look up selections" ), selection_ );
+		selection_->addItems( { tr( "Off" ), tr( "Whenever text is selected" ), tr( "When text is selected while the trigger is held" ) } );
+		form->addRow( tr( "Look up selections" ), selection_ );
 #endif
 		form->addRow( hide_empty_ );
 		form->addRow( kanji_ );
 		form->addRow( highlight_ );
 		form->addRow( accessibility_ );
-		preferred_->setToolTip( QStringLiteral( "Used when several languages share a script (for example Russian and Ukrainian), and as a fallback." ) );
-		languages_->form()->addRow( QStringLiteral( "Preferred language" ), preferred_ );
+		preferred_->setToolTip( tr( "Used when several languages share a script (for example Russian and Ukrainian), and as a fallback." ) );
+		languages_->form()->addRow( tr( "Preferred language" ), preferred_ );
 		languages_->form()->addRow( known_languages_ );
 		form->addRow( wheel_ );
 		form->addRow( wheel_lock_ );
@@ -195,32 +191,26 @@ namespace lexiglance::gui
 		length_keys->setContentsMargins( 0, 0, 0, 0 );
 		longer_->setMinimumWidth( 130 );
 		shorter_->setMinimumWidth( 130 );
-		length_keys->addWidget( new QLabel( QStringLiteral( "Longer" ) ) );
+		length_keys->addWidget( new QLabel( tr( "Longer" ) ) );
 		length_keys->addWidget( longer_ );
 		length_keys->addSpacing( 12 );
-		length_keys->addWidget( new QLabel( QStringLiteral( "Shorter" ) ) );
+		length_keys->addWidget( new QLabel( tr( "Shorter" ) ) );
 		length_keys->addWidget( shorter_ );
 		length_keys->addStretch( 1 );
-		length_row->setToolTip( QStringLiteral(
-				"Each press makes the looked-up text one character longer or shorter, as the wheel does. Lexiglance only watches "
-				"these keys, so the window underneath gets them too: the defaults type nothing and games leave them unbound."
-		) );
-		form->addRow( QStringLiteral( "Length keys (with the trigger)" ), length_row );
+		length_row->setToolTip( tr( "Each press makes the looked-up text one character longer or shorter, as the wheel does. Lexiglance only watches "
+		                            "these keys, so the window underneath gets them too: the defaults type nothing and games leave them unbound." ) );
+		form->addRow( tr( "Length keys (with the trigger)" ), length_row );
 #ifdef Q_OS_WIN
 		// Windows applications answer UI Automation without being asked.
 		form->setRowVisible( accessibility_, false );
-		form->addRow( note( QStringLiteral(
-				"Office, browsers, Qt, WPF and WinUI applications and consoles expose their text through UI Automation; OCR reads "
-				"everything else. Looking up copied text works with text hookers such as Textractor."
-		) ) );
+		form->addRow( note( tr( "Office, browsers, Qt, WPF and WinUI applications and consoles expose their text through UI Automation; OCR reads "
+		                        "everything else. Looking up copied text works with text hookers such as Textractor." ) ) );
 #elifdef Q_OS_MACOS
 		// The Accessibility permission decides whether applications are asked, not a setting.
 		form->setRowVisible( accessibility_, false );
-		form->addRow( note( QStringLiteral(
-				"AppKit applications, Safari and other WebKit views, Chromium, Electron and Qt applications expose their text "
-				"through Accessibility; OCR reads everything else. Looking up copied text works in every application. Stopping the "
-				"window underneath from scrolling needs the Accessibility permission too."
-		) ) );
+		form->addRow( note( tr( "AppKit applications, Safari and other WebKit views, Chromium, Electron and Qt applications expose their text "
+		                        "through Accessibility; OCR reads everything else. Looking up copied text works in every application. Stopping the "
+		                        "window underneath from scrolling needs the Accessibility permission too." ) ) );
 #else
 		// X11 grabs the two wheel buttons regardless. Native windows on GNOME and KDE Wayland are out of its reach: there a
 		// window of ours covers them while the popup is open, which also eats a click. On a real X server the box asks for
@@ -229,35 +219,29 @@ namespace lexiglance::gui
 		const bool kde_wayland = qEnvironmentVariableIsSet( "WAYLAND_DISPLAY" ) && qEnvironmentVariable( "XDG_CURRENT_DESKTOP" ).contains( QStringLiteral( "KDE" ) );
 		if ( gnome_wayland || kde_wayland )
 		{
-			wheel_lock_->setText( QStringLiteral( "Stop the window underneath from scrolling too (a click outside the popup then only closes it)" ) );
+			wheel_lock_->setText( tr( "Stop the window underneath from scrolling too (a click outside the popup then only closes it)" ) );
 		}
 		else
 		{
-			wheel_lock_->setText( QStringLiteral( "Try to stop games from scrolling too (best effort)" ) );
-			wheel_lock_->setToolTip( QStringLiteral(
-					"Some games, CS2 among them, read the wheel before Lexiglance can keep it. With this on, the window under the "
-					"pointer is told that the pointer left it and came back, and it then drops the turn. A fast turn can still get "
-					"through, and the window can miss one scroll of its own after each lookup. The length keys always work."
-			) );
+			wheel_lock_->setText( tr( "Try to stop games from scrolling too (best effort)" ) );
+			wheel_lock_->setToolTip( tr( "Some games, CS2 among them, read the wheel before Lexiglance can keep it. With this on, the window under the "
+			                             "pointer is told that the pointer left it and came back, and it then drops the turn. A fast turn can still get "
+			                             "through, and the window can miss one scroll of its own after each lookup. The length keys always work." ) );
 		}
 		form->setRowVisible( wheel_lock_, gnome_wayland || kde_wayland || qEnvironmentVariableIsEmpty( "WAYLAND_DISPLAY" ) );
 		// Keys reach Lexiglance there through GNOME's shortcuts, and none is made for these.
 		form->setRowVisible( length_row, !gnome_wayland );
-		form->addRow( note( QStringLiteral(
-				"GTK, Qt, Firefox and LibreOffice expose their text on their own. Chromium-based browsers and Electron apps need "
-				"--force-renderer-accessibility. Looking up selections works everywhere, including terminals."
-		) ) );
+		form->addRow( note( tr( "GTK, Qt, Firefox and LibreOffice expose their text on their own. Chromium-based browsers and Electron apps need "
+		                        "--force-renderer-accessibility. Looking up selections works everywhere, including terminals." ) ) );
 #endif
 		layout->addWidget( languages_ );
 		layout->addWidget( behaviour_box );
 		layout->addWidget( ocr_ );
 
-		auto* ignore_box = new QGroupBox( QStringLiteral( "Ignored windows" ) );
+		auto* ignore_box = new QGroupBox( tr( "Ignored windows" ) );
 		auto* ignore     = new QVBoxLayout( ignore_box );
-		ignore->addWidget( note( QStringLiteral(
-				"One pattern per line, matched against the window class (name.Class, * and ? allowed), for example steam_app_*. "
-				"Lexiglance does nothing at all while such a window is under the pointer."
-		) ) );
+		ignore->addWidget( note( tr( "One pattern per line, matched against the window class (name.Class, * and ? allowed), for example steam_app_*. "
+		                             "Lexiglance does nothing at all while such a window is under the pointer." ) ) );
 		ignored_->setPlaceholderText( QStringLiteral( "steam_app_*" ) );
 		ignored_->setMaximumHeight( 110 );
 		ignore->addWidget( ignored_ );
@@ -278,13 +262,13 @@ namespace lexiglance::gui
 		} );
 
 		auto* reset_row = new QHBoxLayout();
-		auto* reset     = new QPushButton( QStringLiteral( "Reset to defaults..." ) );
-		reset->setToolTip( QStringLiteral( "Resets the trigger, the scanning options and the OCR settings. Downloaded OCR models stay." ) );
+		auto* reset     = new QPushButton( tr( "Reset to defaults..." ) );
+		reset->setToolTip( tr( "Resets the trigger, the scanning options and the OCR settings. Downloaded OCR models stay." ) );
 		reset_row->addStretch( 1 );
 		reset_row->addWidget( reset );
 		layout->addLayout( reset_row );
 		connect( reset, &QPushButton::clicked, this, [this] {
-			if ( !confirm( this, QStringLiteral( "Reset scanning" ), QStringLiteral( "The trigger, the scanning options and the OCR settings go back to their defaults. Downloaded OCR models stay." ), QStringLiteral( "Reset" ) ) )
+			if ( !confirm( this, tr( "Reset scanning" ), tr( "The trigger, the scanning options and the OCR settings go back to their defaults. Downloaded OCR models stay." ), tr( "Reset" ) ) )
 			{
 				return;
 			}
@@ -402,7 +386,7 @@ namespace lexiglance::gui
 				return;
 			}
 			recording_ = false;
-			record_->setText( QStringLiteral( "Record..." ) );
+			record_->setText( tr( "Record..." ) );
 			std::vector<std::string> keys;
 			for ( const json::Value& key : params["keys"].items() )
 			{
@@ -414,7 +398,7 @@ namespace lexiglance::gui
 			}
 			keys.resize( std::min( keys.size(), keys_.size() ) );
 			settings().config().scan.trigger = keys;
-			record_hint_->setText( QStringLiteral( "Recorded %1." ).arg( chordText( keys ) ) );
+			record_hint_->setText( tr( "Recorded %1." ).arg( chordText( keys ) ) );
 			refresh();
 			settings().commit();
 		} );
@@ -426,7 +410,7 @@ namespace lexiglance::gui
 		{
 			recording_ = false;
 			client().call( "keys.cancel" );
-			record_->setText( QStringLiteral( "Record..." ) );
+			record_->setText( tr( "Record..." ) );
 			record_hint_->clear();
 			return;
 		}
@@ -437,8 +421,8 @@ namespace lexiglance::gui
 				return;
 			}
 			recording_ = true;
-			record_->setText( QStringLiteral( "Cancel" ) );
-			record_hint_->setText( QStringLiteral( "Press and hold the keys you want (or a mouse button), then let go." ) );
+			record_->setText( tr( "Cancel" ) );
+			record_hint_->setText( tr( "Press and hold the keys you want (or a mouse button), then let go." ) );
 		} );
 	}
 
@@ -452,7 +436,7 @@ namespace lexiglance::gui
 		for ( QComboBox* combo : keys_ )
 		{
 			const QString text = combo->currentText().trimmed();
-			if ( !text.isEmpty() && text != QStringLiteral( "(none)" ) )
+			if ( !text.isEmpty() && text != tr( "(none)" ) )
 			{
 				keys.push_back( ss( text ) );
 			}
@@ -474,7 +458,7 @@ namespace lexiglance::gui
 		for ( std::size_t i = 0; i < keys_.size(); ++i )
 		{
 			const QSignalBlocker blocker( keys_[i] );
-			QString              text = i == 0 ? QString() : QStringLiteral( "(none)" );
+			QString              text = i == 0 ? QString() : tr( "(none)" );
 			if ( i < scan.trigger.size() )
 			{
 				text = qs( config::displayName( scan.trigger[i] ) );
@@ -550,7 +534,7 @@ namespace lexiglance::gui
 	void ScanningPage::updateAddWindow()
 	{
 		const auto window = ss( last_window_ );
-		add_window_->setText( QStringLiteral( "Ignore %1 (the window of your last lookup)" ).arg( last_window_ ) );
+		add_window_->setText( tr( "Ignore %1 (the window of your last lookup)" ).arg( last_window_ ) );
 		add_window_->setVisible( !window.empty() && std::ranges::none_of( settings().config().scan.ignored_windows, [&]( const std::string& pattern ) { return globMatch( pattern, window ); } ) );
 	}
 

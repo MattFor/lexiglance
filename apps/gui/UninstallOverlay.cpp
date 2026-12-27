@@ -39,10 +39,10 @@ namespace lexiglance::gui
 			return label;
 		}
 
-		QString bulleted( const std::vector<std::string>& lines )
+		QString bulleted( const auto& lines )
 		{
 			QString html = QStringLiteral( "<ul style=\"margin-left: -24px\">" );
-			for ( const std::string& line : lines )
+			for ( const auto& line : lines )
 			{
 				html += QStringLiteral( "<li>%1</li>" ).arg( qs( line ).toHtmlEscaped() );
 			}
@@ -75,14 +75,14 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 		CardOverlay( 620, parent ),
 		client_( client ),
 		text_( wrapped() ),
-		erase_( new QCheckBox( QStringLiteral( "Also delete my settings, dictionaries and downloaded models" ) ) ),
-		erase_note_( wrapped( QStringLiteral( "Untick this to keep them for a later install." ) ) ),
+		erase_( new QCheckBox( tr( "Also delete my settings, dictionaries and downloaded models" ) ) ),
+		erase_note_( wrapped( tr( "Untick this to keep them for a later install." ) ) ),
 		status_( wrapped() ),
-		cancel_( new QPushButton( QStringLiteral( "Cancel" ) ) ),
-		uninstall_( new QPushButton( QStringLiteral( "Uninstall" ) ) )
+		cancel_( new QPushButton( tr( "Cancel" ) ) ),
+		uninstall_( new QPushButton( tr( "Uninstall" ) ) )
 	{
 		auto* layout = cardLayout();
-		layout->addWidget( cardTitle( QStringLiteral( "Uninstall Lexiglance" ) ) );
+		layout->addWidget( cardTitle( tr( "Uninstall Lexiglance" ) ) );
 		text_->setTextFormat( Qt::RichText );
 		layout->addWidget( text_ );
 		layout->addWidget( erase_ );
@@ -131,7 +131,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 	void UninstallOverlay::describe()
 	{
 		const auto plan = uninstall::plan( uninstall::Places::current(), !erase_->isChecked() );
-		text_->setText( QStringLiteral( "This removes:" ) + bulleted( uninstall::describe( plan ) ) );
+		text_->setText( tr( "This removes:" ) + bulleted( uninstall::describe( plan ) ) );
 	}
 
 	void UninstallOverlay::setBusy( bool busy )
@@ -144,7 +144,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 
 	void UninstallOverlay::fail( const QString& message )
 	{
-		log::warn( "uninstall: {}", ss( message ) );
+		log::warn( "uninstall: {}", text::english( ss( message ) ) );
 		status_->setText( message );
 		status_->show();
 		setBusy( false );
@@ -157,7 +157,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 		const auto plan = uninstall::plan( uninstall::Places::current(), keep );
 		log::info( "uninstall: {} (keeping the data: {})", uninstall::describe( plan ).front(), keep );
 		setBusy( true );
-		status_->setText( QStringLiteral( "Uninstalling..." ) );
+		status_->setText( tr( "Uninstalling..." ) );
 		status_->show();
 		place();
 		// Run as administrator's scheduled task (Windows), while its program is still there to remove it.
@@ -173,7 +173,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 			}
 			if ( !QProcess::startDetached( qs( plan.where.string() ), options ) )
 			{
-				fail( QStringLiteral( "Couldn't start %1. Nothing was removed." ).arg( qs( plan.where.string() ) ) );
+				fail( tr( "Couldn't start %1. Nothing was removed." ).arg( qs( plan.where.string() ) ) );
 				return;
 			}
 			QApplication::quit();
@@ -193,7 +193,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 		std::vector<std::filesystem::path> own = plan.programs;
 		if ( !plan.package.empty() )
 		{
-			std::ranges::transform( plan.package, std::back_inserter( root ), qs );
+			std::ranges::transform( plan.package, std::back_inserter( root ), []( const std::string& word ) { return qs( word ); } );
 		}
 		else if ( std::ranges::any_of( own, uninstall::needsRoot ) )
 		{
@@ -209,7 +209,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 		const QString pkexec = QStandardPaths::findExecutable( QStringLiteral( "pkexec" ) );
 		if ( pkexec.isEmpty() )
 		{
-			fail( QStringLiteral( "Removing it needs root, and pkexec isn't installed. Run this in a terminal instead: sudo %1" ).arg( root.join( ' ' ) ) );
+			fail( tr( "Removing it needs root, and pkexec isn't installed. Run this in a terminal instead: sudo %1" ).arg( root.join( ' ' ) ) );
 			return;
 		}
 		// The program's path: pkexec runs it with a PATH of its own.
@@ -224,7 +224,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 			if ( error == QProcess::FailedToStart )
 			{
 				process->deleteLater();
-				fail( QStringLiteral( "Couldn't uninstall: pkexec didn't start (%1). Nothing was removed." ).arg( process->errorString() ) );
+				fail( tr( "Couldn't uninstall: pkexec didn't start (%1). Nothing was removed." ).arg( process->errorString() ) );
 			}
 		} );
 		connect( process, &QProcess::finished, this, [this, process, plan, own]( int code, QProcess::ExitStatus status ) {
@@ -233,7 +233,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 			{
 				// pkexec: 126 when the password dialog was dismissed, 127 when it was refused.
 				const QString output = QString::fromLocal8Bit( process->readAllStandardError() ).trimmed().section( '\n', -1 );
-				fail( code == 126 || code == 127 ? QStringLiteral( "Cancelled, as no password was given. Nothing was removed." ) : QStringLiteral( "Couldn't uninstall (%1). Nothing was removed." ).arg( output.isEmpty() ? QStringLiteral( "exit code %1" ).arg( code ) : output ) );
+				fail( code == 126 || code == 127 ? tr( "Cancelled, as no password was given. Nothing was removed." ) : tr( "Couldn't uninstall (%1). Nothing was removed." ).arg( output.isEmpty() ? tr( "exit code %1" ).arg( code ) : output ) );
 				return;
 			}
 			removeRest( plan, own );
@@ -270,25 +270,25 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 	{
 		finished_ = true;
 		log::info( "uninstall: done, {} not removed", failures.size() );
-		QString text = QStringLiteral( "Lexiglance is uninstalled." );
+		QString text = tr( "Lexiglance is uninstalled." );
 		if ( plan.kind == uninstall::Kind::BuildTree )
 		{
-			text += QStringLiteral( " The build in %1 is still there; delete it yourself if you want it gone." ).arg( qs( plan.where.string() ).toHtmlEscaped() );
+			text += " " + tr( "The build in %1 is still there; delete it yourself if you want it gone." ).arg( qs( plan.where.string() ).toHtmlEscaped() );
 		}
 		if ( plan.kind == uninstall::Kind::MacApp && !std::ranges::contains( plan.programs, plan.where ) )
 		{
-			text += QStringLiteral( " Drag %1 to the Bin to remove the app itself." ).arg( qs( plan.where.string() ).toHtmlEscaped() );
+			text += " " + tr( "Drag %1 to the Bin to remove the app itself." ).arg( qs( plan.where.string() ).toHtmlEscaped() );
 		}
 		if ( !failures.empty() )
 		{
-			text += QStringLiteral( "<br>These couldn't be removed:" ) + bulleted( failures );
+			text += "<br>" + tr( "These couldn't be removed:" ) + bulleted( failures );
 		}
 		text_->setText( text );
 		erase_->hide();
 		erase_note_->hide();
 		status_->hide();
 		cancel_->hide();
-		uninstall_->setText( QStringLiteral( "Close" ) );
+		uninstall_->setText( tr( "Close" ) );
 		uninstall_->setEnabled( true );
 		uninstall_->setFocus();
 		place();
@@ -317,7 +317,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 		body.insert( body.indexOf( '\n' ) + 1, text );
 		if ( !out.open( QIODevice::WriteOnly | QIODevice::Truncate ) || out.write( body.toUtf8() ) < 0 )
 		{
-			fail( QStringLiteral( "Couldn't write %1. Nothing was removed." ).arg( script ) );
+			fail( tr( "Couldn't write %1. Nothing was removed." ).arg( script ) );
 			return;
 		}
 		out.close();
@@ -342,7 +342,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 			const QString powershell = qEnvironmentVariable( "SystemRoot", QStringLiteral( "C:\\Windows" ) ) + QStringLiteral( "\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" );
 			if ( !QProcess::startDetached( powershell, { QStringLiteral( "-NoProfile" ), QStringLiteral( "-ExecutionPolicy" ), QStringLiteral( "Bypass" ), QStringLiteral( "-WindowStyle" ), QStringLiteral( "Hidden" ), QStringLiteral( "-File" ), QDir::toNativeSeparators( script ), QStringLiteral( "-Wait" ), QString::number( QCoreApplication::applicationPid() ) } ) )
 			{
-				fail( QStringLiteral( "Couldn't start PowerShell to remove %1." ).arg( root ) );
+				fail( tr( "Couldn't start PowerShell to remove %1." ).arg( root ) );
 				return;
 			}
 			QApplication::quit();

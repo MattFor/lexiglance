@@ -1,5 +1,7 @@
 #include "HelpOverlay.h"
 
+#include "Common.h"
+
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 
@@ -14,29 +16,31 @@ namespace lexiglance::gui
 		// What to do, and where: short enough to take in at a glance. Page names link to the pages.
 		QString helpText( const QString& trigger, const QString& sentence, const QString& link_colour, bool first )
 		{
-			const auto page = [&]( const char* name, const char* title ) {
-				return QStringLiteral( "<a href=\"%1\" style=\"color: %2; text-decoration: none; font-weight: 600\">%3</a>" ).arg( QLatin1String( name ), link_colour, QLatin1String( title ) );
+			const auto page = [&]( const char* name, const QString& title ) {
+				return QStringLiteral( "<a href=\"%1\" style=\"color: %2; text-decoration: none; font-weight: 600\">%3</a>" ).arg( QLatin1String( name ), link_colour, title );
 			};
+			const QString                            overview    = page( "overview", tr( "Overview" ) );
+			const QString                            scanning    = page( "scanning", tr( "Scanning" ) );
+			const QString                            translation = page( "translation", tr( "Translation" ) );
 			const QList<std::pair<QString, QString>> rows{
-				{ first ? QStringLiteral( "Get a dictionary (do this first)" ) : QStringLiteral( "Get a dictionary" ), page( "dictionaries", "Dictionaries" ) + QStringLiteral( " → Get recommended dictionaries" ) },
-				{ QStringLiteral( "Look up a word" ), QStringLiteral( "Hold <b>%1</b> and point at it, in any program" ).arg( trigger.toHtmlEscaped() ) },
-				{ QStringLiteral( "Select more characters" ), QStringLiteral( "Keep holding it and turn the scroll wheel: up selects more, down fewer" ) },
-				{ QStringLiteral( "Translate a sentence" ),
-				  sentence.isEmpty() ? QStringLiteral( "Choose a sentence key on " ) + page( "translation", "Translation" )
-				                     : QStringLiteral( "Hold <b>%1</b> as well to see the sentence, or the characters you selected, in English. It stays when you let go; press it again to hide it · Models: " ).arg( sentence.toHtmlEscaped() ) +
-				                               page( "translation", "Translation" ) },
-				{ QStringLiteral( "Use the popup" ),
-				  QStringLiteral( "It closes when you let go of the keys, unless the pointer is on it, so move onto it first. Then: scroll for more entries · left‑click an entry to copy it · middle‑click to hear it · right‑click to select text" ) },
-				{ QStringLiteral( "Games, videos, images" ), page( "scanning", "Scanning" ) + QStringLiteral( " → Download PaddleOCR" ) },
-				{ QStringLiteral( "Change the trigger" ), page( "scanning", "Scanning" ) + QStringLiteral( " → Trigger" ) },
-				{ QStringLiteral( "Change how the popup looks" ), page( "appearance", "Appearance" ) },
-				{ QStringLiteral( "Type a word in, or find one looked up lately" ), page( "search", "Search" ) },
-				{ QStringLiteral( "Make Anki cards" ), page( "anki", "Anki" ) },
-				{ QStringLiteral( "Change a number quickly" ), QStringLiteral( "Click the field, then turn the scroll wheel over it. <b>0</b> means automatic where the field says so" ) },
-				{ QStringLiteral( "Start with the computer" ), page( "overview", "Overview" ) + QStringLiteral( " → Startup" ) },
-				{ QStringLiteral( "Take the settings to another computer" ), page( "overview", "Overview" ) + QStringLiteral( " → Settings → Export, then Import there" ) },
-				{ QStringLiteral( "Something doesn't work" ), page( "overview", "Overview" ) + QStringLiteral( " → Check health" ) },
-				{ QStringLiteral( "Tell us about a problem" ), page( "report", "Report a problem" ) },
+				{ first ? tr( "Get a dictionary (do this first)" ) : tr( "Get a dictionary" ), pathText( { page( "dictionaries", tr( "Dictionaries" ) ), tr( "Get recommended dictionaries…" ) } ) },
+				{ tr( "Look up a word" ), tr( "Hold <b>%1</b> and point at it, in any program" ).arg( trigger.toHtmlEscaped() ) },
+				{ tr( "Select more characters" ), tr( "Keep holding it and turn the scroll wheel: up selects more, down fewer" ) },
+				{ tr( "Translate a sentence" ),
+				  sentence.isEmpty() ? tr( "Choose a sentence key on the page %1" ).arg( translation )
+				                     : tr( "Hold <b>%1</b> as well to see the sentence, or the characters you selected, in English. It stays when you let go; press it again to hide it · Models: %2" ).arg( sentence.toHtmlEscaped(), translation ) },
+				{ tr( "Use the popup" ),
+				  tr( "It closes when you let go of the keys, unless the pointer is on it, so move onto it first. Then: scroll for more entries · left‑click an entry to copy it · middle‑click to hear it · right‑click to select text" ) },
+				{ tr( "Games, videos, images" ), pathText( { scanning, tr( "Download PaddleOCR" ) } ) },
+				{ tr( "Change the trigger" ), pathText( { scanning, tr( "Trigger" ) } ) },
+				{ tr( "Change how the popup looks" ), page( "appearance", tr( "Appearance" ) ) },
+				{ tr( "Type a word in, or find one looked up lately" ), page( "search", tr( "Search" ) ) },
+				{ tr( "Make Anki cards" ), page( "anki", QStringLiteral( "Anki" ) ) },
+				{ tr( "Change a number quickly" ), tr( "Click the field, then turn the scroll wheel over it. <b>0</b> means automatic where the field says so" ) },
+				{ tr( "Start with the computer" ), pathText( { overview, tr( "Startup" ) } ) },
+				{ tr( "Take the settings to another computer" ), tr( "%1, then Import there" ).arg( pathText( { overview, tr( "Settings" ), tr( "Export…" ) } ) ) },
+				{ tr( "Something doesn't work" ), pathText( { overview, tr( "Check health" ) } ) },
+				{ tr( "Tell us about a problem" ), page( "report", tr( "Report a problem" ) ) },
 			};
 			QString html = QStringLiteral( "<table cellspacing=\"0\" cellpadding=\"4\">" );
 			for ( const auto& [what, where] : rows )
@@ -54,21 +58,21 @@ namespace lexiglance::gui
 		simulate_setup_( std::move( simulate_setup ) ),
 		simulate_update_( std::move( simulate_update ) ),
 		text_( new QLabel() ),
-		close_( new QPushButton( QStringLiteral( "Got it" ) ) ),
-		simulate_( new QPushButton( QStringLiteral( "Run setup again" ) ) ),
-		simulate_update_button_( new QPushButton( QStringLiteral( "What's new" ) ) )
+		close_( new QPushButton( tr( "Got it" ) ) ),
+		simulate_( new QPushButton( tr( "Run setup again" ) ) ),
+		simulate_update_button_( new QPushButton( tr( "What's new" ) ) )
 	{
 		auto* layout = cardLayout();
-		layout->addWidget( cardTitle( QStringLiteral( "Help" ) ) );
+		layout->addWidget( cardTitle( tr( "Help" ) ) );
 		text_->setTextFormat( Qt::RichText );
 		text_->setWordWrap( true );
 		layout->addWidget( text_ );
 
 		auto* footer = new QHBoxLayout();
-		simulate_->setToolTip( QStringLiteral( "Opens the first-run setup again: languages, downloads and the sentence to try. Dictionaries you have stay." ) );
+		simulate_->setToolTip( tr( "Opens the first-run setup again: languages, downloads and the sentence to try. Dictionaries you have stay." ) );
 		simulate_->setVisible( static_cast<bool>( simulate_setup_ ) );
 		footer->addWidget( simulate_ );
-		simulate_update_button_->setToolTip( QStringLiteral( "What changed in this version" ) );
+		simulate_update_button_->setToolTip( tr( "What changed in this version" ) );
 		simulate_update_button_->setVisible( static_cast<bool>( simulate_update_ ) );
 		footer->addWidget( simulate_update_button_ );
 		footer->addStretch( 1 );

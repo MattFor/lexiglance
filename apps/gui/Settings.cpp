@@ -49,7 +49,7 @@ namespace lexiglance::gui
 
 		const auto others = std::ranges::stable_partition( changed, []( const config::Change& change ) { return std::ranges::any_of( sending, [&]( std::string_view start ) { return change.setting.starts_with( start ); } ); } );
 		const auto value  = []( const std::string& json, bool whole ) {
-			const QString text = json.empty() ? QStringLiteral( "none" ) : qs( json );
+			const QString text = json.empty() ? tr( "none" ) : qs( json );
 			return whole || text.size() <= 40 ? text : text.left( 39 ) + QStringLiteral( "…" );
 		};
 		QStringList lines;
@@ -58,7 +58,7 @@ namespace lexiglance::gui
 			const bool whole = it < others.begin();
 			if ( !whole && static_cast<std::size_t>( it - others.begin() ) == listed )
 			{
-				lines << QStringLiteral( "and %1 more" ).arg( changed.end() - it );
+				lines << tr( "and %1 more" ).arg( changed.end() - it );
 				break;
 			}
 			// The names in a file are its maker's too, line breaks included. A label cuts off a word wider than itself, so

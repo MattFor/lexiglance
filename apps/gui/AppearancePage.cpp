@@ -1,6 +1,7 @@
 #include "AppearancePage.h"
 
 #include "DaemonClient.h"
+#include "InterfaceLanguage.h"
 #include "Settings.h"
 
 #include <QColorDialog>
@@ -138,70 +139,70 @@ namespace lexiglance::gui
 	AppearancePage::AppearancePage( Context context, QWidget* parent ) :
 		Page( std::move( context ), parent ),
 		themes_( new QToolButton() ),
-		save_theme_( new QPushButton( QStringLiteral( "Save as theme..." ) ) ),
-		design_( combo( { QStringLiteral( "Friendly" ), QStringLiteral( "Classic (Yomitan)" ), QStringLiteral( "Compact" ) } ) ),
-		scheme_( combo( { QStringLiteral( "Default" ), QStringLiteral( "Paper" ), QStringLiteral( "Nord" ), QStringLiteral( "Sakura" ), QStringLiteral( "Matcha" ), QStringLiteral( "Midnight" ), QStringLiteral( "High contrast" ) } ) ),
-		theme_( combo( { QStringLiteral( "Follow the desktop" ), QStringLiteral( "Dark" ), QStringLiteral( "Light" ) } ) ),
+		save_theme_( new QPushButton( tr( "Save as theme..." ) ) ),
+		design_( combo( { tr( "Friendly" ), tr( "Classic (Yomitan)" ), tr( "Compact" ) } ) ),
+		scheme_( combo( { tr( "Default" ), tr( "Paper" ), tr( "Nord" ), tr( "Sakura" ), tr( "Matcha" ), tr( "Midnight" ), tr( "High contrast" ) } ) ),
+		theme_( combo( { tr( "Follow the desktop" ), tr( "Dark" ), tr( "Light" ) } ) ),
 #ifdef Q_OS_WIN
-		default_font_( new QCheckBox( QStringLiteral( "Default (Yu Gothic UI)" ) ) ),
+		default_font_( new QCheckBox( tr( "Default (Yu Gothic UI)" ) ) ),
 #elifdef Q_OS_MACOS
-		default_font_( new QCheckBox( QStringLiteral( "Default (Helvetica Neue, Hiragino Sans)" ) ) ),
+		default_font_( new QCheckBox( tr( "Default (Helvetica Neue, Hiragino Sans)" ) ) ),
 #else
-		default_font_( new QCheckBox( QStringLiteral( "Default (Noto Sans CJK JP)" ) ) ),
+		default_font_( new QCheckBox( tr( "Default (Noto Sans CJK JP)" ) ) ),
 #endif
 		font_( new QFontComboBox() ),
-		font_size_( spin( 6, 72, QStringLiteral( " px" ) ) ),
-		headword_size_( spin( 0, 120, QStringLiteral( " px" ), QStringLiteral( "Automatic" ) ) ),
-		furigana_size_( spin( 0, 72, QStringLiteral( " px" ), QStringLiteral( "Automatic" ) ) ),
+		font_size_( spin( 6, 72, tr( " px" ) ) ),
+		headword_size_( spin( 0, 120, tr( " px" ), tr( "Automatic" ) ) ),
+		furigana_size_( spin( 0, 72, tr( " px" ), tr( "Automatic" ) ) ),
 		scale_( new QDoubleSpinBox() ),
-		width_( spin( 200, 2000, QStringLiteral( " px" ) ) ),
-		height_( spin( 100, 2000, QStringLiteral( " px" ) ) ),
-		corner_radius_( spin( 0, 32, QStringLiteral( " px" ), QStringLiteral( "Square" ) ) ),
-		border_width_( spin( 0, 8, QStringLiteral( " px" ), QStringLiteral( "None" ) ) ),
-		padding_( spin( 0, 40, QStringLiteral( " px" ) ) ),
+		width_( spin( 200, 2000, tr( " px" ) ) ),
+		height_( spin( 100, 2000, tr( " px" ) ) ),
+		corner_radius_( spin( 0, 32, tr( " px" ), tr( "Square" ) ) ),
+		border_width_( spin( 0, 8, tr( " px" ), tr( "None" ) ) ),
+		padding_( spin( 0, 40, tr( " px" ) ) ),
 		opacity_( spin( 30, 100, QStringLiteral( " %" ) ) ),
-		placement_( combo( { QStringLiteral( "Below the text" ), QStringLiteral( "Above the text" ) } ) ),
-		offset_x_( spin( -500, 500, QStringLiteral( " px" ) ) ),
-		offset_y_( spin( -500, 500, QStringLiteral( " px" ) ) ),
-		select_button_( combo( { QStringLiteral( "Right button" ), QStringLiteral( "Middle button" ) } ) ),
-		furigana_( new QCheckBox( QStringLiteral( "Furigana above the headword" ) ) ),
-		reading_( new QCheckBox( QStringLiteral( "Reading next to the headword" ) ) ),
-		inflection_( new QCheckBox( QStringLiteral( "How a conjugated word was formed" ) ) ),
-		tags_( new QCheckBox( QStringLiteral( "Word classes and tags" ) ) ),
-		frequencies_( new QCheckBox( QStringLiteral( "Frequency ranks" ) ) ),
-		pitch_( new QCheckBox( QStringLiteral( "Pitch accent" ) ) ),
-		dictionary_( new QCheckBox( QStringLiteral( "Dictionary names" ) ) ),
-		buttons_( new QCheckBox( QStringLiteral( "Audio and Anki buttons" ) ) ),
-		button_size_( spin( 0, 96, QStringLiteral( " px" ), QStringLiteral( "Automatic" ) ) ),
-		kanji_( new QCheckBox( QStringLiteral( "Kanji entries when no word matches" ) ) ),
-		max_senses_( spin( 0, 50, QString(), QStringLiteral( "All" ) ) ),
+		placement_( combo( { tr( "Below the text" ), tr( "Above the text" ) } ) ),
+		offset_x_( spin( -500, 500, tr( " px" ) ) ),
+		offset_y_( spin( -500, 500, tr( " px" ) ) ),
+		select_button_( combo( { tr( "Right button" ), tr( "Middle button" ) } ) ),
+		furigana_( new QCheckBox( tr( "Furigana above the headword" ) ) ),
+		reading_( new QCheckBox( tr( "Reading next to the headword" ) ) ),
+		inflection_( new QCheckBox( tr( "How a conjugated word was formed" ) ) ),
+		tags_( new QCheckBox( tr( "Word classes and tags" ) ) ),
+		frequencies_( new QCheckBox( tr( "Frequency ranks" ) ) ),
+		pitch_( new QCheckBox( tr( "Pitch accent" ) ) ),
+		dictionary_( new QCheckBox( tr( "Dictionary names" ) ) ),
+		buttons_( new QCheckBox( tr( "Audio and Anki buttons" ) ) ),
+		button_size_( spin( 0, 96, tr( " px" ), tr( "Automatic" ) ) ),
+		kanji_( new QCheckBox( tr( "Kanji entries when no word matches" ) ) ),
+		max_senses_( spin( 0, 50, QString(), tr( "All" ) ) ),
 		results_( spin( 1, 200 ) ),
-		dictionaries_( spin( 0, 64, QString(), QStringLiteral( "All" ) ) ),
+		dictionaries_( spin( 0, 64, QString(), tr( "All" ) ) ),
 		highlight_presets_( new QToolButton() ),
-		highlight_style_( combo( { QStringLiteral( "Underline" ), QStringLiteral( "Outline" ), QStringLiteral( "Highlighter (filled box)" ), QStringLiteral( "Double underline" ), QStringLiteral( "Dotted underline" ), QStringLiteral( "Wavy underline" ), QStringLiteral( "Corner brackets" ) } ) ),
+		highlight_style_( combo( { tr( "Underline" ), tr( "Outline" ), tr( "Highlighter (filled box)" ), tr( "Double underline" ), tr( "Dotted underline" ), tr( "Wavy underline" ), tr( "Corner brackets" ) } ) ),
 		highlight_( new QPushButton() ),
-		highlight_auto_( new QCheckBox( QStringLiteral( "Pick a colour that suits the background under the text" ) ) ),
-		highlight_thickness_( spin( 1, 12, QStringLiteral( " px" ) ) ),
-		highlight_radius_( spin( 0, 32, QStringLiteral( " px" ), QStringLiteral( "Square" ) ) ),
-		highlight_padding_x_( spin( -16, 16, QStringLiteral( " px" ) ) ),
-		highlight_padding_y_( spin( -16, 16, QStringLiteral( " px" ) ) ),
-		compositor_( combo( { QStringLiteral( "Automatic (check for a compositor)" ), QStringLiteral( "Translucent (needs a compositor)" ), QStringLiteral( "Highlighter (no compositor)" ) } ) ),
+		highlight_auto_( new QCheckBox( tr( "Pick a colour that suits the background under the text" ) ) ),
+		highlight_thickness_( spin( 1, 12, tr( " px" ) ) ),
+		highlight_radius_( spin( 0, 32, tr( " px" ), tr( "Square" ) ) ),
+		highlight_padding_x_( spin( -16, 16, tr( " px" ) ) ),
+		highlight_padding_y_( spin( -16, 16, tr( " px" ) ) ),
+		compositor_( combo( { tr( "Automatic (check for a compositor)" ), tr( "Translucent (needs a compositor)" ), tr( "Highlighter (no compositor)" ) } ) ),
 		preview_text_( new QLineEdit() ),
 		highlight_preview_( new QLabel() ),
 		preview_( new QLabel() ),
 		preview_scroll_( new QScrollArea() ),
 		preview_timer_( new QTimer( this ) )
 	{
-		colours_ = { { { .button = new QPushButton(), .reset = new QToolButton(), .field = &config::PopupSettings::background_color, .name = QStringLiteral( "Background" ) },
-		               { .button = new QPushButton(), .reset = new QToolButton(), .field = &config::PopupSettings::text_color, .name = QStringLiteral( "Text" ) },
-		               { .button = new QPushButton(), .reset = new QToolButton(), .field = &config::PopupSettings::accent_color, .name = QStringLiteral( "Accent (furigana, numbers)" ) },
-		               { .button = new QPushButton(), .reset = new QToolButton(), .field = &config::PopupSettings::border_color, .name = QStringLiteral( "Border" ) } } };
+		colours_ = { { { .button = new QPushButton(), .reset = new QToolButton(), .field = &config::PopupSettings::background_color, .name = tr( "Background" ) },
+		               { .button = new QPushButton(), .reset = new QToolButton(), .field = &config::PopupSettings::text_color, .name = tr( "Text" ) },
+		               { .button = new QPushButton(), .reset = new QToolButton(), .field = &config::PopupSettings::accent_color, .name = tr( "Accent (furigana, numbers)" ) },
+		               { .button = new QPushButton(), .reset = new QToolButton(), .field = &config::PopupSettings::border_color, .name = tr( "Border" ) } } };
 
 		// Automatic is the bottom of the range, a step below the smallest scale that still reads.
 		scale_->setRange( config::min_popup_scale - 0.25, 4.0 );
 		scale_->setSingleStep( 0.25 );
 		scale_->setDecimals( 2 );
-		scale_->setSpecialValueText( QStringLiteral( "Automatic" ) );
+		scale_->setSpecialValueText( tr( "Automatic" ) );
 		scale_->setSuffix( QStringLiteral( "x" ) );
 		// Font combo boxes size themselves to the longest installed font name otherwise.
 		font_->setSizeAdjustPolicy( QComboBox::AdjustToMinimumContentsLengthWithIcon );
@@ -212,17 +213,21 @@ namespace lexiglance::gui
 		column->setContentsMargins( 24, 20, 12, 20 );
 		column->setSpacing( 14 );
 
+		auto* language = new QFormLayout();
+		language->addRow( tr( "Interface language" ), interfaceLanguageBox( settings() ) );
+		column->addWidget( group( tr( "Language" ), language ) );
+
 		// Theme: the whole look at once, or its parts.
-		themes_->setText( QStringLiteral( "Themes" ) );
+		themes_->setText( tr( "Themes" ) );
 		themes_->setPopupMode( QToolButton::InstantPopup );
 		themes_->setToolButtonStyle( Qt::ToolButtonTextOnly );
 		auto* theme_menu = new QMenu( themes_ );
 		themes_->setMenu( theme_menu );
 		connect( theme_menu, &QMenu::aboutToShow, this, [this, theme_menu] { fillThemeMenu( theme_menu ); } );
-		auto* reset_look = new QPushButton( QStringLiteral( "Reset to defaults..." ) );
-		reset_look->setToolTip( QStringLiteral( "Puts back the friendly design and the default colours, window and highlight. Your saved themes are kept." ) );
+		auto* reset_look = new QPushButton( tr( "Reset to defaults..." ) );
+		reset_look->setToolTip( tr( "Puts back the friendly design and the default colours, window and highlight. Your saved themes are kept." ) );
 		connect( reset_look, &QPushButton::clicked, this, [this] {
-			if ( !confirm( this, QStringLiteral( "Reset the appearance" ), QStringLiteral( "The popup and the highlight go back to their defaults. Your saved themes are kept." ), QStringLiteral( "Reset" ) ) )
+			if ( !confirm( this, tr( "Reset the appearance" ), tr( "The popup and the highlight go back to their defaults. Your saved themes are kept." ), tr( "Reset" ) ) )
 			{
 				return;
 			}
@@ -237,16 +242,16 @@ namespace lexiglance::gui
 		theme_row->addWidget( reset_look );
 		auto* look = new QFormLayout();
 		look->addRow( theme_row );
-		design_->setItemData( 0, QStringLiteral( "Large furigana above the kanji, plain words instead of codes, numbered senses" ), Qt::ToolTipRole );
-		design_->setItemData( 1, QStringLiteral( "Yomitan's look: coloured tags, small furigana" ), Qt::ToolTipRole );
-		design_->setItemData( 2, QStringLiteral( "The friendly design, packed tighter" ), Qt::ToolTipRole );
-		look->addRow( QStringLiteral( "Design" ), design_ );
-		look->addRow( QStringLiteral( "Colour scheme" ), scheme_ );
-		look->addRow( QStringLiteral( "Dark or light" ), theme_ );
+		design_->setItemData( 0, tr( "Large furigana above the kanji, plain words instead of codes, numbered senses" ), Qt::ToolTipRole );
+		design_->setItemData( 1, tr( "Yomitan's look: coloured tags, small furigana" ), Qt::ToolTipRole );
+		design_->setItemData( 2, tr( "The friendly design, packed tighter" ), Qt::ToolTipRole );
+		look->addRow( tr( "Design" ), design_ );
+		look->addRow( tr( "Colour scheme" ), scheme_ );
+		look->addRow( tr( "Dark or light" ), theme_ );
 		for ( auto& colour : colours_ )
 		{
 			colour.reset->setText( QStringLiteral( "✕" ) );
-			colour.reset->setToolTip( QStringLiteral( "Use the scheme's colour" ) );
+			colour.reset->setToolTip( tr( "Use the scheme's colour" ) );
 			auto* row = new QHBoxLayout();
 			row->addWidget( colour.button, 1 );
 			row->addWidget( colour.reset );
@@ -270,51 +275,51 @@ namespace lexiglance::gui
 				preview_timer_->start();
 			} );
 		}
-		look->addRow( note( QStringLiteral( "A theme sets all of this at once. Save your look as a theme to keep it, share it or edit it by hand (Themes -> Open the themes folder)." ) ) );
-		column->addWidget( group( QStringLiteral( "Theme" ), look ) );
+		look->addRow( note( tr( "A theme sets all of this at once. Save your look as a theme to keep it, share it or edit it by hand (Themes -> Open the themes folder)." ) ) );
+		column->addWidget( group( tr( "Theme" ), look ) );
 
 		auto* text = new QFormLayout();
-		text->addRow( QStringLiteral( "Font" ), default_font_ );
+		text->addRow( tr( "Font" ), default_font_ );
 		text->addRow( QString(), font_ );
-		text->addRow( QStringLiteral( "Font size" ), font_size_ );
-		headword_size_->setToolTip( QStringLiteral( "Automatic follows the design: large in Friendly." ) );
-		text->addRow( QStringLiteral( "Headword size" ), headword_size_ );
-		furigana_size_->setToolTip( QStringLiteral( "The reading above the headword's kanji. Automatic follows the design." ) );
-		text->addRow( QStringLiteral( "Furigana size" ), furigana_size_ );
-		text->addRow( QStringLiteral( "Scale" ), scale_ );
-		column->addWidget( group( QStringLiteral( "Text" ), text ) );
+		text->addRow( tr( "Font size" ), font_size_ );
+		headword_size_->setToolTip( tr( "Automatic follows the design: large in Friendly." ) );
+		text->addRow( tr( "Headword size" ), headword_size_ );
+		furigana_size_->setToolTip( tr( "The reading above the headword's kanji. Automatic follows the design." ) );
+		text->addRow( tr( "Furigana size" ), furigana_size_ );
+		text->addRow( tr( "Scale" ), scale_ );
+		column->addWidget( group( tr( "Text" ), text ) );
 
 		auto* window = new QFormLayout();
-		window->addRow( QStringLiteral( "Width" ), width_ );
-		window->addRow( QStringLiteral( "Maximum height" ), height_ );
-		window->addRow( QStringLiteral( "Corner rounding" ), corner_radius_ );
-		window->addRow( QStringLiteral( "Border" ), border_width_ );
-		window->addRow( QStringLiteral( "Inner margin" ), padding_ );
-		opacity_->setToolTip( QStringLiteral( "How solid the popup's background is. Below 100 % what's behind it shows through (needs a compositor)." ) );
-		window->addRow( QStringLiteral( "Opacity" ), opacity_ );
-		window->addRow( QStringLiteral( "Opens" ), placement_ );
-		window->addRow( QStringLiteral( "Horizontal offset" ), offset_x_ );
-		window->addRow( QStringLiteral( "Vertical offset" ), offset_y_ );
-		select_button_->setToolTip( QStringLiteral( "Drag over the popup with this button to select text; letting go copies it. Left-click copies an entry's word." ) );
-		window->addRow( QStringLiteral( "Select text with" ), select_button_ );
-		window->addRow( note( QStringLiteral( "Rounded corners and opacity need a compositor; without one the popup is square and solid." ) ) );
-		column->addWidget( group( QStringLiteral( "Window" ), window ) );
+		window->addRow( tr( "Width" ), width_ );
+		window->addRow( tr( "Maximum height" ), height_ );
+		window->addRow( tr( "Corner rounding" ), corner_radius_ );
+		window->addRow( tr( "Border" ), border_width_ );
+		window->addRow( tr( "Inner margin" ), padding_ );
+		opacity_->setToolTip( tr( "How solid the popup's background is. Below 100 % what's behind it shows through (needs a compositor)." ) );
+		window->addRow( tr( "Opacity" ), opacity_ );
+		window->addRow( tr( "Opens" ), placement_ );
+		window->addRow( tr( "Horizontal offset" ), offset_x_ );
+		window->addRow( tr( "Vertical offset" ), offset_y_ );
+		select_button_->setToolTip( tr( "Drag over the popup with this button to select text; letting go copies it. Left-click copies an entry's word." ) );
+		window->addRow( tr( "Select text with" ), select_button_ );
+		window->addRow( note( tr( "Rounded corners and opacity need a compositor; without one the popup is square and solid." ) ) );
+		column->addWidget( group( tr( "Window" ), window ) );
 
 		auto* shown = new QFormLayout();
 		for ( QCheckBox* box : { furigana_, reading_, inflection_, tags_, frequencies_, pitch_, dictionary_, buttons_, kanji_ } )
 		{
 			shown->addRow( box );
 		}
-		button_size_->setToolTip( QStringLiteral( "Size of the speaker and Anki buttons in the popup. Automatic matches the headword. Middle-click anywhere on the popup to hear the pronunciation." ) );
-		shown->addRow( QStringLiteral( "Button size" ), button_size_ );
-		max_senses_->setToolTip( QStringLiteral( "How many definitions each dictionary shows for an entry. The rest are counted (\"+ 3 more\")." ) );
-		shown->addRow( QStringLiteral( "Definitions per dictionary" ), max_senses_ );
-		shown->addRow( QStringLiteral( "Maximum results" ), results_ );
-		dictionaries_->setToolTip( QStringLiteral( "Shows only this many dictionaries: the first ones in your priority list that have the word." ) );
-		shown->addRow( QStringLiteral( "Dictionaries shown" ), dictionaries_ );
-		column->addWidget( group( QStringLiteral( "Show" ), shown ) );
+		button_size_->setToolTip( tr( "Size of the speaker and Anki buttons in the popup. Automatic matches the headword. Middle-click anywhere on the popup to hear the pronunciation." ) );
+		shown->addRow( tr( "Button size" ), button_size_ );
+		max_senses_->setToolTip( tr( "How many definitions each dictionary shows for an entry. The rest are counted (\"+ 3 more\")." ) );
+		shown->addRow( tr( "Definitions per dictionary" ), max_senses_ );
+		shown->addRow( tr( "Maximum results" ), results_ );
+		dictionaries_->setToolTip( tr( "Shows only this many dictionaries: the first ones in your priority list that have the word." ) );
+		shown->addRow( tr( "Dictionaries shown" ), dictionaries_ );
+		column->addWidget( group( tr( "Show" ), shown ) );
 
-		highlight_presets_->setText( QStringLiteral( "Ready-made highlights" ) );
+		highlight_presets_->setText( tr( "Ready-made highlights" ) );
 		highlight_presets_->setPopupMode( QToolButton::InstantPopup );
 		highlight_presets_->setToolButtonStyle( Qt::ToolButtonTextOnly );
 		auto* highlight_menu = new QMenu( highlight_presets_ );
@@ -322,21 +327,21 @@ namespace lexiglance::gui
 		connect( highlight_menu, &QMenu::aboutToShow, this, [this, highlight_menu] { fillHighlightMenu( highlight_menu ); } );
 		auto* highlight = new QFormLayout();
 		highlight->addRow( highlight_presets_ );
-		highlight->addRow( QStringLiteral( "Style" ), highlight_style_ );
-		highlight->addRow( QStringLiteral( "Colour" ), highlight_ );
+		highlight->addRow( tr( "Style" ), highlight_style_ );
+		highlight->addRow( tr( "Colour" ), highlight_ );
 		highlight->addRow( highlight_auto_ );
-		highlight->addRow( QStringLiteral( "Line thickness" ), highlight_thickness_ );
-		highlight->addRow( QStringLiteral( "Corner rounding" ), highlight_radius_ );
+		highlight->addRow( tr( "Line thickness" ), highlight_thickness_ );
+		highlight->addRow( tr( "Corner rounding" ), highlight_radius_ );
 		// Applications report the box of a word differently; below zero the mark is pulled in over one that is too generous.
-		const QString room = QStringLiteral( "How far the mark reaches past the text. Go below zero for programs that report a box bigger than the word." );
+		const QString room = tr( "How far the mark reaches past the text. Go below zero for programs that report a box bigger than the word." );
 		highlight_padding_x_->setToolTip( room );
 		highlight_padding_y_->setToolTip( room );
-		highlight->addRow( QStringLiteral( "Room left and right" ), highlight_padding_x_ );
-		highlight->addRow( QStringLiteral( "Room above and below" ), highlight_padding_y_ );
-		compositor_->setToolTip( QStringLiteral( "With a compositor the highlight is see-through and the popup has rounded corners. Without one the highlight colours the background around the letters." ) );
-		highlight->addRow( QStringLiteral( "Transparency" ), compositor_ );
-		highlight->addRow( note( QStringLiteral( "Lines use the colour as it is. The highlighter tints the text with it, and the colour's opacity sets how strongly (also when the colour is picked automatically)." ) ) );
-		column->addWidget( group( QStringLiteral( "Highlight" ), highlight ) );
+		highlight->addRow( tr( "Room left and right" ), highlight_padding_x_ );
+		highlight->addRow( tr( "Room above and below" ), highlight_padding_y_ );
+		compositor_->setToolTip( tr( "With a compositor the highlight is see-through and the popup has rounded corners. Without one the highlight colours the background around the letters." ) );
+		highlight->addRow( tr( "Transparency" ), compositor_ );
+		highlight->addRow( note( tr( "Lines use the colour as it is. The highlighter tints the text with it, and the colour's opacity sets how strongly (also when the colour is picked automatically)." ) ) );
+		column->addWidget( group( tr( "Highlight" ), highlight ) );
 		column->addStretch( 1 );
 
 		auto* scroll = new QScrollArea();
@@ -348,11 +353,11 @@ namespace lexiglance::gui
 
 		auto* preview_column = new QVBoxLayout();
 		preview_column->setContentsMargins( 12, 20, 12, 20 );
-		preview_column->addWidget( new QLabel( QStringLiteral( "<b>Live preview</b>" ) ) );
-		preview_text_->setPlaceholderText( QStringLiteral( "Word to preview (leave empty for one from your dictionaries)" ) );
+		preview_column->addWidget( new QLabel( tr( "<b>Live preview</b>" ) ) );
+		preview_text_->setPlaceholderText( tr( "Word to preview (leave empty for one from your dictionaries)" ) );
 		preview_column->addWidget( preview_text_ );
 		highlight_preview_->setAlignment( Qt::AlignLeft | Qt::AlignTop );
-		highlight_preview_->setToolTip( QStringLiteral( "The highlight on a light and a dark background" ) );
+		highlight_preview_->setToolTip( tr( "The highlight on a light and a dark background" ) );
 		preview_column->addWidget( highlight_preview_ );
 		preview_->setAlignment( Qt::AlignLeft | Qt::AlignTop );
 		preview_->setMinimumSize( 300, 200 );
@@ -397,7 +402,7 @@ namespace lexiglance::gui
 
 		connect( save_theme_, &QPushButton::clicked, this, [this] { saveTheme(); } );
 		connect( highlight_, &QPushButton::clicked, this, [this] {
-			const QColor chosen = QColorDialog::getColor( parseColor( settings().config().popup.highlight_color ), this, QStringLiteral( "Highlight colour" ), QColorDialog::ShowAlphaChannel );
+			const QColor chosen = QColorDialog::getColor( parseColor( settings().config().popup.highlight_color ), this, tr( "Highlight colour" ), QColorDialog::ShowAlphaChannel );
 			if ( chosen.isValid() )
 			{
 				settings().config().popup.highlight_color = formatColor( chosen );
@@ -422,7 +427,7 @@ namespace lexiglance::gui
 		{
 			const std::string& value = popup.*( colour.field );
 			colour.button->setIcon( value.empty() ? QIcon() : swatch( parseColor( value ) ) );
-			colour.button->setText( value.empty() ? QStringLiteral( "From the scheme" ) : qs( value ) );
+			colour.button->setText( value.empty() ? tr( "From the scheme" ) : qs( value ) );
 			colour.reset->setEnabled( !value.empty() );
 		}
 	}
@@ -543,26 +548,26 @@ namespace lexiglance::gui
 	void AppearancePage::fillThemeMenu( QMenu* menu )
 	{
 		menu->clear();
-		menu->addSection( QStringLiteral( "Built in" ) );
+		menu->addSection( tr( "Built in" ) );
 		for ( const auto& theme : themes::builtIn() )
 		{
 			auto* action = menu->addAction( theme.name, this, [this, theme] { applyTheme( theme ); } );
 			action->setToolTip( theme.description );
 		}
-		menu->addSection( QStringLiteral( "Yours" ) );
+		menu->addSection( tr( "Yours" ) );
 		const auto installed = themes::installed();
 		if ( installed.empty() )
 		{
-			menu->addAction( QStringLiteral( "None yet: save the current look as a theme" ) )->setEnabled( false );
+			menu->addAction( tr( "None yet: save the current look as a theme" ) )->setEnabled( false );
 		}
 		for ( const auto& theme : installed )
 		{
 			menu->addAction( theme.name, this, [this, theme] { applyTheme( theme ); } );
 		}
 		menu->addSeparator();
-		menu->addAction( QStringLiteral( "Save the current look as a theme..." ), this, [this] { saveTheme(); } );
-		menu->addAction( QStringLiteral( "Import a theme file..." ), this, [this] {
-			const QString file = QFileDialog::getOpenFileName( this, QStringLiteral( "Import a theme" ), QDir::homePath(), QStringLiteral( "Lexiglance themes (*.json)" ) );
+		menu->addAction( tr( "Save the current look as a theme..." ), this, [this] { saveTheme(); } );
+		menu->addAction( tr( "Import a theme file..." ), this, [this] {
+			const QString file = QFileDialog::getOpenFileName( this, tr( "Import a theme" ), QDir::homePath(), tr( "Lexiglance themes (*.json)" ) );
 			if ( file.isEmpty() )
 			{
 				return;
@@ -570,24 +575,24 @@ namespace lexiglance::gui
 			QString error;
 			if ( const QString path = themes::import( file, &error ); !path.isEmpty() )
 			{
-				QMessageBox::information( this, QStringLiteral( "Import a theme" ), QStringLiteral( "The theme is now in the Themes menu." ) );
+				QMessageBox::information( this, tr( "Import a theme" ), tr( "The theme is now in the Themes menu." ) );
 			}
 			else
 			{
-				QMessageBox::warning( this, QStringLiteral( "Import a theme" ), plain( error ) );
+				QMessageBox::warning( this, tr( "Import a theme" ), plain( error ) );
 			}
 		} );
-		menu->addAction( QStringLiteral( "Open the themes folder" ), this, [] {
+		menu->addAction( tr( "Open the themes folder" ), this, [] {
 			QDir().mkpath( themes::directory() );
 			QDesktopServices::openUrl( QUrl::fromLocalFile( themes::directory() ) );
 		} );
 		if ( !installed.empty() )
 		{
-			auto* remove = menu->addMenu( QStringLiteral( "Delete a theme" ) );
+			auto* remove = menu->addMenu( tr( "Delete a theme" ) );
 			for ( const auto& theme : installed )
 			{
 				remove->addAction( theme.name, this, [this, theme] {
-					if ( QMessageBox::question( this, QStringLiteral( "Delete a theme" ), plain( QStringLiteral( "Delete the theme \"%1\"?" ).arg( theme.name ) ) ) == QMessageBox::Yes )
+					if ( QMessageBox::question( this, tr( "Delete a theme" ), plain( tr( "Delete the theme \"%1\"?" ).arg( theme.name ) ) ) == QMessageBox::Yes )
 					{
 						QFile::remove( theme.path );
 					}
@@ -611,7 +616,7 @@ namespace lexiglance::gui
 		QString error;
 		if ( !themes::apply( theme, settings().config().popup, &error ) )
 		{
-			QMessageBox::warning( this, QStringLiteral( "Theme" ), plain( QStringLiteral( "Couldn't apply \"%1\": %2" ).arg( theme.name, error ) ) );
+			QMessageBox::warning( this, tr( "Theme" ), plain( tr( "Couldn't apply \"%1\": %2" ).arg( theme.name, error ) ) );
 			return;
 		}
 		settings().commit();
@@ -621,7 +626,7 @@ namespace lexiglance::gui
 	void AppearancePage::saveTheme()
 	{
 		bool          ok   = false;
-		const QString name = QInputDialog::getText( this, QStringLiteral( "Save as theme" ), QStringLiteral( "Theme name:" ), QLineEdit::Normal, QStringLiteral( "My theme" ), &ok );
+		const QString name = QInputDialog::getText( this, tr( "Save as theme" ), tr( "Theme name:" ), QLineEdit::Normal, tr( "My theme" ), &ok );
 		if ( !ok || name.trimmed().isEmpty() )
 		{
 			return;
@@ -630,10 +635,10 @@ namespace lexiglance::gui
 		const QString path = themes::save( name, settings().config().popup, &error );
 		if ( path.isEmpty() )
 		{
-			QMessageBox::warning( this, QStringLiteral( "Save as theme" ), plain( error ) );
+			QMessageBox::warning( this, tr( "Save as theme" ), plain( error ) );
 			return;
 		}
-		QMessageBox::information( this, QStringLiteral( "Save as theme" ), plain( QStringLiteral( "Saved to %1.\nIt's in the Themes menu now. You can share the file or edit it by hand." ).arg( QDir::toNativeSeparators( path ) ) ) );
+		QMessageBox::information( this, tr( "Save as theme" ), plain( tr( "Saved to %1.\nIt's in the Themes menu now. You can share the file or edit it by hand." ).arg( QDir::toNativeSeparators( path ) ) ) );
 	}
 
 	void AppearancePage::updatePreview()
@@ -667,7 +672,7 @@ namespace lexiglance::gui
 				QFont font = painter.font();
 				font.setPointSizeF( font.pointSizeF() * 0.85 );
 				painter.setFont( font );
-				painter.drawText( QRectF( 0, cut + 2, size.width() - 8, 20 ), Qt::AlignRight | Qt::AlignTop, QStringLiteral( "the popup ends here (maximum height)" ) );
+				painter.drawText( QRectF( 0, cut + 2, size.width() - 8, 20 ), Qt::AlignRight | Qt::AlignTop, tr( "the popup ends here (maximum height)" ) );
 			}
 			preview_->setPixmap( image );
 			// The column is as wide as the popup and its scroll bar, so nothing is left over beside it, and the word to

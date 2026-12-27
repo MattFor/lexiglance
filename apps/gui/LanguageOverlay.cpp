@@ -165,7 +165,7 @@ namespace lexiglance::gui
 		act_->setText( action_text );
 		act_->setVisible( action_ != nullptr );
 		act_->setEnabled( true );
-		cancel_->setText( action_ != nullptr ? QStringLiteral( "Cancel" ) : QStringLiteral( "Close" ) );
+		cancel_->setText( action_ != nullptr ? tr( "Cancel" ) : tr( "Close" ) );
 		cancel_->setEnabled( true );
 		setDismissible( true );
 		fitText();
@@ -175,7 +175,7 @@ namespace lexiglance::gui
 
 	void LanguageOverlay::fail( const QString& title, const std::string& message )
 	{
-		log::warn( "{}: {}", ss( title ), message );
+		log::warn( "{}: {}", text::english( ss( title ) ), text::english( message ) );
 		const QString text = qs( message );
 		show( title, paragraph( html( ss( text.left( 1 ).toUpper() + text.mid( 1 ) ) ) ) );
 	}
@@ -236,12 +236,12 @@ namespace lexiglance::gui
 		const QString file   = files_.takeFirst();
 		auto          opened = std::make_shared<std::optional<Result<addon::Addon>>>();
 		work(
-				QStringLiteral( "Reading %1" ).arg( QFileInfo( file ).fileName() ),
+				tr( "Reading %1" ).arg( QFileInfo( file ).fileName() ),
 				[file, opened] { opened->emplace( addon::Addon::open( std::filesystem::path( file.toStdU16String() ) ) ); },
 				[this, file, opened] {
 					if ( !*opened || !**opened )
 					{
-						fail( QStringLiteral( "Cannot install %1" ).arg( QFileInfo( file ).fileName() ), *opened ? ( *opened )->error().message : std::string( "it was not read" ) );
+						fail( tr( "Cannot install %1" ).arg( QFileInfo( file ).fileName() ), *opened ? ( *opened )->error().message.shown() : ss( tr( "it was not read" ) ) );
 						return;
 					}
 					addon_                 = std::move( ***opened );
@@ -250,12 +250,12 @@ namespace lexiglance::gui
 					QString       rows     = QStringLiteral( "<table cellspacing=\"0\" cellpadding=\"0\">" );
 					for ( const auto& [heading, text] : addon::describe( contents ) )
 					{
-						rows += QStringLiteral( "<tr><td style=\"color: %1; padding: 0 16px 8px 0; white-space: nowrap\">%2</td><td style=\"padding-bottom: 8px\">%3</td></tr>" ).arg( muted, html( heading ), html( text ) );
+						rows += QStringLiteral( "<tr><td style=\"color: %1; padding: 0 16px 8px 0; white-space: nowrap\">%2</td><td style=\"padding-bottom: 8px\">%3</td></tr>" ).arg( muted, html( heading.shown() ), html( text.shown() ) );
 					}
-					show( QStringLiteral( "Install %1?" ).arg( qs( contents.name ) ), rows + QStringLiteral( "</table>" ), QStringLiteral( "Install" ), [this] { agreed( false ); } );
+					show( tr( "Install %1?" ).arg( qs( contents.name ) ), rows + QStringLiteral( "</table>" ), tr( "Install" ), [this] { agreed( false ); } );
 					if ( contents.hasModels() )
 					{
-						warning_->setText( qs( addon::trust_models ) );
+						warning_->setText( known( addon::trust_models ) );
 						warning_->show();
 						place();
 					}
@@ -270,10 +270,10 @@ namespace lexiglance::gui
 			form_ = new NewLanguageOverlay(
 					[this]( const std::string& language ) {
 						// Through a file, as one from somebody else: with every check.
-						QTemporaryFile file( QDir( QDir::tempPath() ).filePath( QStringLiteral( "lexiglance-XXXXXX.json" ) ) );
+						QTemporaryFile file( QDir( QDir::tempPath() ).filePath( tr( "lexiglance-XXXXXX.json" ) ) );
 						if ( !file.open() || file.write( QByteArray::fromStdString( language ) ) < 0 || !file.flush() )
 						{
-							return QStringLiteral( "Cannot write a temporary file: %1" ).arg( file.errorString() );
+							return tr( "Cannot write a temporary file: %1" ).arg( file.errorString() );
 						}
 						auto opened = addon::Addon::open( std::filesystem::path( file.fileName().toStdU16String() ) );
 						if ( !opened )
@@ -301,7 +301,7 @@ namespace lexiglance::gui
 		addon_.reset();
 		if ( !dictionaries )
 		{
-			fail( QStringLiteral( "Cannot install %1" ).arg( qs( contents.name ) ), dictionaries.error().message );
+			fail( tr( "Cannot install %1" ).arg( qs( contents.name ) ), dictionaries.error().message.shown() );
 			return;
 		}
 		// Turned off before, it would seem to do nothing.
@@ -331,7 +331,7 @@ namespace lexiglance::gui
 
 		const QString         name     = qs( contents.name );
 		const lang::Language* language = lang::findLanguage( contents.code );
-		QString               text     = paragraph( error.isEmpty() ? QStringLiteral( "%1 is installed and turned on." ).arg( name.toHtmlEscaped() ) : QStringLiteral( "%1 is installed, but Lexiglance did not take it up: %2. It will after a restart (Overview)." ).arg( name.toHtmlEscaped(), error.toHtmlEscaped() ) );
+		QString               text     = paragraph( error.isEmpty() ? tr( "%1 is installed and turned on." ).arg( name.toHtmlEscaped() ) : tr( "%1 is installed, but Lexiglance did not take it up: %2. It will after a restart (Overview)." ).arg( name.toHtmlEscaped(), error.toHtmlEscaped() ) );
 		const bool            offers   = !has_dictionary && language != nullptr && !language->recommendedDictionaries().empty();
 		if ( !dictionaries.empty() && !error.isEmpty() )
 		{
@@ -340,7 +340,7 @@ namespace lexiglance::gui
 				std::error_code ec;
 				std::filesystem::remove( dictionary, ec );
 			}
-			text += paragraph( QStringLiteral( "Its dictionaries are not imported: that needs Lexiglance to run. Installing the file again does it then." ) );
+			text += paragraph( tr( "Its dictionaries are not imported: that needs Lexiglance to run. Installing the file again does it then." ) );
 		}
 		else if ( !dictionaries.empty() )
 		{
@@ -350,35 +350,35 @@ namespace lexiglance::gui
 				params.beginObject().field( "path", dictionary.string() ).field( "delete_source", true ).field( "replace", true ).endObject();
 				context_.client->call( "dictionaries.import", params.take() );
 			}
-			text += paragraph( QStringLiteral( "Its dictionaries are being imported. The Dictionaries page shows how far that is." ) );
+			text += paragraph( tr( "Its dictionaries are being imported. The Dictionaries page shows how far that is." ) );
 		}
 		else if ( offers )
 		{
-			text += paragraph( QStringLiteral( "Words are found once it has a dictionary." ) );
+			text += paragraph( tr( "Words are found once it has a dictionary." ) );
 		}
 		else if ( !has_dictionary )
 		{
-			text += paragraph( QStringLiteral( "Words are found once it has a dictionary: any Yomitan dictionary of the language, imported on the Dictionaries page." ) );
+			text += paragraph( tr( "Words are found once it has a dictionary: any Yomitan dictionary of the language, imported on the Dictionaries page." ) );
 		}
 		if ( language != nullptr && context_.settings->config().scan.ocr != config::OcrMode::Off )
 		{
 			const std::array<const lang::Language*, 1> just{ language };
 			if ( const auto models = ocr_install::missingOnly( ocr_install::paddleFiles( just ) ); !models.empty() )
 			{
-				text += paragraph( QStringLiteral( "To read it in games and videos too, download its OCR model below on the Scanning page." ) );
+				text += paragraph( tr( "To read it in games and videos too, download its OCR model below on the Scanning page." ) );
 			}
 		}
 		if ( dictionaries.empty() && offers )
 		{
-			show( QStringLiteral( "%1 is ready" ).arg( name ), text, QStringLiteral( "Get dictionaries" ), [this, code = qs( contents.code )] {
+			show( tr( "%1 is ready" ).arg( name ), text, tr( "Get dictionaries" ), [this, code = qs( contents.code )] {
 				hide();
 				get_dictionaries_( code );
 			} );
-			cancel_->setText( QStringLiteral( "Close" ) );
+			cancel_->setText( tr( "Close" ) );
 			act_->setFocus();
 			return;
 		}
-		show( QStringLiteral( "%1 is ready" ).arg( name ), text );
+		show( tr( "%1 is ready" ).arg( name ), text );
 	}
 
 	void LanguageOverlay::share( const lang::OwnLanguage& own )
@@ -389,22 +389,22 @@ namespace lexiglance::gui
 			return;
 		}
 		const auto models = addon::installedModels( *language );
-		show( QStringLiteral( "Share %1" ).arg( nameOf( own ) ),
-		      paragraph( QStringLiteral( "This writes one .zip file. To install it, drop it on the window of Lexiglance, or choose it with Install from file." ) ) +
-		              paragraph( QStringLiteral( "Dictionaries are not in it, as Lexiglance keeps them only in its own form: the language says where to download them." ) ),
-		      QStringLiteral( "Save as..." ),
+		show( tr( "Share %1" ).arg( nameOf( own ) ),
+		      paragraph( tr( "This writes one .zip file. To install it, drop it on the window of Lexiglance, or choose it with Install from file." ) ) +
+		              paragraph( tr( "Dictionaries are not in it, as Lexiglance keeps them only in its own form: the language says where to download them." ) ),
+		      tr( "Save as..." ),
 		      [this, own] { save( own ); } );
 		// Models that can be downloaded are better left out; those that came with it cannot be had elsewhere.
 		const bool recogniser = models.recogniser > 0 && !lang::writtenInCode( own.code );
-		first_->setText( QStringLiteral( "With its OCR model (%1)" ).arg( formatBytes( models.recogniser ) ) );
+		first_->setText( tr( "With its OCR model (%1)" ).arg( formatBytes( models.recogniser ) ) );
 		first_->setVisible( recogniser );
 		first_->setChecked( recogniser && language->ocrModels().bundled() );
-		second_->setText( QStringLiteral( "With its translation model (%1)" ).arg( formatBytes( models.translation ) ) );
+		second_->setText( tr( "With its translation model (%1)" ).arg( formatBytes( models.translation ) ) );
 		second_->setVisible( models.translation > 0 );
 		second_->setChecked( models.translation > 0 && language->translationModel().bundled() );
 		if ( ( recogniser && !language->ocrModels().bundled() ) || ( models.translation > 0 && !language->translationModel().bundled() ) )
 		{
-			warning_->setText( QStringLiteral( "A model left out is downloaded by whoever installs the language." ) );
+			warning_->setText( tr( "A model left out is downloaded by whoever installs the language." ) );
 			warning_->show();
 		}
 		place();
@@ -414,7 +414,7 @@ namespace lexiglance::gui
 	void LanguageOverlay::save( const lang::OwnLanguage& own )
 	{
 		const QString folder = QStandardPaths::writableLocation( QStandardPaths::DownloadLocation );
-		QString       file   = QFileDialog::getSaveFileName( this, QStringLiteral( "Share %1" ).arg( nameOf( own ) ), QDir( folder ).filePath( QStringLiteral( "lexiglance-%1.zip" ).arg( qs( own.code ) ) ), QStringLiteral( "Language add-ons (*.zip)" ) );
+		QString       file   = QFileDialog::getSaveFileName( this, tr( "Share %1" ).arg( nameOf( own ) ), QDir( folder ).filePath( QStringLiteral( "lexiglance-%1.zip" ).arg( qs( own.code ) ) ), tr( "Language add-ons (*.zip)" ) );
 		if ( file.isEmpty() )
 		{
 			return;
@@ -425,33 +425,33 @@ namespace lexiglance::gui
 		}
 		auto written = std::make_shared<Result<>>();
 		work(
-				QStringLiteral( "Writing %1" ).arg( QFileInfo( file ).fileName() ),
+				tr( "Writing %1" ).arg( QFileInfo( file ).fileName() ),
 				[own, file, written, recogniser = first_->isChecked(), translation = second_->isChecked()] { *written = addon::share( own, std::filesystem::path( file.toStdU16String() ), recogniser, translation ); },
 				[this, own, file, written] {
 					if ( !*written )
 					{
-						fail( QStringLiteral( "Cannot share %1" ).arg( nameOf( own ) ), written->error().message );
+						fail( tr( "Cannot share %1" ).arg( nameOf( own ) ), written->error().message.shown() );
 						return;
 					}
-					show( QStringLiteral( "%1 is ready to share" ).arg( nameOf( own ) ), paragraph( QStringLiteral( "Saved as %1 (%2)." ).arg( QDir::toNativeSeparators( file ).toHtmlEscaped(), formatBytes( static_cast<std::uint64_t>( QFileInfo( file ).size() ) ) ) ) );
+					show( tr( "%1 is ready to share" ).arg( nameOf( own ) ), paragraph( tr( "Saved as %1 (%2)." ).arg( QDir::toNativeSeparators( file ).toHtmlEscaped(), formatBytes( static_cast<std::uint64_t>( QFileInfo( file ).size() ) ) ) ) );
 				}
 		);
 	}
 
 	void LanguageOverlay::remove( const lang::OwnLanguage& own )
 	{
-		const QString title = QStringLiteral( "Remove %1?" ).arg( nameOf( own ) );
-		QString       text  = paragraph( QStringLiteral( "This deletes %1, and its models that no other language uses." ).arg( QDir::toNativeSeparators( qs( own.file.string() ) ).toHtmlEscaped() ) );
+		const QString title = tr( "Remove %1?" ).arg( nameOf( own ) );
+		QString       text  = paragraph( tr( "This deletes %1, and its models that no other language uses." ).arg( QDir::toNativeSeparators( qs( own.file.string() ) ).toHtmlEscaped() ) );
 		const auto    act   = [this, own]( const QStringList& dictionaries ) { return [this, own, dictionaries] { removeNow( own, first_->isChecked() ? dictionaries : QStringList() ); }; };
 		if ( !own.problem.empty() )
 		{
-			text = paragraph( QStringLiteral( "This deletes %1." ).arg( QDir::toNativeSeparators( qs( own.file.string() ) ).toHtmlEscaped() ) );
+			text = paragraph( tr( "This deletes %1." ).arg( QDir::toNativeSeparators( qs( own.file.string() ) ).toHtmlEscaped() ) );
 		}
 		else if ( lang::builtIn( own.code ) )
 		{
-			text += paragraph( QStringLiteral( "The built-in language that it replaced is back then." ) );
+			text += paragraph( tr( "The built-in language that it replaced is back then." ) );
 		}
-		show( title, text, QStringLiteral( "Remove" ), act( {} ) );
+		show( title, text, tr( "Remove" ), act( {} ) );
 		first_->setChecked( false );
 		if ( !own.problem.empty() || lang::builtIn( own.code ) )
 		{
@@ -466,7 +466,7 @@ namespace lexiglance::gui
 				return;
 			}
 			action_ = act( dictionaries );
-			first_->setText( ( dictionaries.size() == 1 ? QStringLiteral( "Remove its dictionary too (%1)" ) : QStringLiteral( "Remove its dictionaries too (%1)" ) ).arg( dictionaries.join( QStringLiteral( ", " ) ).replace( u'&', QStringLiteral( "&&" ) ) ) );
+			first_->setText( tr( "Remove its dictionaries too (%1)" ).arg( dictionaries.join( QStringLiteral( ", " ) ).replace( u'&', QStringLiteral( "&&" ) ) ) );
 			first_->show();
 			place();
 		} );
@@ -476,7 +476,7 @@ namespace lexiglance::gui
 	{
 		if ( const auto removed = addon::remove( own ); !removed )
 		{
-			fail( QStringLiteral( "Cannot remove %1" ).arg( nameOf( own ) ), removed.error().message );
+			fail( tr( "Cannot remove %1" ).arg( nameOf( own ) ), removed.error().message.shown() );
 			return;
 		}
 		hide();

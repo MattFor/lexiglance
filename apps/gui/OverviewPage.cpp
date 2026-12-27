@@ -41,6 +41,16 @@ namespace lexiglance::gui
 	namespace
 	{
 
+		constexpr auto green = "#3fa45b";
+		constexpr auto amber = "#d19a1f";
+		constexpr auto red   = "#e0605a";
+		constexpr auto grey  = "gray";
+
+		QString coloured( const char* colour, const QString& html )
+		{
+			return QStringLiteral( "<span style=\"color:%1\">%2</span>" ).arg( QLatin1String( colour ), html );
+		}
+
 		// A figure with its caption, for the status overview.
 		QFrame* tile( QLabel* value, const QString& caption )
 		{
@@ -103,49 +113,49 @@ namespace lexiglance::gui
 		{
 			if ( action == QStringLiteral( "restart" ) )
 			{
-				return connected ? QStringLiteral( "Restart" ) : QStringLiteral( "Start Lexiglance" );
+				return connected ? tr( "Restart" ) : tr( "Start Lexiglance" );
 			}
 			if ( action == QStringLiteral( "install-vcredist" ) )
 			{
-				return QStringLiteral( "Download and install" );
+				return tr( "Download and install" );
 			}
 			if ( action == QStringLiteral( "download-translation" ) || action == QStringLiteral( "update-translation" ) )
 			{
-				return QStringLiteral( "Download" );
+				return tr( "Download" );
 			}
 			if ( action == QStringLiteral( "resume" ) )
 			{
-				return QStringLiteral( "Resume scanning" );
+				return tr( "Resume scanning" );
 			}
 			if ( action == QStringLiteral( "enable-ocr" ) )
 			{
-				return QStringLiteral( "Turn OCR on" );
+				return tr( "Turn OCR on" );
 			}
 			if ( action == QStringLiteral( "enable-accessibility" ) )
 			{
-				return QStringLiteral( "Turn it on" );
+				return tr( "Turn it on" );
 			}
 			if ( action == QStringLiteral( "open-dictionaries" ) )
 			{
-				return QStringLiteral( "Open Dictionaries" );
+				return tr( "Open Dictionaries" );
 			}
 			if ( action == QStringLiteral( "open-scanning" ) )
 			{
-				return QStringLiteral( "Open Scanning" );
+				return tr( "Open Scanning" );
 			}
 			if ( action == QStringLiteral( "open-anki" ) )
 			{
-				return QStringLiteral( "Open Anki" );
+				return tr( "Open Anki" );
 			}
 			if ( action == QStringLiteral( "run-as-administrator" ) )
 			{
-				return QStringLiteral( "Run as administrator" );
+				return tr( "Run as administrator" );
 			}
 			if ( action.startsWith( QStringLiteral( "open-privacy-" ) ) )
 			{
-				return QStringLiteral( "Open System Settings" );
+				return tr( "Open System Settings" );
 			}
-			return QStringLiteral( "Fix" );
+			return tr( "Fix" );
 		}
 
 		// Whether Fix issues can carry the action out on its own. Opening a page is a hand-off to the user, who still
@@ -162,17 +172,17 @@ namespace lexiglance::gui
 		{
 			if ( set_up && elevated )
 			{
-				return QStringLiteral( "Lexiglance runs as administrator." );
+				return tr( "Lexiglance runs as administrator." );
 			}
 			if ( set_up )
 			{
-				return QStringLiteral( "<span style=\"color:#d19a1f\">It's on, but Lexiglance isn't running as administrator. See Health.</span>" );
+				return coloured( amber, tr( "It's on, but Lexiglance isn't running as administrator. See Health." ) );
 			}
 			if ( elevated )
 			{
-				return QStringLiteral( "Lexiglance runs as administrator right now, because it was started that way." );
+				return tr( "Lexiglance runs as administrator right now, because it was started that way." );
 			}
-			return QStringLiteral( "Only needed for games and programs that run as administrator. Windows asks when it is turned on, and again after each update." );
+			return tr( "Only needed for games and programs that run as administrator. Windows asks when it is turned on, and again after each update." );
 		}
 
 		// The capture summary for its tile: what reads the screen on one line, what it is made of ("(PaddleOCR:
@@ -214,7 +224,7 @@ namespace lexiglance::gui
 		// The settings in a file, for another computer.
 		void exportSettings( QPushButton* button, config::Config config )
 		{
-			const QString path = QFileDialog::getSaveFileName( button, QStringLiteral( "Export settings" ), QStandardPaths::writableLocation( QStandardPaths::DownloadLocation ) + QStringLiteral( "/lexiglance-settings.json" ), QStringLiteral( "Lexiglance settings (*.json)" ) );
+			const QString path = QFileDialog::getSaveFileName( button, tr( "Export settings" ), QStandardPaths::writableLocation( QStandardPaths::DownloadLocation ) + QStringLiteral( "/lexiglance-settings.json" ), tr( "Lexiglance settings (*.json)" ) );
 			if ( path.isEmpty() )
 			{
 				return;
@@ -223,16 +233,16 @@ namespace lexiglance::gui
 			QFile             file( path );
 			if ( !file.open( QIODevice::WriteOnly | QIODevice::Truncate ) || file.write( text.data(), static_cast<qint64>( text.size() ) ) != static_cast<qint64>( text.size() ) )
 			{
-				QMessageBox::warning( button, QStringLiteral( "Export settings" ), plain( QStringLiteral( "%1 could not be written: %2" ).arg( QDir::toNativeSeparators( path ), file.errorString() ) ) );
+				QMessageBox::warning( button, tr( "Export settings" ), plain( tr( "%1 could not be written: %2" ).arg( QDir::toNativeSeparators( path ), file.errorString() ) ) );
 				return;
 			}
-			tell( button, QStringLiteral( "Exported" ) );
+			tell( button, tr( "Exported" ) );
 		}
 
 		// The settings of an exported file, once what they change was shown and accepted.
 		void importSettings( QPushButton* button, Settings& settings )
 		{
-			const QString path = QFileDialog::getOpenFileName( button, QStringLiteral( "Import settings" ), QStandardPaths::writableLocation( QStandardPaths::DownloadLocation ), QStringLiteral( "Lexiglance settings (*.json)" ) );
+			const QString path = QFileDialog::getOpenFileName( button, tr( "Import settings" ), QStandardPaths::writableLocation( QStandardPaths::DownloadLocation ), tr( "Lexiglance settings (*.json)" ) );
 			if ( path.isEmpty() )
 			{
 				return;
@@ -241,22 +251,22 @@ namespace lexiglance::gui
 			auto  imported = file.open( QIODevice::ReadOnly ) ? config::Config::parse( file.readAll().toStdString() ) : std::unexpected( Error{ ss( file.errorString() ) } );
 			if ( !imported )
 			{
-				QMessageBox::warning( button, QStringLiteral( "Import settings" ), plain( QStringLiteral( "%1 cannot be read as Lexiglance's settings: %2" ).arg( QDir::toNativeSeparators( path ), qs( imported.error().message ) ) ) );
+				QMessageBox::warning( button, tr( "Import settings" ), plain( tr( "%1 cannot be read as Lexiglance's settings: %2" ).arg( QDir::toNativeSeparators( path ), qs( imported.error().message ) ) ) );
 				return;
 			}
 			auto       taken   = importedSettings( std::move( *imported ), settings.config() );
 			const auto changed = config::changes( settings.config(), taken );
 			if ( changed.empty() )
 			{
-				tell( button, QStringLiteral( "Nothing changes" ) );
+				tell( button, tr( "Nothing changes" ) );
 				return;
 			}
-			if ( !confirm( button, QStringLiteral( "Import settings" ), QStringLiteral( "These settings change:\n\n%1" ).arg( importSummary( changed ).join( '\n' ) ), QStringLiteral( "Import" ) ) )
+			if ( !confirm( button, tr( "Import settings" ), tr( "These settings change:\n\n%1" ).arg( importSummary( changed ).join( '\n' ) ), tr( "Import" ) ) )
 			{
 				return;
 			}
 			settings.replace( std::move( taken ) );
-			tell( button, QStringLiteral( "Imported" ) );
+			tell( button, tr( "Imported" ) );
 		}
 
 	} // namespace
@@ -267,24 +277,24 @@ namespace lexiglance::gui
 		details_( new QLabel() ),
 		trigger_( new QLabel() ),
 		pause_( new QPushButton() ),
-		restart_( new QPushButton( QStringLiteral( "Restart" ) ) ),
-		autostart_( new QCheckBox( QStringLiteral( "Start Lexiglance automatically when I log in" ) ) ),
-		autostart_tray_( new QCheckBox( QStringLiteral( "Also start this window, hidden in the tray" ) ) ),
+		restart_( new QPushButton( tr( "Restart" ) ) ),
+		autostart_( new QCheckBox( tr( "Start Lexiglance automatically when I log in" ) ) ),
+		autostart_tray_( new QCheckBox( tr( "Also start this window, hidden in the tray" ) ) ),
 		test_text_( new QLineEdit() ),
 		test_result_( new QLabel() ),
 		dictionaries_value_( new QLabel( QStringLiteral( "–" ) ) ),
 		lookups_value_( new QLabel( QStringLiteral( "–" ) ) ),
 		speed_value_( new QLabel( QStringLiteral( "–" ) ) ),
 		capture_value_( new QLabel( QStringLiteral( "–" ) ) ),
-		check_( new QPushButton( QStringLiteral( "Check health" ) ) ),
-		fix_all_( new QPushButton( QStringLiteral( "Fix issues" ) ) ),
+		check_( new QPushButton( tr( "Check health" ) ) ),
+		fix_all_( new QPushButton( tr( "Fix issues" ) ) ),
 		health_summary_( new QLabel() ),
 		health_progress_( new QProgressBar() ),
 		show_passed_( new QCheckBox() ),
 		health_rows_( new QVBoxLayout() ),
 		trigger_state_( new QLabel() ),
 		last_capture_( new QLabel() ),
-		health_box_( new QGroupBox( QStringLiteral( "Health" ) ) ),
+		health_box_( new QGroupBox( tr( "Health" ) ) ),
 		scroll_( new QScrollArea() ),
 		downloader_( new Downloader( this ) ),
 		restart_timer_( new QTimer( this ) ),
@@ -297,14 +307,14 @@ namespace lexiglance::gui
 
 		auto* title = new QHBoxLayout();
 		title->setSpacing( 12 );
-		title->addWidget( heading( QStringLiteral( "Lexiglance" ) ), 0, Qt::AlignBaseline );
-		auto* tagline = new QLabel( QStringLiteral( "System-wide pop-up dictionary, version %1" ).arg( qs( version ) ) );
+		title->addWidget( heading( tr( "Lexiglance" ) ), 0, Qt::AlignBaseline );
+		auto* tagline = new QLabel( tr( "System-wide pop-up dictionary, version %1" ).arg( qs( version ) ) );
 		tagline->setEnabled( false );
 		title->addWidget( tagline, 0, Qt::AlignBaseline );
 		title->addStretch( 1 );
 		layout->addLayout( title );
 
-		auto* status_box    = new QGroupBox( QStringLiteral( "Status" ) );
+		auto* status_box    = new QGroupBox( tr( "Status" ) );
 		auto* status_layout = new QVBoxLayout( status_box );
 		QFont state_font    = state_->font();
 		state_font.setPointSizeF( state_font.pointSizeF() * 1.25 );
@@ -314,10 +324,10 @@ namespace lexiglance::gui
 		status_layout->addWidget( trigger_ );
 		auto* tiles = new QHBoxLayout();
 		tiles->setSpacing( 10 );
-		tiles->addWidget( tile( dictionaries_value_, QStringLiteral( "Dictionaries enabled" ) ), 1 );
-		tiles->addWidget( tile( lookups_value_, QStringLiteral( "Lookups since start" ) ), 1 );
-		tiles->addWidget( tile( speed_value_, QStringLiteral( "Average lookup" ) ), 1 );
-		tiles->addWidget( tile( capture_value_, QStringLiteral( "Text capture" ) ), 2 );
+		tiles->addWidget( tile( dictionaries_value_, tr( "Dictionaries enabled" ) ), 1 );
+		tiles->addWidget( tile( lookups_value_, tr( "Lookups since start" ) ), 1 );
+		tiles->addWidget( tile( speed_value_, tr( "Average lookup" ) ), 1 );
+		tiles->addWidget( tile( capture_value_, tr( "Text capture" ) ), 2 );
 		status_layout->addLayout( tiles );
 		details_->setTextInteractionFlags( Qt::TextSelectableByMouse );
 		details_->setWordWrap( true );
@@ -327,7 +337,7 @@ namespace lexiglance::gui
 
 		auto* buttons = new QHBoxLayout();
 		buttons->addWidget( pause_ );
-		restart_->setToolTip( QStringLiteral( "Starts Lexiglance again: a new copy takes over and ends the old one if it doesn't answer." ) );
+		restart_->setToolTip( tr( "Starts Lexiglance again: a new copy takes over and ends the old one if it doesn't answer." ) );
 		buttons->addWidget( restart_ );
 		buttons->addStretch( 1 );
 		status_layout->addLayout( buttons );
@@ -338,13 +348,13 @@ namespace lexiglance::gui
 		auto* check_row     = new QHBoxLayout();
 		check_->setProperty( "primary", true );
 		check_row->addWidget( check_ );
-		fix_all_->setToolTip( QStringLiteral( "Applies every fix below that doesn't need a choice from you: resuming scanning, turning a setting on, installing what's missing, restarting Lexiglance." ) );
+		fix_all_->setToolTip( tr( "Applies every fix below that doesn't need a choice from you: resuming scanning, turning a setting on, installing what's missing, restarting Lexiglance." ) );
 		fix_all_->hide();
 		check_row->addWidget( fix_all_ );
 		health_summary_->setWordWrap( true );
 		check_row->addWidget( health_summary_, 1 );
-		auto* report = new QPushButton( QStringLiteral( "Report a problem..." ) );
-		report->setToolTip( QStringLiteral( "Saves a report on your computer (no secrets, nothing is sent) and opens a GitHub issue filled in for you to attach it to" ) );
+		auto* report = new QPushButton( tr( "Report a problem..." ) );
+		report->setToolTip( tr( "Saves a report on your computer (no secrets, nothing is sent) and opens a GitHub issue filled in for you to attach it to" ) );
 		connect( report, &QPushButton::clicked, this, [this] { showPage( QStringLiteral( "report" ) ); } );
 		check_row->addWidget( report, 0, Qt::AlignTop );
 		health_layout->addLayout( check_row );
@@ -354,7 +364,7 @@ namespace lexiglance::gui
 		health_layout->addWidget( trigger_state_ );
 		last_capture_->setWordWrap( true );
 		last_capture_->setTextInteractionFlags( Qt::TextSelectableByMouse );
-		last_capture_->setText( QStringLiteral( "Last lookup: none yet." ) );
+		last_capture_->setText( tr( "Last lookup: none yet." ) );
 		health_layout->addWidget( last_capture_ );
 		// Above the rows: toggling it grows the list below and the checkbox stays where it was.
 		show_passed_->hide();
@@ -363,15 +373,15 @@ namespace lexiglance::gui
 		health_layout->addLayout( health_rows_ );
 		layout->addWidget( health_box_ );
 
-		auto* test_box    = new QGroupBox( QStringLiteral( "Try it" ) );
+		auto* test_box    = new QGroupBox( tr( "Try it" ) );
 		auto* test_layout = new QVBoxLayout( test_box );
-		auto* hint        = new QLabel( QStringLiteral( "Hold the trigger and point at a word in any program. The popup closes when you let go, so to scroll it or click an "
-		                                                "entry, move onto it first. Or show a popup for this text:" ) );
+		auto* hint        = new QLabel( tr( "Hold the trigger and point at a word in any program. The popup closes when you let go, so to scroll it or click an "
+		                                    "entry, move onto it first. Or show a popup for this text:" ) );
 		hint->setWordWrap( true );
 		test_layout->addWidget( hint );
 		auto* test_row  = new QHBoxLayout();
-		auto* show_test = new QPushButton( QStringLiteral( "Show popup" ) );
-		test_text_->setPlaceholderText( QStringLiteral( "A word or a sentence (leave empty for a word from your dictionaries)" ) );
+		auto* show_test = new QPushButton( tr( "Show popup" ) );
+		test_text_->setPlaceholderText( tr( "A word or a sentence (leave empty for a word from your dictionaries)" ) );
 		test_row->addWidget( test_text_, 1 );
 		test_row->addWidget( show_test );
 		test_layout->addLayout( test_row );
@@ -380,7 +390,7 @@ namespace lexiglance::gui
 		test_layout->addWidget( test_result_ );
 		layout->addWidget( test_box );
 
-		auto* startup_box    = new QGroupBox( QStringLiteral( "Startup" ) );
+		auto* startup_box    = new QGroupBox( tr( "Startup" ) );
 		auto* startup_layout = new QVBoxLayout( startup_box );
 		autostart_->setChecked( desktop::autostartEnabled() );
 		startup_layout->addWidget( autostart_ );
@@ -391,7 +401,7 @@ namespace lexiglance::gui
 		startup_layout->addLayout( tray_row );
 #ifdef Q_OS_MACOS
 		autostart_tray_->hide();
-		autostart_->setToolTip( QStringLiteral( "Lexiglance starts in the menu bar when you log in. Its icon there opens these settings or pauses scanning." ) );
+		autostart_->setToolTip( tr( "Lexiglance starts in the menu bar when you log in. Its icon there opens these settings or pauses scanning." ) );
 #else
 		// Without the daemon's autostart this window's would start the daemon anyway, so it goes too.
 		if ( !autostart_->isChecked() && desktop::trayAutostartEnabled() )
@@ -400,14 +410,14 @@ namespace lexiglance::gui
 		}
 		autostart_tray_->setChecked( autostart_->isChecked() && desktop::trayAutostartEnabled() );
 		autostart_tray_->setEnabled( autostart_->isChecked() );
-		autostart_tray_->setToolTip( QStringLiteral( "This window starts as a tray icon when you log in. Click the icon to open it, right-click it to pause scanning." ) );
+		autostart_tray_->setToolTip( tr( "This window starts as a tray icon when you log in. Click the icon to open it, right-click it to pause scanning." ) );
 #endif
 		if ( administrator::available() )
 		{
-			administrator_      = new QCheckBox( QStringLiteral( "Run as administrator" ) );
+			administrator_      = new QCheckBox( tr( "Run as administrator" ) );
 			administrator_note_ = new QLabel( administratorNote( false, false ) );
-			administrator_->setToolTip( QStringLiteral( "While a program that runs as administrator is in front (many games and their launchers do), Windows hides its keys and clicks from "
-			                                            "programs that don't, so the trigger does nothing over it. With this on, Lexiglance runs as administrator too." ) );
+			administrator_->setToolTip( tr( "While a program that runs as administrator is in front (many games and their launchers do), Windows hides its keys and clicks from "
+			                                "programs that don't, so the trigger does nothing over it. With this on, Lexiglance runs as administrator too." ) );
 			// Until the daemon says how it runs.
 			administrator_->setEnabled( false );
 			administrator_note_->setWordWrap( true );
@@ -420,9 +430,9 @@ namespace lexiglance::gui
 			connect( administrator_, &QCheckBox::toggled, this, [this]( bool on ) { setRunAsAdministrator( on ); } );
 		}
 #if !defined( Q_OS_WIN ) && !defined( Q_OS_MACOS )
-		auto* menu_entry = new QCheckBox( QStringLiteral( "Show Lexiglance in the applications menu" ) );
+		auto* menu_entry = new QCheckBox( tr( "Show Lexiglance in the applications menu" ) );
 		menu_entry->setChecked( desktop::menuEntryShown() );
-		menu_entry->setToolTip( QStringLiteral( "A menu entry that opens these settings, with Check health and Search in its right-click menu" ) );
+		menu_entry->setToolTip( tr( "A menu entry that opens these settings, with Check health and Search in its right-click menu" ) );
 		startup_layout->addWidget( menu_entry );
 		connect( menu_entry, &QCheckBox::toggled, this, [this, menu_entry]( bool shown ) {
 			QString error;
@@ -430,23 +440,23 @@ namespace lexiglance::gui
 			{
 				const QSignalBlocker blocker( menu_entry );
 				menu_entry->setChecked( !shown );
-				QMessageBox::warning( this, QStringLiteral( "Applications menu" ), plain( error ) );
+				QMessageBox::warning( this, tr( "Applications menu" ), plain( error ) );
 			}
 		} );
 #endif
 		layout->addWidget( startup_box );
 		layout->addWidget( new UpdateGroup() );
 
-		auto* reset_box    = new QGroupBox( QStringLiteral( "Settings" ) );
+		auto* reset_box    = new QGroupBox( tr( "Settings" ) );
 		auto* reset_layout = new QHBoxLayout( reset_box );
-		auto* reset_note   = new QLabel( QStringLiteral( "Export saves all your settings in a file to import on another computer (dictionaries aren't included). Reset puts every setting back to "
-		                                                 "its default: the trigger, scanning, OCR, the popup's look, audio and Anki. Your dictionaries and their order stay." ) );
+		auto* reset_note   = new QLabel( tr( "Export saves all your settings in a file to import on another computer (dictionaries aren't included). Reset puts every setting back to "
+		                                     "its default: the trigger, scanning, OCR, the popup's look, audio and Anki. Your dictionaries and their order stay." ) );
 		reset_note->setWordWrap( true );
 		reset_note->setEnabled( false );
-		auto* export_settings = new QPushButton( QStringLiteral( "Export..." ) );
-		auto* import_settings = new QPushButton( QStringLiteral( "Import..." ) );
-		import_settings->setToolTip( QStringLiteral( "Takes the settings of an exported file, after showing what changes. This computer's dictionaries stay as they are." ) );
-		reset_all_ = new QPushButton( QStringLiteral( "Reset all settings..." ) );
+		auto* export_settings = new QPushButton( tr( "Export..." ) );
+		auto* import_settings = new QPushButton( tr( "Import..." ) );
+		import_settings->setToolTip( tr( "Takes the settings of an exported file, after showing what changes. This computer's dictionaries stay as they are." ) );
+		reset_all_ = new QPushButton( tr( "Reset all settings..." ) );
 		// Until the daemon's settings are here there are no dictionaries to keep (refresh() enables it).
 		reset_all_->setEnabled( false );
 		reset_layout->addWidget( reset_note, 1 );
@@ -467,12 +477,12 @@ namespace lexiglance::gui
 			}
 		} );
 
-		auto* uninstall_box    = new QGroupBox( QStringLiteral( "Uninstall" ) );
+		auto* uninstall_box    = new QGroupBox( tr( "Uninstall" ) );
 		auto* uninstall_layout = new QHBoxLayout( uninstall_box );
-		auto* uninstall_note   = new QLabel( QStringLiteral( "Removes Lexiglance and what it set up on this computer, such as the autostart. Your settings, dictionaries and downloaded models go too, unless you untick that." ) );
+		auto* uninstall_note   = new QLabel( tr( "Removes Lexiglance and what it set up on this computer, such as the autostart. Your settings, dictionaries and downloaded models go too, unless you untick that." ) );
 		uninstall_note->setWordWrap( true );
 		uninstall_note->setEnabled( false );
-		auto* uninstall = new QPushButton( QStringLiteral( "Uninstall Lexiglance..." ) );
+		auto* uninstall = new QPushButton( tr( "Uninstall Lexiglance..." ) );
 		uninstall_layout->addWidget( uninstall_note, 1 );
 		uninstall_layout->addWidget( uninstall );
 		layout->addWidget( uninstall_box );
@@ -488,7 +498,7 @@ namespace lexiglance::gui
 			{
 				return;
 			}
-			if ( !confirm( this, QStringLiteral( "Reset all settings" ), QStringLiteral( "Every setting goes back to its default: the trigger, scanning, OCR, the popup's look, audio and Anki. Your dictionaries and their order stay." ), QStringLiteral( "Reset all" ) ) )
+			if ( !confirm( this, tr( "Reset all settings" ), tr( "Every setting goes back to its default: the trigger, scanning, OCR, the popup's look, audio and Anki. Your dictionaries and their order stay." ), tr( "Reset all" ) ) )
 			{
 				return;
 			}
@@ -541,7 +551,7 @@ namespace lexiglance::gui
 			// Longer than a daemon waits for Run as administrator's task (20 s) before it runs without those rights.
 			if ( QDateTime::currentMSecsSinceEpoch() - restart_started_ > 30000 )
 			{
-				finishRestart( false, QStringLiteral( "Lexiglance didn't start within 30 seconds." ) );
+				finishRestart( false, tr( "Lexiglance didn't start within 30 seconds." ) );
 				return;
 			}
 			if ( !client().connected() )
@@ -561,7 +571,7 @@ namespace lexiglance::gui
 						if ( pid != 0 && pid != restart_from_ )
 						{
 							client().setDaemonPid( pid );
-							finishRestart( true, QStringLiteral( "Restarted: Lexiglance now runs as process %1." ).arg( pid ) );
+							finishRestart( true, tr( "Restarted: Lexiglance now runs as process %1." ).arg( pid ) );
 							setStatus( *status );
 						}
 					},
@@ -571,7 +581,7 @@ namespace lexiglance::gui
 
 		const auto show = [this] {
 			// Delay so the pointer can be moved away from the button and the popup lands next to it.
-			test_result_->setText( QStringLiteral( "The popup appears at the mouse pointer..." ) );
+			test_result_->setText( tr( "The popup appears at the mouse pointer..." ) );
 			QTimer::singleShot( 250, this, [this] {
 				json::Writer params;
 				params.beginObject().field( "text", ss( test_text_->text() ) ).endObject();
@@ -600,13 +610,13 @@ namespace lexiglance::gui
 			checkHealth( false );
 		} );
 
-		state_->setText( QStringLiteral( "Connecting..." ) );
+		state_->setText( tr( "Connecting..." ) );
 		setTrigger( false );
 		client().onConnection( [this]( bool connected ) {
 			if ( !connected && !restarting_ )
 			{
-				showState( state_, QStringLiteral( "⏻  Not running" ), QStringLiteral( "#4a4c52" ), QStringLiteral( "#e4e5e8" ) );
-				details_->setText( QStringLiteral( "Lexiglance isn't running, so nothing is looked up. Start it with the Start button here or in the status bar." ) );
+				showState( state_, "⏻  " + tr( "Not running" ), QStringLiteral( "#4a4c52" ), QStringLiteral( "#e4e5e8" ) );
+				details_->setText( tr( "Lexiglance isn't running, so nothing is looked up. Start it with the Start button here or in the status bar." ) );
 				QTimer::singleShot( 2500, this, [this] {
 					if ( !client().connected() && !restarting_ )
 					{
@@ -615,7 +625,7 @@ namespace lexiglance::gui
 				} );
 			}
 			pause_->setEnabled( connected );
-			restart_->setText( connected ? QStringLiteral( "Restart" ) : QStringLiteral( "Start" ) );
+			restart_->setText( connected ? tr( "Restart" ) : tr( "Start" ) );
 			if ( connected && !restarting_ )
 			{
 				// A quiet first check, so problems show without asking.
@@ -631,7 +641,7 @@ namespace lexiglance::gui
 
 	void OverviewPage::refresh()
 	{
-		trigger_->setText( QStringLiteral( "Trigger: <b>%1</b>" ).arg( chordText( settings().config().scan.trigger ).toHtmlEscaped() ) );
+		trigger_->setText( tr( "Trigger: <b>%1</b>" ).arg( chordText( settings().config().scan.trigger ).toHtmlEscaped() ) );
 		setTrigger( false );
 		reset_all_->setEnabled( settings().loaded() );
 	}
@@ -651,11 +661,11 @@ namespace lexiglance::gui
 		const QString chord = chordText( settings().config().scan.trigger ).toHtmlEscaped();
 		if ( held )
 		{
-			trigger_state_->setText( QStringLiteral( "<span style=\"color:#3fa45b\">●</span> <b>%1</b> is held: Lexiglance sees the trigger." ).arg( chord ) );
+			trigger_state_->setText( coloured( green, QStringLiteral( "●" ) ) + " " + tr( "<b>%1</b> is held: Lexiglance sees the trigger." ).arg( chord ) );
 		}
 		else
 		{
-			trigger_state_->setText( QStringLiteral( "<span style=\"color:gray\">○</span> Test the trigger: hold <b>%1</b> and this turns green." ).arg( chord ) );
+			trigger_state_->setText( coloured( grey, QStringLiteral( "○" ) ) + " " + tr( "Test the trigger: hold <b>%1</b> and this turns green." ).arg( chord ) );
 		}
 	}
 
@@ -669,13 +679,13 @@ namespace lexiglance::gui
 		paused_ = status["paused"].asBool();
 		if ( paused_ )
 		{
-			showState( state_, QStringLiteral( "⏸  Paused" ), QStringLiteral( "#5a4320" ), QStringLiteral( "#ffd79a" ) );
+			showState( state_, "⏸  " + tr( "Paused" ), QStringLiteral( "#5a4320" ), QStringLiteral( "#ffd79a" ) );
 		}
 		else
 		{
-			showState( state_, QStringLiteral( "●  Scanning" ), QStringLiteral( "#2f5f3a" ), QStringLiteral( "#bff0c8" ) );
+			showState( state_, "●  " + tr( "Scanning" ), QStringLiteral( "#2f5f3a" ), QStringLiteral( "#bff0c8" ) );
 		}
-		pause_->setText( paused_ ? QStringLiteral( "Resume scanning" ) : QStringLiteral( "Pause scanning" ) );
+		pause_->setText( paused_ ? tr( "Resume scanning" ) : tr( "Pause scanning" ) );
 		pause_->setProperty( "primary", paused_ );
 		pause_->style()->unpolish( pause_ );
 		pause_->style()->polish( pause_ );
@@ -685,16 +695,17 @@ namespace lexiglance::gui
 		lookups_value_->setText( QLocale().toString( static_cast<qlonglong>( lookups ) ) );
 		speed_value_->setText( lookups > 0 ? QStringLiteral( "%1 µs" ).arg( status["average_lookup_us"].asDouble(), 0, 'f', 1 ) : QStringLiteral( "–" ) );
 		// The reason is in the health report; from here it is a line pointing there rather than the whole explanation.
-		const QString capture = captureLines( qs( status["capture"].asString( "unavailable" ) ) );
+		const QString capture = captureLines( qs( json::bothIn( status, "capture" ) ) );
 		const bool    ailing  = !status["capture_problem"].asString().empty();
-		capture_value_->setText( ailing ? capture + QStringLiteral( "<br><a href=\"health\">see Health</a>" ) : capture );
-		const bool elevated = status["administrator"].asBool();
-		details_->setText( QStringLiteral( "Daemon %1 (pid %2%3) · %4 desktop · scale %5×" )
-		                           .arg( qs( status["version"].asString() ) )
-		                           .arg( status["pid"].asInt() )
-		                           .arg( elevated ? QStringLiteral( ", as administrator" ) : QString() )
-		                           .arg( qs( status["backend"].asString() ) )
-		                           .arg( status["scale"].asDouble(), 0, 'g', 3 ) );
+		capture_value_->setText( ailing ? capture + QStringLiteral( "<br><a href=\"health\">%1</a>" ).arg( tr( "See Health" ) ) : capture );
+		const bool  elevated = status["administrator"].asBool();
+		QStringList running{ tr( "Version %1" ).arg( qs( status["version"].asString() ) ), tr( "process %1" ).arg( status["pid"].asInt() ) };
+		if ( elevated )
+		{
+			running << tr( "as administrator" );
+		}
+		running << qs( status["backend"].asString() ) << tr( "scale %1×" ).arg( status["scale"].asDouble(), 0, 'g', 3 );
+		details_->setText( running.join( QStringLiteral( " · " ) ) );
 		// Daemons before 1.3.4 do not say.
 		if ( administrator_ != nullptr && !administrator_busy_ && status["run_as_administrator"].isBool() )
 		{
@@ -713,7 +724,7 @@ namespace lexiglance::gui
 		}
 		administrator_busy_ = true;
 		administrator_->setEnabled( false );
-		administrator_note_->setText( on ? QStringLiteral( "Windows asks for permission..." ) : QStringLiteral( "Turning it off..." ) );
+		administrator_note_->setText( on ? tr( "Windows asks for permission..." ) : tr( "Turning it off..." ) );
 		administrator::set( this, on, [this, on]( const QString& error ) {
 			administrator_busy_ = false;
 			administrator_->setEnabled( true );
@@ -721,11 +732,11 @@ namespace lexiglance::gui
 			{
 				const QSignalBlocker blocker( administrator_ );
 				administrator_->setChecked( !on );
-				administrator_note_->setText( QStringLiteral( "<span style=\"color:#e0605a\">%1</span>" ).arg( error.toHtmlEscaped() ) );
+				administrator_note_->setText( coloured( red, error.toHtmlEscaped() ) );
 				return;
 			}
 			// The daemon keeps the rights it started with: the one that takes over from it starts as now set up.
-			administrator_note_->setText( on ? QStringLiteral( "Turned on. Lexiglance is restarting as administrator..." ) : QStringLiteral( "Turned off. Lexiglance is restarting without administrator rights..." ) );
+			administrator_note_->setText( on ? tr( "Turned on. Lexiglance is restarting as administrator..." ) : tr( "Turned off. Lexiglance is restarting without administrator rights..." ) );
 			restart();
 		} );
 	}
@@ -742,15 +753,14 @@ namespace lexiglance::gui
 		{
 			if ( checking_ )
 			{
-				health_summary_->setText( QStringLiteral( "Checking %1... (%2 of %3)" ).arg( qs( params["checking"].asString() ) ).arg( params["done"].asInt() ).arg( params["total"].asInt() ) );
+				health_summary_->setText( tr( "%1 (%2 of %3)" ).arg( qs( json::bothIn( params, "checking" ) ) ).arg( params["done"].asInt() ).arg( params["total"].asInt() ) );
 			}
 		}
 		else if ( name == "capture.result" )
 		{
 			const bool found = params["found"].asBool();
 			saw_lookup_      = true;
-			last_capture_->setText( QStringLiteral( "Last lookup: <span style=\"color:%1\">%2</span> <span style=\"color:gray\">(%3)</span>" )
-			                                .arg( found ? QStringLiteral( "#3fa45b" ) : QStringLiteral( "#d19a1f" ), qs( params["summary"].asString() ).toHtmlEscaped(), qs( params["where"].asString() ).toHtmlEscaped() ) );
+			last_capture_->setText( tr( "Last lookup: %1" ).arg( coloured( found ? green : amber, qs( json::bothIn( params, "summary" ) ).toHtmlEscaped() ) + " " + coloured( grey, "(" + qs( json::bothIn( params, "where" ) ).toHtmlEscaped() + ")" ) ) );
 		}
 		// What the health depends on changed: checked again once it settles, or when the page is next shown.
 		else if ( name == "dictionaries.changed" || name == "config.changed" || name == "status.changed" )
@@ -780,7 +790,7 @@ namespace lexiglance::gui
 		}
 		checking_ = true;
 		check_->setEnabled( false );
-		health_summary_->setText( QStringLiteral( "Checking..." ) );
+		health_summary_->setText( tr( "Checking..." ) );
 		client().call(
 				"health",
 				interactive ? R"({"interactive":true})" : "{}",
@@ -790,7 +800,7 @@ namespace lexiglance::gui
 					if ( result == nullptr )
 					{
 						auto checks = localChecks();
-						checks.insert( checks.begin(), { .id = "health", .title = "Health check", .status = health::Severity::Error, .detail = ss( QStringLiteral( "Lexiglance didn't answer the health check (%1)." ).arg( error ) ), .fix = "restart" } );
+						checks.insert( checks.begin(), { .id = "health", .title = text::both( "Health check" ), .status = health::Severity::Error, .detail = text::both( "Lexiglance didn't answer the health check ({}).", ss( error ) ), .fix = "restart" } );
 						showChecks( checks );
 						return;
 					}
@@ -808,18 +818,18 @@ namespace lexiglance::gui
 					{
 						checks.push_back(
 								{ .id     = "setup",
-								  .title  = "First-run setup",
+								  .title  = text::both( "First-run setup" ),
 								  .status = health::Severity::Info,
-								  .detail = "The welcome setup has not been finished yet. Open Help to run it again, or skip it if you already installed dictionaries and OCR yourself." }
+								  .detail = text::both( "The welcome setup has not been finished yet. Open Help to run it again." ) }
 						);
 					}
 					if ( !QFileInfo( qs( paths::stateDir().string() ) ).isWritable() )
 					{
 						checks.push_back(
 								{ .id     = "application-log",
-								  .title  = "Application log",
+								  .title  = text::both( "Application log" ),
 								  .status = health::Severity::Warning,
-								  .detail = ss( QStringLiteral( "The settings window can't write its log to %1." ).arg( qs( paths::stateDir().string() ) ) ) }
+								  .detail = text::both( "The settings window can't write its log to {}.", paths::stateDir().string() ) }
 						);
 					}
 					showChecks( checks );
@@ -836,9 +846,9 @@ namespace lexiglance::gui
 		{
 			checks.push_back(
 					{ .id     = "program",
-					  .title  = "Daemon program",
+					  .title  = text::both( "Daemon program" ),
 					  .status = health::Severity::Error,
-					  .detail = ss( QStringLiteral( "lexiglanced was not found next to the settings application or on PATH (%1)." ).arg( program ) ) }
+					  .detail = text::both( "lexiglanced was not found next to the settings application or on PATH ({}).", ss( program ) ) }
 			);
 		}
 		// This home's daemon is the one holding its lock, whose file names it; other homes' daemons are not this window's.
@@ -846,7 +856,7 @@ namespace lexiglance::gui
 		const int pid = lock.open( QIODevice::ReadOnly ) ? lock.readAll().trimmed().toInt() : 0;
 		if ( !process::isRunning( pid, "lexiglanced" ) )
 		{
-			checks.push_back( { .id = "daemon", .title = "Lexiglance", .status = health::Severity::Error, .detail = "Lexiglance isn't running, so nothing is looked up.", .fix = "restart" } );
+			checks.push_back( { .id = "daemon", .title = "Lexiglance", .status = health::Severity::Error, .detail = text::both( "Lexiglance isn't running, so nothing is looked up." ), .fix = "restart" } );
 		}
 		else
 		{
@@ -854,31 +864,31 @@ namespace lexiglance::gui
 					{ .id     = "daemon",
 					  .title  = "Lexiglance",
 					  .status = health::Severity::Error,
-					  .detail = ss( QStringLiteral( "Lexiglance is running (process %1) but doesn't answer. Restart ends it and starts a new one." ).arg( pid ) ),
+					  .detail = text::both( "Lexiglance is running (process {}) but doesn't answer. Restart ends it and starts a new one.", pid ),
 					  .fix    = "restart" }
 			);
 		}
 		const QStringList problems = logProblems( 3 );
 		if ( !problems.isEmpty() )
 		{
-			checks.push_back( { .id = "log", .title = "The daemon's log", .status = health::Severity::Info, .detail = ss( problems.join( QLatin1Char( '\n' ) ) ) } );
+			checks.push_back( { .id = "log", .title = text::both( "The daemon's log" ), .status = health::Severity::Info, .detail = ss( problems.join( QLatin1Char( '\n' ) ) ) } );
 		}
 		if ( lexiglance::channel != "stable" && !applicationMemory().value( QStringLiteral( "setup/completed" ) ).toBool() )
 		{
 			checks.push_back(
 					{ .id     = "setup",
-					  .title  = "First-run setup",
+					  .title  = text::both( "First-run setup" ),
 					  .status = health::Severity::Info,
-					  .detail = "The welcome setup has not been finished yet. Open Help to run it again." }
+					  .detail = text::both( "The welcome setup has not been finished yet. Open Help to run it again." ) }
 			);
 		}
 		if ( !QDir( qs( paths::cacheDir().string() ) ).mkpath( QStringLiteral( "." ) ) || !QFileInfo( qs( paths::cacheDir().string() ) ).isWritable() )
 		{
 			checks.push_back(
 					{ .id     = "cache",
-					  .title  = "Download cache",
+					  .title  = text::both( "Download cache" ),
 					  .status = health::Severity::Warning,
-					  .detail = ss( QStringLiteral( "Can't save downloads to %1." ).arg( qs( paths::cacheDir().string() ) ) ) }
+					  .detail = text::both( "Can't save downloads to {}.", paths::cacheDir().string() ) }
 			);
 		}
 		return checks;
@@ -909,7 +919,7 @@ namespace lexiglance::gui
 			{
 				if ( !saw_lookup_ )
 				{
-					last_capture_->setText( QStringLiteral( "Last lookup: %1" ).arg( qs( check.detail ).toHtmlEscaped() ) );
+					last_capture_->setText( tr( "Last lookup: %1" ).arg( qs( check.detail ).toHtmlEscaped() ) );
 				}
 				continue;
 			}
@@ -947,28 +957,26 @@ namespace lexiglance::gui
 		QString summary;
 		if ( errors > 0 )
 		{
-			summary = QStringLiteral( "<span style=\"color:#e0605a\"><b>✕ %1 %2 attention</b></span>" ).arg( errors ).arg( errors == 1 ? QStringLiteral( "problem needs" ) : QStringLiteral( "problems need" ) );
+			summary = coloured( red, "<b>✕ " + tr( "Problems: %1" ).arg( errors ) + "</b>" );
 		}
 		else if ( warnings > 0 )
 		{
-			summary = QStringLiteral( "<span style=\"color:#d19a1f\"><b>▲ %1 %2</b></span>" ).arg( warnings ).arg( warnings == 1 ? QStringLiteral( "warning" ) : QStringLiteral( "warnings" ) );
+			summary = coloured( amber, "<b>▲ " + tr( "Warnings: %1" ).arg( warnings ) + "</b>" );
 		}
 		else if ( !checks.empty() )
 		{
-			summary = QStringLiteral( "<span style=\"color:#3fa45b\"><b>✓ Everything works</b></span>" );
+			summary = coloured( green, "<b>✓ " + tr( "Everything works" ) + "</b>" );
 		}
 		if ( passed > 0 )
 		{
-			summary += QStringLiteral( " <span style=\"color:gray\">· %1 · %2</span>" )
-			                   .arg( passed == 1 ? QStringLiteral( "one check passed" ) : QStringLiteral( "%1 checks passed" ).arg( passed ) )
-			                   .arg( QDateTime::currentDateTime().toString( QStringLiteral( "HH:mm:ss" ) ) );
+			summary += " " + coloured( grey, QStringLiteral( "· %1 · %2" ).arg( tr( "Checks passed: %1" ).arg( passed ), QDateTime::currentDateTime().toString( QStringLiteral( "HH:mm:ss" ) ) ) );
 		}
 		health_summary_->setText( summary );
 		fix_all_->setVisible( fixable > 0 );
 		fix_all_->setEnabled( !fixing_ );
-		fix_all_->setText( fixable == 1 ? QStringLiteral( "Fix it" ) : QStringLiteral( "Fix %1 issues" ).arg( fixable ) );
+		fix_all_->setText( tr( "Fix problems (%1)" ).arg( fixable ) );
 		show_passed_->setVisible( passed > 0 );
-		show_passed_->setText( QStringLiteral( "Show the %1 passed checks too" ).arg( passed ) );
+		show_passed_->setText( tr( "Show passed checks (%1)" ).arg( passed ) );
 	}
 
 	void OverviewPage::fix( const QString& action )
@@ -1047,7 +1055,7 @@ namespace lexiglance::gui
 		}
 		fixing_ = true;
 		fix_all_->setEnabled( false );
-		log::info( "health: fixing {} ({})", actions.size() == 1 ? "one problem" : ss( QStringLiteral( "%1 problems" ).arg( actions.size() ) ), ss( actions.join( QStringLiteral( ", " ) ) ) );
+		log::info( "health: fixing {} problem(s) ({})", actions.size(), ss( actions.join( QStringLiteral( ", " ) ) ) );
 
 		// Settings first: they are what a daemon started further down reads.
 		bool changed = false;
@@ -1108,7 +1116,7 @@ namespace lexiglance::gui
 		fixing_ = true;
 		fix_all_->setEnabled( false );
 		health_progress_->show();
-		health_summary_->setText( QStringLiteral( "Downloading the translation models..." ) );
+		health_summary_->setText( tr( "Downloading the translation models..." ) );
 		translation_->install(
 				std::move( models ),
 				false,
@@ -1119,7 +1127,7 @@ namespace lexiglance::gui
 					fix_all_->setEnabled( true );
 					if ( !error.isEmpty() )
 					{
-						health_summary_->setText( QStringLiteral( "<span style=\"color:#e0605a\">Not downloaded: %1</span>" ).arg( error.toHtmlEscaped() ) );
+						health_summary_->setText( coloured( red, tr( "Download failed: %1" ).arg( error.toHtmlEscaped() ) ) );
 						return;
 					}
 					if ( then )
@@ -1144,12 +1152,12 @@ namespace lexiglance::gui
 			check_->setEnabled( true );
 			fixing_ = false;
 			fix_all_->setEnabled( true );
-			health_summary_->setText( QStringLiteral( "<span style=\"color:#e0605a\">Not installed: %1</span>" ).arg( reason.toHtmlEscaped() ) );
+			health_summary_->setText( coloured( red, tr( "Not installed: %1" ).arg( reason.toHtmlEscaped() ) ) );
 		};
 		fixing_ = true;
 		fix_all_->setEnabled( false );
 		check_->setEnabled( false );
-		health_summary_->setText( QStringLiteral( "Downloading the Microsoft Visual C++ Redistributable..." ) );
+		health_summary_->setText( tr( "Downloading the Microsoft Visual C++ Redistributable..." ) );
 		health_progress_->show();
 		const QString installer = vcredist::installerPath();
 		downloader_->download(
@@ -1160,10 +1168,10 @@ namespace lexiglance::gui
 					health_progress_->hide();
 					if ( !error.isEmpty() )
 					{
-						failed( QStringLiteral( "the download failed (%1)" ).arg( error ) );
+						failed( error );
 						return;
 					}
-					health_summary_->setText( QStringLiteral( "Installing the Microsoft Visual C++ Redistributable; Windows asks for permission." ) );
+					health_summary_->setText( tr( "Installing the Microsoft Visual C++ Redistributable; Windows asks for permission." ) );
 					vcredist::install( this, installer, [this, failed]( const QString& problem ) {
 						if ( !problem.isEmpty() )
 						{
@@ -1171,7 +1179,7 @@ namespace lexiglance::gui
 							return;
 						}
 						// Windows lets a program find the new libraries only as it starts, so the daemon starts again.
-						health_summary_->setText( QStringLiteral( "The Visual C++ Redistributable is installed. Restarting Lexiglance..." ) );
+						health_summary_->setText( tr( "The Visual C++ Redistributable is installed. Restarting Lexiglance..." ) );
 						check_->setEnabled( true );
 						fixing_ = false;
 						restart();
@@ -1190,11 +1198,11 @@ namespace lexiglance::gui
 		restart_from_    = client().connected() ? client().daemonPid() : 0;
 		restart_started_ = QDateTime::currentMSecsSinceEpoch();
 		restart_->setEnabled( false );
-		showState( state_, QStringLiteral( "⟳  Restarting..." ), QStringLiteral( "#5a4320" ), QStringLiteral( "#ffd79a" ) );
-		details_->setText( QStringLiteral( "Restarting: a new Lexiglance is taking over from the running one." ) );
+		showState( state_, "⟳  " + tr( "Restarting…" ), QStringLiteral( "#5a4320" ), QStringLiteral( "#ffd79a" ) );
+		details_->setText( tr( "Restarting: a new Lexiglance is taking over from the running one." ) );
 		if ( !client().startDaemon( true ) )
 		{
-			finishRestart( false, QStringLiteral( "Couldn't start Lexiglance (%1)." ).arg( daemonExecutable() ) );
+			finishRestart( false, tr( "Couldn't start Lexiglance (%1)." ).arg( daemonExecutable() ) );
 			return;
 		}
 		restart_timer_->start();
@@ -1204,11 +1212,11 @@ namespace lexiglance::gui
 	{
 		if ( ok )
 		{
-			log::info( "{}", ss( message ) );
+			log::info( "{}", text::english( ss( message ) ) );
 		}
 		else
 		{
-			log::warn( "restart failed: {}", ss( message ) );
+			log::warn( "restart failed: {}", text::english( ss( message ) ) );
 		}
 		restarting_ = false;
 		restart_timer_->stop();
@@ -1219,7 +1227,7 @@ namespace lexiglance::gui
 			QTimer::singleShot( 800, this, [this] { checkHealth( true ); } );
 			return;
 		}
-		showState( state_, QStringLiteral( "✕  Restart failed" ), QStringLiteral( "#5c2b2b" ), QStringLiteral( "#ffb3b3" ) );
+		showState( state_, "✕  " + tr( "Restart failed" ), QStringLiteral( "#5c2b2b" ), QStringLiteral( "#ffb3b3" ) );
 		showChecks( localChecks() );
 	}
 

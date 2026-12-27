@@ -44,7 +44,7 @@ namespace lexiglance::gui
 
 		QString precisionLabel( translate::Precision precision )
 		{
-			return precision == translate::Precision::Full ? QStringLiteral( "Full precision" ) : QStringLiteral( "Compact" );
+			return precision == translate::Precision::Full ? tr( "Full precision" ) : tr( "Compact" );
 		}
 
 		QLabel* note( const QString& text )
@@ -93,20 +93,20 @@ namespace lexiglance::gui
 		Page( std::move( context ), parent ),
 		engine_( new LanguageModelGroup( { .client = &client(), .settings = &settings(), .show_page = {}, .show_summary = {} } ) ),
 		installer_( new translation_install::Installer( &client(), this ) ),
-		enabled_( new QCheckBox( QStringLiteral( "Translate sentences into English" ) ) ),
-		selections_( new QCheckBox( QStringLiteral( "Also translate selected text longer than a word (when selections are looked up)" ) ) ),
+		enabled_( new QCheckBox( tr( "Translate sentences into English" ) ) ),
+		selections_( new QCheckBox( tr( "Also translate selected text longer than a word (when selections are looked up)" ) ) ),
 		key_( new QComboBox() ),
 		precision_( new QComboBox() ),
 		table_( new QTreeWidget() ),
 		details_( new QTextBrowser() ),
 		download_( new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), QString() ) ),
-		again_( new QPushButton( QIcon::fromTheme( QStringLiteral( "view-refresh" ) ), QStringLiteral( "Download again" ) ) ),
-		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), QStringLiteral( "Remove" ) ) ),
+		again_( new QPushButton( QIcon::fromTheme( QStringLiteral( "view-refresh" ) ), tr( "Download again" ) ) ),
+		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), tr( "Remove" ) ) ),
 		activity_( new QLabel() ),
 		progress_( new QProgressBar() ),
 		test_text_( new QLineEdit() ),
 		test_language_( new QComboBox() ),
-		test_button_( new QPushButton( QStringLiteral( "Translate" ) ) ),
+		test_button_( new QPushButton( tr( "Translate" ) ) ),
 		test_result_( new QLabel() ),
 		poll_( new QTimer( this ) )
 	{
@@ -122,28 +122,28 @@ namespace lexiglance::gui
 		layout->setContentsMargins( 24, 20, 24, 20 );
 		layout->setSpacing( 12 );
 
-		auto* settings_box    = new QGroupBox( QStringLiteral( "Translation" ) );
+		auto* settings_box    = new QGroupBox( tr( "Translation" ) );
 		auto* settings_layout = new QVBoxLayout( settings_box );
 		settings_layout->addWidget( enabled_ );
 		settings_layout->addWidget( selections_ );
 		auto* form = new QFormLayout();
-		form->addRow( QStringLiteral( "Sentence key (with the trigger)" ), key_ );
+		form->addRow( tr( "Sentence key (with the trigger)" ), key_ );
 		settings_layout->addLayout( form );
 		layout->addWidget( settings_box );
 
 		layout->addWidget( engine_ );
 
-		auto* models_box    = new QGroupBox( QStringLiteral( "Models" ) );
+		auto* models_box    = new QGroupBox( tr( "Models" ) );
 		auto* models_layout = new QVBoxLayout( models_box );
-		models_layout->addWidget( note( QStringLiteral( "Tick the languages to translate, and Compact or Full precision for each. Until the ticked kind is downloaded, a language "
-		                                                "translates with the other one where it is here. Select rows to download them again, or to remove what they don't use." ) ) );
-		precision_->addItem( QStringLiteral( "Compact" ), QString::fromUtf8( translate::precisionName( translate::Precision::Compact ) ) );
-		precision_->addItem( QStringLiteral( "Full precision where a model has it: faster and a little more accurate" ), QString::fromUtf8( translate::precisionName( translate::Precision::Full ) ) );
-		precision_->setToolTip( QStringLiteral( "Sets every language below at once; each one can then be changed in the table. Compact models round their weights to eight bits: "
-		                                        "a quarter to half of the download and about half the memory. Full precision models translate faster on most processors "
-		                                        "and a little more accurately, but use about twice the memory while loaded (up to 1 GB). Some models come compact only." ) );
+		models_layout->addWidget( note( tr( "Tick the languages to translate, and Compact or Full precision for each. Until the ticked kind is downloaded, a language "
+		                                    "translates with the other one where it is here. Select rows to download them again, or to remove what they don't use." ) ) );
+		precision_->addItem( tr( "Compact" ), QString::fromUtf8( translate::precisionName( translate::Precision::Compact ) ) );
+		precision_->addItem( tr( "Full precision where a model has it: faster and a little more accurate" ), QString::fromUtf8( translate::precisionName( translate::Precision::Full ) ) );
+		precision_->setToolTip( tr( "Sets every language below at once; each one can then be changed in the table. Compact models round their weights to eight bits: "
+		                            "a quarter to half of the download and about half the memory. Full precision models translate faster on most processors "
+		                            "and a little more accurately, but use about twice the memory while loaded (up to 1 GB). Some models come compact only." ) );
 		auto* precision_form = new QFormLayout();
-		precision_form->addRow( QStringLiteral( "All languages" ), precision_ );
+		precision_form->addRow( tr( "All languages" ), precision_ );
 		models_layout->addLayout( precision_form );
 		auto* toolbar = new QHBoxLayout();
 		download_->setProperty( "primary", true );
@@ -154,7 +154,7 @@ namespace lexiglance::gui
 		models_layout->addLayout( toolbar );
 
 		table_->setColumnCount( 5 );
-		table_->setHeaderLabels( { QStringLiteral( "Language" ), QStringLiteral( "Model" ), QStringLiteral( "Compact" ), QStringLiteral( "Full precision" ), QStringLiteral( "Status" ) } );
+		table_->setHeaderLabels( { tr( "Language" ), tr( "Model" ), tr( "Compact" ), tr( "Full precision" ), tr( "Status" ) } );
 		table_->setRootIsDecorated( false );
 		table_->setAlternatingRowColors( true );
 		table_->setUniformRowHeights( true );
@@ -183,10 +183,10 @@ namespace lexiglance::gui
 		progress_->hide();
 		activity_->hide();
 
-		auto* test_box    = new QGroupBox( QStringLiteral( "Try it" ) );
+		auto* test_box    = new QGroupBox( tr( "Try it" ) );
 		auto* test_layout = new QVBoxLayout( test_box );
 		auto* test_row    = new QHBoxLayout();
-		test_text_->setPlaceholderText( QStringLiteral( "Type or paste a sentence" ) );
+		test_text_->setPlaceholderText( tr( "Type or paste a sentence" ) );
 		test_text_->setClearButtonEnabled( true );
 		test_row->addWidget( test_text_, 1 );
 		test_row->addWidget( test_language_ );
@@ -238,7 +238,7 @@ namespace lexiglance::gui
 		languages_.clear();
 		table_->clear();
 		test_language_->clear();
-		test_language_->addItem( QStringLiteral( "Language: automatic" ), QString() );
+		test_language_->addItem( tr( "Language: automatic" ), QString() );
 		for ( const lang::Language* language : lang::languages() )
 		{
 			if ( language->translationModel().empty() )
@@ -248,7 +248,7 @@ namespace lexiglance::gui
 			const auto row = static_cast<int>( languages_.size() );
 			languages_.push_back( language );
 			auto* item = new QTreeWidgetItem( table_ );
-			item->setText( language_column, QStringLiteral( "%1 → English" ).arg( qs( language->name() ) ) );
+			item->setText( language_column, tr( "%1 → English" ).arg( known( language->name() ) ) );
 			item->setFlags( item->flags() | Qt::ItemIsUserCheckable );
 			item->setText( model_column, qs( language->translationModel().directory() ) );
 			item->setCheckState( language_column, Qt::Checked );
@@ -324,7 +324,7 @@ namespace lexiglance::gui
 		const QSignalBlocker blocker( key_ );
 		const auto&          config = settings().config();
 		key_->clear();
-		key_->addItem( QStringLiteral( "None" ), QString() );
+		key_->addItem( tr( "None" ), QString() );
 		// Keys that can be held with the trigger: not the mouse, none of the trigger's own and no length key.
 		auto chord = config::parseChord( config.scan.trigger ).value_or( config::KeyChord{} );
 		for ( const std::string& length : { config.scan.longer_key, config.scan.shorter_key } )
@@ -339,7 +339,7 @@ namespace lexiglance::gui
 			{
 				continue;
 			}
-			key_->addItem( qs( config::displayName( name ) ), qs( stored( name ) ) );
+			key_->addItem( known( config::displayName( name ) ), qs( stored( name ) ) );
 			if ( current && *current == *group )
 			{
 				key_->setCurrentIndex( key_->count() - 1 );
@@ -458,27 +458,27 @@ namespace lexiglance::gui
 			QString               state;
 			if ( busy )
 			{
-				state = QStringLiteral( "Downloading…" );
+				state = tr( "Downloading…" );
 			}
 			else if ( const auto here = translation_install::present( language, precision ); !here )
 			{
-				state = QStringLiteral( "Not downloaded" );
+				state = tr( "Not downloaded" );
 			}
 			else if ( &translation_install::inUse( language ) != &language.translationModel() )
 			{
 				// A model from an earlier version translates until this one is downloaded.
-				state = QStringLiteral( "Ready (older model)" );
+				state = tr( "Ready (older model)" );
 			}
 			else
 			{
 				// The other precision translates until the ticked one is downloaded.
-				state = *here == precision ? QStringLiteral( "Ready" ) : *here == translate::Precision::Full ? QStringLiteral( "Ready (full precision)" )
-				                                                                                             : QStringLiteral( "Ready (compact)" );
+				state = *here == precision ? tr( "Ready" ) : *here == translate::Precision::Full ? tr( "Ready (full precision)" )
+				                                                                                 : tr( "Ready (compact)" );
 			}
 			// A language turned off in Scanning is never read, so its model is not needed either.
 			if ( unused )
 			{
-				state += QStringLiteral( " (language off in Scanning)" );
+				state = tr( "%1 (language off in Scanning)" ).arg( state );
 			}
 			const QSignalBlocker blocker( table_ );
 			if ( item->text( status_column ) != state )
@@ -497,7 +497,7 @@ namespace lexiglance::gui
 					item->setText( column, size );
 				}
 				item->setForeground( column, unused || !here ? muted : plain );
-				item->setToolTip( column, none ? QStringLiteral( "This model comes with compact weights only." ) : QStringLiteral( "%1 weights (%2). Tick to use them for %3." ).arg( precisionLabel( weights ), here ? QStringLiteral( "downloaded" ) : QStringLiteral( "not downloaded" ), qs( language.name() ) ) );
+				item->setToolTip( column, none ? tr( "This model comes with compact weights only." ) : tr( "Tick to translate %1 with these weights." ).arg( known( language.name() ) ) + "\n" + ( here ? tr( "Downloaded" ) : tr( "Not downloaded" ) ) );
 			}
 			for ( const int column : { language_column, model_column, status_column } )
 			{
@@ -514,12 +514,12 @@ namespace lexiglance::gui
 		const auto needed = translation_install::bytes( missing() );
 		const auto chosen = selected();
 		const auto absent = translation_install::bytes( chosen );
-		download_->setText( needed > 0 ? QStringLiteral( "Download ticked models (%1)" ).arg( translation_install::megabytes( needed ) ) : QStringLiteral( "All ticked models downloaded" ) );
+		download_->setText( needed > 0 ? tr( "Download ticked models (%1)" ).arg( translation_install::megabytes( needed ) ) : tr( "All ticked models downloaded" ) );
 		download_->setEnabled( !busy && needed > 0 );
 		// The selected models: those not here yet, or all of them afresh when they all are.
-		again_->setText( absent > 0 ? QStringLiteral( "Download selected (%1)" ).arg( translation_install::megabytes( absent ) ) : QStringLiteral( "Download again" ) );
+		again_->setText( absent > 0 ? tr( "Download selected (%1)" ).arg( translation_install::megabytes( absent ) ) : tr( "Download again" ) );
 		again_->setEnabled( !busy && !chosen.empty() );
-		again_->setToolTip( absent > 0 ? QStringLiteral( "Downloads the selected models that aren't here yet" ) : QStringLiteral( "Downloads the selected models again, replacing the copies here" ) );
+		again_->setToolTip( absent > 0 ? tr( "Downloads the selected models that aren't here yet" ) : tr( "Downloads the selected models again, replacing the copies here" ) );
 
 		// Remove says what it would delete: the weights a language has but does not translate with, else its model.
 		const auto    deletable = removable();
@@ -536,10 +536,10 @@ namespace lexiglance::gui
 				}
 			}
 		}
-		remove_->setText( deletable.empty() ? QStringLiteral( "Remove" ) : spare ? QStringLiteral( "Remove unused weights (%1)" ).arg( translation_install::megabytes( bytes ) )
-		                                                                         : QStringLiteral( "Remove %1 (%2)" ).arg( deletable.size() == 1 ? QStringLiteral( "the model" ) : QStringLiteral( "the models" ), translation_install::megabytes( bytes ) ) );
+		remove_->setText( deletable.empty() ? tr( "Remove" ) : spare ? tr( "Remove unused weights (%1)" ).arg( translation_install::megabytes( bytes ) )
+		                                                             : tr( "Remove selected (%1)" ).arg( translation_install::megabytes( bytes ) ) );
 		remove_->setEnabled( !busy && !deletable.empty() );
-		remove_->setToolTip( spare ? QStringLiteral( "Deletes the weights the selected languages don't translate with; the ones they use stay" ) : QStringLiteral( "Deletes the selected models from this computer; they can be downloaded again" ) );
+		remove_->setToolTip( spare ? tr( "Deletes the weights the selected languages don't translate with; the ones they use stay" ) : tr( "Deletes the selected models from this computer; they can be downloaded again" ) );
 	}
 
 	void TranslationPage::showDetails()
@@ -555,26 +555,25 @@ namespace lexiglance::gui
 		const auto&           model     = language.translationModel();
 		const auto            precision = precisionOf( language );
 		const auto            other     = translate::otherPrecision( precision );
-		QString               html      = QStringLiteral( "<b>%1 → English</b>: %2 weights, %3." )
-		                                          .arg( qs( language.name() ).toHtmlEscaped(), precisionLabel( precision ).toLower(), translation_install::installed( language, precision ) ? QStringLiteral( "downloaded" ) : QStringLiteral( "not downloaded" ) );
+		QString               html      = QStringLiteral( "<b>%1</b>: " ).arg( tr( "%1 → English" ).arg( known( language.name() ).toHtmlEscaped() ) );
+		html += ( translation_install::installed( language, precision ) ? tr( "%1, downloaded." ) : tr( "%1, not downloaded." ) ).arg( precisionLabel( precision ) );
 		if ( translation_install::installed( language, other ) )
 		{
-			html += translation_install::installed( language, precision )
-			              ? QStringLiteral( " The %1 ones are downloaded too and can be removed." ).arg( precisionLabel( other ).toLower() )
-			              : QStringLiteral( " Until then, the %1 ones translate." ).arg( precisionLabel( other ).toLower() );
+			html += " " + ( translation_install::installed( language, precision ) ? tr( "The other kind of weights is downloaded too and can be removed." ) : tr( "Until then, the other kind of weights translates." ) );
 		}
 		if ( const auto& used = translation_install::inUse( language ); &used != &model )
 		{
-			html += QStringLiteral( " Until then, the older model %1 translates." ).arg( qs( used.directory() ).toHtmlEscaped() );
+			html += " " + tr( "Until then, the older model %1 translates." ).arg( qs( used.directory() ).toHtmlEscaped() );
 		}
-		html += model.bundled() ? QStringLiteral( "<br>Model: %1. It came with the language, and goes with it (Scanning, Languages)." ).arg( qs( model.credit ).toHtmlEscaped() )
-		                        : QStringLiteral( "<br>Model: <a href=\"%1\">%2</a>, converted for ONNX Runtime in <a href=\"https://huggingface.co/%3\">%3</a> (revision %4)." )
+		html += "<br>";
+		html += model.bundled() ? tr( "Model: %1. It came with the language, and goes with it (Scanning, Languages)." ).arg( qs( model.credit ).toHtmlEscaped() )
+		                        : tr( "Model: <a href=\"%1\">%2</a>, converted for ONNX Runtime in <a href=\"https://huggingface.co/%3\">%3</a> (revision %4)." )
 		                                  .arg( qs( model.homepage ).toHtmlEscaped(), qs( model.credit ).toHtmlEscaped(), qs( model.repository ).toHtmlEscaped(), qs( model.revision.substr( 0, 7 ) ) );
 		if ( const QStringList others = sharing( language, languages_ ); !others.isEmpty() )
 		{
-			html += QStringLiteral( " The same model translates %1, so Remove deletes it only with all its languages selected." ).arg( others.join( QStringLiteral( ", " ) ).toHtmlEscaped() );
+			html += " " + tr( "The same model translates %1, so Remove deletes it only with all its languages selected." ).arg( others.join( QStringLiteral( ", " ) ).toHtmlEscaped() );
 		}
-		html += QStringLiteral( "<br>Kept in %1" ).arg( QDir::toNativeSeparators( translation_install::folder( language ) ).toHtmlEscaped() );
+		html += "<br>" + tr( "Kept in %1" ).arg( QDir::toNativeSeparators( translation_install::folder( language ) ).toHtmlEscaped() );
 		if ( html != details_html_ )
 		{
 			details_html_ = html;
@@ -660,7 +659,7 @@ namespace lexiglance::gui
 				downloading_.push_back( language );
 			}
 		}
-		activity_->setText( QStringLiteral( "Downloading %1 (%2)..." ).arg( again ? QStringLiteral( "again" ) : QStringLiteral( "the models" ), translation_install::megabytes( translation_install::bytes( models, again ) ) ) );
+		activity_->setText( tr( "Downloading the models (%1)…" ).arg( translation_install::megabytes( translation_install::bytes( models, again ) ) ) );
 		activity_->show();
 		progress_->setRange( 0, 0 );
 		progress_->show();
@@ -671,7 +670,7 @@ namespace lexiglance::gui
 				[this]( const QString& error ) {
 					downloading_.clear();
 					progress_->hide();
-					activity_->setText( error.isEmpty() ? QStringLiteral( "The models are ready." ) : QStringLiteral( "Download failed: %1" ).arg( error ) );
+					activity_->setText( error.isEmpty() ? tr( "The models are ready." ) : tr( "Download failed: %1" ).arg( error ) );
 					updateRows();
 				}
 		);
@@ -691,11 +690,11 @@ namespace lexiglance::gui
 				problems << problem;
 				continue;
 			}
-			removed << QStringLiteral( "%1 (%2)" ).arg( name, model.precision ? precisionLabel( *model.precision ).toLower() : QStringLiteral( "all weights" ) );
+			removed << ( model.precision ? QStringLiteral( "%1 (%2)" ).arg( name, precisionLabel( *model.precision ) ) : name );
 		}
 		// The daemon lets go of models it has loaded, so what it translates next is what is here.
 		client().call( "translation.reload" );
-		activity_->setText( !problems.isEmpty() ? problems.join( '\n' ) : QStringLiteral( "Removed %1." ).arg( removed.join( QStringLiteral( ", " ) ) ) );
+		activity_->setText( !problems.isEmpty() ? problems.join( '\n' ) : tr( "Removed %1." ).arg( removed.join( QStringLiteral( ", " ) ) ) );
 		activity_->show();
 		updateRows();
 	}
@@ -715,7 +714,7 @@ namespace lexiglance::gui
 		}
 		params.endObject();
 		test_button_->setEnabled( false );
-		test_result_->setText( QStringLiteral( "Translating..." ) );
+		test_result_->setText( tr( "Translating..." ) );
 		const auto started = std::chrono::steady_clock::now();
 		client().call(
 				"translate",
@@ -724,13 +723,13 @@ namespace lexiglance::gui
 					test_button_->setEnabled( true );
 					if ( result == nullptr )
 					{
-						test_result_->setText( plain( QStringLiteral( "Couldn't translate: %1" ).arg( error ) ) );
+						test_result_->setText( plain( tr( "Couldn't translate: %1" ).arg( error ) ) );
 						return;
 					}
 					const auto        took     = std::chrono::duration_cast<std::chrono::milliseconds>( std::chrono::steady_clock::now() - started ).count();
 					const auto* const language = lang::findLanguage( ( *result )["language"].asString() );
 					test_result_->setText( QStringLiteral( "<b>%1</b><br><span style=\"color: %2\">%3, %4 ms</span>" )
-					                               .arg( qs( ( *result )["translation"].asString() ).toHtmlEscaped(), palette().color( QPalette::Disabled, QPalette::Text ).name(), language != nullptr ? qs( language->name() ) : QString(), QString::number( took ) ) );
+					                               .arg( qs( ( *result )["translation"].asString() ).toHtmlEscaped(), palette().color( QPalette::Disabled, QPalette::Text ).name(), language != nullptr ? known( language->name() ) : QString(), QString::number( took ) ) );
 				},
 				60000
 		);

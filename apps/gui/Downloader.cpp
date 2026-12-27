@@ -54,11 +54,11 @@ namespace lexiglance::gui
 		constexpr qint64 room  = 64LL * 1024 * 1024;
 		if ( std::max( received, total ) > limit )
 		{
-			return QStringLiteral( "the file is larger than 2 GB" );
+			return tr( "the file is larger than 2 GB" );
 		}
 		if ( available >= 0 && available < std::max<qint64>( 0, total - received ) + room )
 		{
-			return QStringLiteral( "there is not enough free disk space" );
+			return tr( "there is not enough free disk space" );
 		}
 		return {};
 	}
@@ -84,14 +84,14 @@ namespace lexiglance::gui
 	{
 		if ( !secure( url ) )
 		{
-			done( QStringLiteral( "only https downloads are allowed: " ) + url.toString() );
+			done( tr( "only https downloads are allowed: %1" ).arg( url.toString() ) );
 			return;
 		}
 		QDir().mkpath( QFileInfo( target ).absolutePath() );
 		auto file = std::make_shared<QSaveFile>( target );
 		if ( !file->open( QIODevice::WriteOnly ) )
 		{
-			done( QStringLiteral( "cannot write to " ) + target );
+			done( tr( "cannot write to %1" ).arg( target ) );
 			return;
 		}
 
@@ -111,7 +111,7 @@ namespace lexiglance::gui
 		idle->setSingleShot( true );
 		idle->setInterval( 30000 );
 		connect( idle, &QTimer::timeout, reply, [reply, stopped] {
-			*stopped = QStringLiteral( "the connection stalled (no data for 30 s)" );
+			*stopped = tr( "the connection stalled (no data for 30 s)" );
 			reply->abort();
 		} );
 		connect( reply, &QNetworkReply::socketStartedConnecting, idle, qOverload<>( &QTimer::start ) );
@@ -149,7 +149,7 @@ namespace lexiglance::gui
 			{
 				file->cancelWriting();
 				const QString error = stopped->isEmpty() ? reply->errorString() : *stopped;
-				log::warn( "download of {} failed after {} ms: {}", ss( reply->url().toString() ), started->elapsed(), ss( error ) );
+				log::warn( "download of {} failed after {} ms: {}", ss( reply->url().toString() ), started->elapsed(), text::english( ss( error ) ) );
 				done( error );
 				return;
 			}
@@ -157,7 +157,7 @@ namespace lexiglance::gui
 			{
 				file->cancelWriting();
 				log::error( "{} is not the file expected (SHA-256 {})", ss( reply->url().toString() ), hash->result().toHex().toStdString() );
-				done( QStringLiteral( "the download isn't the file Lexiglance expects (its checksum doesn't match)" ) );
+				done( tr( "the download isn't the file Lexiglance expects (its checksum doesn't match)" ) );
 				return;
 			}
 			const bool saved = file->commit();
@@ -169,7 +169,7 @@ namespace lexiglance::gui
 			{
 				log::error( "cannot save {}", ss( target ) );
 			}
-			done( saved ? QString() : QStringLiteral( "cannot save the download" ) );
+			done( saved ? QString() : tr( "cannot save the download" ) );
 		} );
 	}
 
@@ -177,7 +177,7 @@ namespace lexiglance::gui
 	{
 		if ( !secure( url ) )
 		{
-			done( {}, QStringLiteral( "only https downloads are allowed: " ) + url.toString() );
+			done( {}, tr( "only https downloads are allowed: %1" ).arg( url.toString() ) );
 			return;
 		}
 		QNetworkReply* reply = network_->get( makeRequest( url ) );
@@ -194,7 +194,7 @@ namespace lexiglance::gui
 			reply->deleteLater();
 			if ( *too_large )
 			{
-				done( {}, QStringLiteral( "the server sent more than 4 MiB for %1" ).arg( reply->url().toString() ) );
+				done( {}, tr( "the server sent more than 4 MiB for %1" ).arg( reply->url().toString() ) );
 				return;
 			}
 			if ( reply->error() != QNetworkReply::NoError )
@@ -210,7 +210,7 @@ namespace lexiglance::gui
 	{
 		if ( !secure( url ) )
 		{
-			done( {}, QStringLiteral( "only https downloads are allowed: " ) + url.toString() );
+			done( {}, tr( "only https downloads are allowed: %1" ).arg( url.toString() ) );
 			return;
 		}
 		QNetworkReply* reply = network_->head( makeRequest( url ) );

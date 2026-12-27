@@ -55,7 +55,7 @@ namespace lexiglance::gui::themes
 
 		Theme preset( const char* name, const char* description, const char* json )
 		{
-			return { .name = QString::fromUtf8( name ), .description = QString::fromUtf8( description ), .path = {}, .json = QString::fromUtf8( json ) };
+			return { .name = tr( name ), .description = tr( description ), .path = {}, .json = QString::fromUtf8( json ) };
 		}
 
 		// The popup object of a theme: {"popup": {...}} or the settings themselves.
@@ -88,7 +88,7 @@ namespace lexiglance::gui::themes
 			{
 				if ( error != nullptr )
 				{
-					*error = QStringLiteral( "This file isn't a theme (%1)" ).arg( document ? QStringLiteral( "not a JSON object" ) : qs( document.error().message ) );
+					*error = tr( "This file isn't a theme (%1)" ).arg( document ? tr( "not a JSON object" ) : qs( document.error().message ) );
 				}
 				return false;
 			}
@@ -140,7 +140,7 @@ namespace lexiglance::gui::themes
 			{
 				if ( error != nullptr )
 				{
-					*error = QStringLiteral( "Couldn't read %1" ).arg( path );
+					*error = tr( "Couldn't read %1" ).arg( path );
 				}
 				return {};
 			}
@@ -184,41 +184,41 @@ namespace lexiglance::gui::themes
 	std::vector<Theme> builtIn()
 	{
 		return {
-			preset( "Friendly", "Large furigana, plain words, numbered senses (the default)", R"({"design":"friendly","scheme":"default","corner_radius":10,"border_width":1,"padding":12,"opacity":100,"show_tags":true,"show_dictionary":true,)"
-			                                                                                  R"("highlight_style":"fill","highlight_color":"#5aa0ff59","highlight_radius":4,"highlight_padding":2,"highlight_thickness":2})" ),
-			preset( "Classic (Yomitan)", "Yomitan's look: coloured tags, small furigana", R"({"design":"classic","scheme":"default","corner_radius":7,"border_width":1,"padding":10,"opacity":100,"show_tags":true,"show_dictionary":true,)"
-			                                                                              R"("highlight_style":"underline","highlight_color":"#5aa0ffff","highlight_radius":0,"highlight_padding":1,"highlight_thickness":2})" ),
-			preset( "Compact", "Everything, closer together", R"({"design":"compact","scheme":"default","corner_radius":6,"border_width":1,"padding":8,"opacity":100,"show_tags":true,"show_dictionary":true,)"
-			                                                  R"("highlight_style":"underline","highlight_color":"#5aa0ffff","highlight_radius":1,"highlight_padding":1,"highlight_thickness":2})" ),
-			preset( "Minimal", "No border, no tags, soft corners", R"({"design":"friendly","scheme":"default","corner_radius":14,"border_width":0,"padding":14,"opacity":96,"show_tags":false,"show_dictionary":false,)"
-			                                                       R"("highlight_style":"fill","highlight_color":"#5aa0ff40","highlight_radius":6,"highlight_padding":3,"highlight_thickness":2})" ),
-			preset( "Paper", "Warm paper and ink", R"({"design":"friendly","scheme":"paper","corner_radius":8,"border_width":1,"padding":12,"opacity":100,"show_tags":true,"show_dictionary":true,)"
-			                                       R"("highlight_style":"fill","highlight_color":"#f0a0505a","highlight_radius":3,"highlight_padding":2,"highlight_thickness":2})" ),
-			preset( "Nord", "Cool arctic blues", R"({"design":"friendly","scheme":"nord","corner_radius":10,"border_width":1,"padding":12,"opacity":100,"show_tags":true,"show_dictionary":true,)"
-			                                     R"("highlight_style":"outline","highlight_color":"#88c0d0ff","highlight_radius":5,"highlight_padding":2,"highlight_thickness":2})" ),
-			preset( "Sakura", "Cherry blossom pink", R"({"design":"friendly","scheme":"sakura","corner_radius":14,"border_width":1,"padding":12,"opacity":100,"show_tags":true,"show_dictionary":true,)"
-			                                         R"("highlight_style":"fill","highlight_color":"#f28cb159","highlight_radius":8,"highlight_padding":3,"highlight_thickness":2})" ),
-			preset( "Matcha", "Green tea", R"({"design":"friendly","scheme":"matcha","corner_radius":10,"border_width":1,"padding":12,"opacity":100,"show_tags":true,"show_dictionary":true,)"
-			                               R"("highlight_style":"wavy-underline","highlight_color":"#7fb04aff","highlight_radius":0,"highlight_padding":1,"highlight_thickness":2})" ),
-			preset( "Midnight", "Black for OLED screens", R"({"design":"friendly","scheme":"midnight","corner_radius":10,"border_width":1,"padding":12,"opacity":100,"show_tags":true,"show_dictionary":true,)"
-			                                              R"("highlight_style":"brackets","highlight_color":"#7aa2ffff","highlight_radius":1,"highlight_padding":3,"highlight_thickness":2})" ),
-			preset( "High contrast", "Black and white, thick lines, for low vision", R"({"design":"friendly","scheme":"contrast","corner_radius":4,"border_width":2,"padding":12,"opacity":100,"headword_size":36,"furigana_size":20,"show_tags":true,"show_dictionary":true,)"
-			                                                                         R"("highlight_style":"outline","highlight_color":"#ffd400ff","highlight_radius":0,"highlight_padding":2,"highlight_thickness":3})" ),
+			preset( QT_TR_NOOP( "Friendly" ), QT_TR_NOOP( "Large furigana, plain words, numbered senses (the default)" ), R"({"design":"friendly","scheme":"default","corner_radius":10,"border_width":1,"padding":12,"opacity":100,"show_tags":true,"show_dictionary":true,)"
+			                                                                                                              R"("highlight_style":"fill","highlight_color":"#5aa0ff59","highlight_radius":4,"highlight_padding":2,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Classic (Yomitan)" ), QT_TR_NOOP( "Yomitan's look: coloured tags, small furigana" ), R"({"design":"classic","scheme":"default","corner_radius":7,"border_width":1,"padding":10,"opacity":100,"show_tags":true,"show_dictionary":true,)"
+			                                                                                                          R"("highlight_style":"underline","highlight_color":"#5aa0ffff","highlight_radius":0,"highlight_padding":1,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Compact" ), QT_TR_NOOP( "Everything, closer together" ), R"({"design":"compact","scheme":"default","corner_radius":6,"border_width":1,"padding":8,"opacity":100,"show_tags":true,"show_dictionary":true,)"
+			                                                                              R"("highlight_style":"underline","highlight_color":"#5aa0ffff","highlight_radius":1,"highlight_padding":1,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Minimal" ), QT_TR_NOOP( "No border, no tags, soft corners" ), R"({"design":"friendly","scheme":"default","corner_radius":14,"border_width":0,"padding":14,"opacity":96,"show_tags":false,"show_dictionary":false,)"
+			                                                                                   R"("highlight_style":"fill","highlight_color":"#5aa0ff40","highlight_radius":6,"highlight_padding":3,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Paper" ), QT_TR_NOOP( "Warm paper and ink" ), R"({"design":"friendly","scheme":"paper","corner_radius":8,"border_width":1,"padding":12,"opacity":100,"show_tags":true,"show_dictionary":true,)"
+			                                                                   R"("highlight_style":"fill","highlight_color":"#f0a0505a","highlight_radius":3,"highlight_padding":2,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Nord" ), QT_TR_NOOP( "Cool arctic blues" ), R"({"design":"friendly","scheme":"nord","corner_radius":10,"border_width":1,"padding":12,"opacity":100,"show_tags":true,"show_dictionary":true,)"
+			                                                                 R"("highlight_style":"outline","highlight_color":"#88c0d0ff","highlight_radius":5,"highlight_padding":2,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Sakura" ), QT_TR_NOOP( "Cherry blossom pink" ), R"({"design":"friendly","scheme":"sakura","corner_radius":14,"border_width":1,"padding":12,"opacity":100,"show_tags":true,"show_dictionary":true,)"
+			                                                                     R"("highlight_style":"fill","highlight_color":"#f28cb159","highlight_radius":8,"highlight_padding":3,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Matcha" ), QT_TR_NOOP( "Green tea" ), R"({"design":"friendly","scheme":"matcha","corner_radius":10,"border_width":1,"padding":12,"opacity":100,"show_tags":true,"show_dictionary":true,)"
+			                                                           R"("highlight_style":"wavy-underline","highlight_color":"#7fb04aff","highlight_radius":0,"highlight_padding":1,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Midnight" ), QT_TR_NOOP( "Black for OLED screens" ), R"({"design":"friendly","scheme":"midnight","corner_radius":10,"border_width":1,"padding":12,"opacity":100,"show_tags":true,"show_dictionary":true,)"
+			                                                                          R"("highlight_style":"brackets","highlight_color":"#7aa2ffff","highlight_radius":1,"highlight_padding":3,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "High contrast" ), QT_TR_NOOP( "Black and white, thick lines, for low vision" ), R"({"design":"friendly","scheme":"contrast","corner_radius":4,"border_width":2,"padding":12,"opacity":100,"headword_size":36,"furigana_size":20,"show_tags":true,"show_dictionary":true,)"
+			                                                                                                     R"("highlight_style":"outline","highlight_color":"#ffd400ff","highlight_radius":0,"highlight_padding":2,"highlight_thickness":3})" ),
 		};
 	}
 
 	std::vector<Theme> highlights()
 	{
 		return {
-			preset( "Soft marker", "A yellow highlighter over the word", R"({"highlight_style":"fill","highlight_color":"#ffd54a66","highlight_radius":3,"highlight_padding":2,"highlight_thickness":2})" ),
-			preset( "Automatic marker", "A highlighter in a colour that suits the background", R"({"highlight_style":"fill","highlight_color":"#5aa0ff59","highlight_radius":3,"highlight_padding":2,"highlight_auto":true})" ),
-			preset( "Pill", "A rounded capsule", R"({"highlight_style":"fill","highlight_color":"#5aa0ff4d","highlight_radius":32,"highlight_padding":3,"highlight_thickness":2})" ),
-			preset( "Underline", "A plain line under the word", R"({"highlight_style":"underline","highlight_color":"#5aa0ffff","highlight_radius":1,"highlight_padding":1,"highlight_thickness":2})" ),
-			preset( "Double underline", "Two thin lines", R"({"highlight_style":"double-underline","highlight_color":"#e0457bff","highlight_radius":0,"highlight_padding":1,"highlight_thickness":1})" ),
-			preset( "Dotted underline", "A row of dots", R"({"highlight_style":"dotted-underline","highlight_color":"#5aa0ffff","highlight_radius":1,"highlight_padding":1,"highlight_thickness":2})" ),
-			preset( "Spell-check wave", "A wavy line, like a spelling checker's", R"({"highlight_style":"wavy-underline","highlight_color":"#e0457bff","highlight_radius":0,"highlight_padding":1,"highlight_thickness":2})" ),
-			preset( "Rounded outline", "A frame with round corners", R"({"highlight_style":"outline","highlight_color":"#5aa0ffff","highlight_radius":6,"highlight_padding":2,"highlight_thickness":2})" ),
-			preset( "Focus brackets", "Corner marks, like a camera's focus frame", R"({"highlight_style":"brackets","highlight_color":"#5aa0ffff","highlight_radius":1,"highlight_padding":3,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Soft marker" ), QT_TR_NOOP( "A yellow highlighter over the word" ), R"({"highlight_style":"fill","highlight_color":"#ffd54a66","highlight_radius":3,"highlight_padding":2,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Automatic marker" ), QT_TR_NOOP( "A highlighter in a colour that suits the background" ), R"({"highlight_style":"fill","highlight_color":"#5aa0ff59","highlight_radius":3,"highlight_padding":2,"highlight_auto":true})" ),
+			preset( QT_TR_NOOP( "Pill" ), QT_TR_NOOP( "A rounded capsule" ), R"({"highlight_style":"fill","highlight_color":"#5aa0ff4d","highlight_radius":32,"highlight_padding":3,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Underline" ), QT_TR_NOOP( "A plain line under the word" ), R"({"highlight_style":"underline","highlight_color":"#5aa0ffff","highlight_radius":1,"highlight_padding":1,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Double underline" ), QT_TR_NOOP( "Two thin lines" ), R"({"highlight_style":"double-underline","highlight_color":"#e0457bff","highlight_radius":0,"highlight_padding":1,"highlight_thickness":1})" ),
+			preset( QT_TR_NOOP( "Dotted underline" ), QT_TR_NOOP( "A row of dots" ), R"({"highlight_style":"dotted-underline","highlight_color":"#5aa0ffff","highlight_radius":1,"highlight_padding":1,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Spell-check wave" ), QT_TR_NOOP( "A wavy line, like a spelling checker's" ), R"({"highlight_style":"wavy-underline","highlight_color":"#e0457bff","highlight_radius":0,"highlight_padding":1,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Rounded outline" ), QT_TR_NOOP( "A frame with round corners" ), R"({"highlight_style":"outline","highlight_color":"#5aa0ffff","highlight_radius":6,"highlight_padding":2,"highlight_thickness":2})" ),
+			preset( QT_TR_NOOP( "Focus brackets" ), QT_TR_NOOP( "Corner marks, like a camera's focus frame" ), R"({"highlight_style":"brackets","highlight_color":"#5aa0ffff","highlight_radius":1,"highlight_padding":3,"highlight_thickness":2})" ),
 		};
 	}
 
@@ -256,7 +256,7 @@ namespace lexiglance::gui::themes
 		{
 			if ( error != nullptr )
 			{
-				*error = QStringLiteral( "Couldn't create %1" ).arg( directory() );
+				*error = tr( "Couldn't create %1" ).arg( directory() );
 			}
 			return {};
 		}
@@ -269,7 +269,7 @@ namespace lexiglance::gui::themes
 		{
 			if ( error != nullptr )
 			{
-				*error = QStringLiteral( "Couldn't write %1" ).arg( path );
+				*error = tr( "Couldn't write %1" ).arg( path );
 			}
 			return {};
 		}
@@ -296,7 +296,7 @@ namespace lexiglance::gui::themes
 		{
 			if ( error != nullptr )
 			{
-				*error = QStringLiteral( "Couldn't copy the theme to %1" ).arg( path );
+				*error = tr( "Couldn't copy the theme to %1" ).arg( path );
 			}
 			return {};
 		}

@@ -1,5 +1,6 @@
 #include "OcrInstall.h"
 
+#include "Common.h"
 #include "VcRedist.h"
 
 #include <lexiglance/core/Paths.h>
@@ -186,7 +187,7 @@ namespace lexiglance::gui::ocr_install
 		const QString packed = directory + "/" + archive + archive_suffix;
 		if ( !QFile::exists( packed ) )
 		{
-			return QStringLiteral( "cannot unpack ONNX Runtime: the download is missing" );
+			return tr( "cannot unpack ONNX Runtime: the download is missing" );
 		}
 		QFile              download( packed );
 		QCryptographicHash hash( QCryptographicHash::Sha256 );
@@ -195,7 +196,7 @@ namespace lexiglance::gui::ocr_install
 		if ( !genuine )
 		{
 			QFile::remove( packed );
-			return QStringLiteral( "cannot unpack ONNX Runtime: the download isn't the file Microsoft released (its checksum doesn't match)" );
+			return tr( "cannot unpack ONNX Runtime: the download isn't the file Microsoft released (its checksum doesn't match)" );
 		}
 		// Archives are named after their version, which differs between builds (Intel Macs).
 		const QString version = archive.section( u'-', -1 );
@@ -223,17 +224,17 @@ namespace lexiglance::gui::ocr_install
 		QFile::remove( packed );
 		if ( !unpacked )
 		{
-			return QStringLiteral( "cannot unpack ONNX Runtime: " ) + QString::fromLocal8Bit( tar.readAllStandardError() ).trimmed();
+			return tr( "cannot unpack ONNX Runtime: %1" ).arg( QString::fromLocal8Bit( tar.readAllStandardError() ).trimmed() );
 		}
 		const QString extracted = directory + "/" + library;
 		const QString installed = directory + "/" + runtime_library;
 		if ( !QFile::exists( extracted ) )
 		{
-			return QStringLiteral( "cannot install ONNX Runtime: the library isn't in the download" );
+			return tr( "cannot install ONNX Runtime: the library isn't in the download" );
 		}
 		if ( QFile::exists( installed ) && !QFile::remove( installed ) )
 		{
-			return QStringLiteral( "cannot install ONNX Runtime: Lexiglance is still using the old copy" );
+			return tr( "cannot install ONNX Runtime: Lexiglance is still using the old copy" );
 		}
 		if ( QFile::rename( extracted, installed ) )
 		{
@@ -246,7 +247,7 @@ namespace lexiglance::gui::ocr_install
 			QDir( directory + "/lib" ).removeRecursively();
 			return {};
 		}
-		return QStringLiteral( "cannot install ONNX Runtime" );
+		return tr( "cannot install ONNX Runtime" );
 	}
 
 	bool ownModelInstalled()
@@ -286,7 +287,7 @@ namespace lexiglance::gui::ocr_install
 			std::error_code ignored;
 			std::filesystem::remove( folder / part, ignored );
 		}
-		return error ? QStringLiteral( "cannot copy the model: " ) + QString::fromLocal8Bit( error.message() ) : QString();
+		return error ? tr( "cannot copy the model: %1" ).arg( QString::fromLocal8Bit( error.message() ) ) : QString();
 	}
 
 	QString removeOwnModel()
@@ -297,7 +298,7 @@ namespace lexiglance::gui::ocr_install
 		{
 			std::filesystem::remove( paths::ocrDir() / "custom" / "rec.txt", error );
 		}
-		return error ? QStringLiteral( "cannot delete the model: " ) + QString::fromLocal8Bit( error.message() ) : QString();
+		return error ? tr( "cannot delete the model: %1" ).arg( QString::fromLocal8Bit( error.message() ) ) : QString();
 	}
 
 	QString askVcRedist( QWidget* parent )
@@ -310,8 +311,8 @@ namespace lexiglance::gui::ocr_install
 		const auto answer = QMessageBox::question(
 				parent,
 				QStringLiteral( "Microsoft Visual C++ Redistributable" ),
-				QStringLiteral( "OCR needs the Microsoft Visual C++ Redistributable, which isn't installed on this computer (%1 can't be found). "
-				                "Everything else in Lexiglance works without it.\n\nInstall it too? Windows will ask for permission." )
+				tr( "OCR needs the Microsoft Visual C++ Redistributable, which isn't installed on this computer (%1 can't be found). "
+				    "Everything else in Lexiglance works without it.\n\nInstall it too? Windows will ask for permission." )
 						.arg( missing )
 		);
 		return answer == QMessageBox::Yes ? vcredist::installerPath() : QString();

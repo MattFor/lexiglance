@@ -24,7 +24,7 @@ namespace lexiglance
 		return std::unexpected( Error{ text::both( format, args... ) } );
 	}
 
-	[[nodiscard]] inline std::unexpected<Error> failWith( std::string_view context, const Error& error )
+	[[nodiscard]] inline std::unexpected<Error> failWith( const text::Both& context, const Error& error )
 	{
 		return fail( "{}: {}", context, error.message );
 	}
