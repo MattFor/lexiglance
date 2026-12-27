@@ -13,12 +13,15 @@ foreach(
     Glossary
     Dictionary
     Import
+    Addon
     Language
     Lookup
-    Tokenizer)
+    Tokenizer
+    Chat)
     add_executable(fuzz${name} Fuzz${name}.cpp)
     target_link_libraries(fuzz${name} PRIVATE lexiglance::core
                                               lexiglance::options)
     target_link_options(fuzz${name} PRIVATE -fsanitize=fuzzer)
 endforeach()
 target_link_libraries(fuzzTokenizer PRIVATE lexiglance::translate)
+target_link_libraries(fuzzChat PRIVATE lexiglance::translate)

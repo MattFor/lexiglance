@@ -120,8 +120,9 @@ ctest --test-dir build/windows   # runs the Windows test binary under wine
 ## Fuzzing
 
 Parsers of untrusted input have libFuzzer targets (JSON, ZIP, configuration, IPC framing, dictionary style sheets,
-glossaries, compiled dictionaries, the whole import, language files, lookups of any text with the answer the daemon
-writes, and the translation tokenizer). With Clang:
+glossaries, compiled dictionaries, the whole import, language add-ons from opening to removal, language files, lookups
+of any text with the answer the daemon writes, the translation tokenizer, and the answers of translation servers). With
+Clang:
 
 ```sh
 cmake -S . -B build/fuzz -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -129,6 +130,8 @@ cmake -S . -B build/fuzz -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYP
 cmake --build build/fuzz
 build/fuzz/tests/fuzz/fuzzZip -max_total_time=300 corpus/
 ```
+
+An input of `fuzzImport` or `fuzzAddon` is a zip, or its files as text: a line `FILE name` and what is in it, for each.
 
 A crash input found this way belongs in a regression test next to the fix.
 

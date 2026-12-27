@@ -8,9 +8,10 @@
 // The whole path of an untrusted dictionary: a Yomitan .zip is compiled, then opened and searched.
 extern "C" int LLVMFuzzerTestOneInput( const std::uint8_t* data, std::size_t size )
 {
-	const auto source = lexiglance::fuzz::write( data, size, ".zip" );
+	const auto source = lexiglance::fuzz::writeZip( data, size );
 	auto       output = source;
 	output.replace_extension( ".out.lgd" );
+	( void )lexiglance::dict::readTitle( source );
 	if ( lexiglance::dict::compile( source, output ) )
 	{
 		if ( auto dictionary = lexiglance::dict::Dictionary::open( output ) )
