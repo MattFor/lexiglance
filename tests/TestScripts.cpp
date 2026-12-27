@@ -89,6 +89,20 @@ namespace
 		test::expect( !result.terms.empty() && result.terms.front().expression == "άνθρωπος" );
 	} );
 
+	const test::Registrar ukrainian_g( "ukrainian ґ searched as г, which OCR reads it as", [] {
+		const auto set = dictionaryOf( "ukrainian", "uk", R"([["ґудзик", "", "n", "", 0, ["button"], 1, ""], ["ґрунтовний", "", "adj", "", 0, ["thorough"], 2, ""]])" );
+		if ( !test::expect( set != nullptr ) )
+		{
+			return;
+		}
+		lg::lookup::Translator translator;
+		for ( const std::string_view text : { "ґудзик", "гудзик", "Гудзик і нитка" } )
+		{
+			const auto result = translator.lookup( set, text );
+			test::expect( !result.terms.empty() && result.terms.front().expression == "ґудзик" );
+		}
+	} );
+
 	const test::Registrar korean_words( "korean words before their particles", [] {
 		const auto set = dictionaryOf( "korean", "ko", R"([["학교", "", "n", "", 0, ["school"], 1, ""], ["사람", "", "n", "", 0, ["person"], 2, ""]])" );
 		if ( !test::expect( set != nullptr ) )
