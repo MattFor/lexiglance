@@ -120,7 +120,9 @@ if(TARGET lexiglance AND NOT WIN32)
         ${GUI_DIR}/LanguageModelGroup.cpp
         ${GUI_DIR}/LanguageOverlay.cpp
         ${GUI_DIR}/NewLanguageOverlay.cpp
+        ${GUI_DIR}/OcrGroup.cpp
         ${GUI_DIR}/OcrInstall.cpp
+        ${GUI_DIR}/ScanningPage.cpp
         ${GUI_DIR}/Settings.cpp
         ${GUI_DIR}/SetupWizard.cpp
         ${GUI_DIR}/Themes.cpp

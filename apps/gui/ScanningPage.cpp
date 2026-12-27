@@ -141,7 +141,7 @@ namespace lexiglance::gui
 			combo->addItem( i == 0 ? QString() : tr( "(none)" ) );
 			for ( const auto name : config::keyNames() )
 			{
-				combo->addItem( qs( name ) );
+				combo->addItem( known( name ), qs( name ) );
 			}
 			combo->setMinimumWidth( 130 );
 			keys_[i] = combo;
@@ -435,7 +435,9 @@ namespace lexiglance::gui
 			const QString text = combo->currentText().trimmed();
 			if ( !text.isEmpty() && text != tr( "(none)" ) )
 			{
-				keys.push_back( ss( text ) );
+				// The settings hold the English name, which can also be typed.
+				const int index = combo->findText( text );
+				keys.push_back( ss( index >= 0 ? combo->itemData( index ).toString() : text ) );
 			}
 		}
 		if ( const auto chord = config::parseChord( keys ); !chord )
@@ -458,7 +460,12 @@ namespace lexiglance::gui
 			QString              text = i == 0 ? QString() : tr( "(none)" );
 			if ( i < scan.trigger.size() )
 			{
-				text = qs( config::displayName( scan.trigger[i] ) );
+				const std::string name = config::displayName( scan.trigger[i] );
+				text                   = known( name );
+				if ( keys_[i]->findText( text ) < 0 )
+				{
+					keys_[i]->addItem( text, qs( name ) );
+				}
 			}
 			keys_[i]->setCurrentText( text );
 		}

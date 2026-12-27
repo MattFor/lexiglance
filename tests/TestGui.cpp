@@ -11,6 +11,7 @@
 #include "LanguageOverlay.h"
 #include "NewLanguageOverlay.h"
 #include "OcrInstall.h"
+#include "ScanningPage.h"
 #include "Settings.h"
 #include "SetupWizard.h"
 #include "UpdateGroup.h"
@@ -18,10 +19,12 @@
 
 #include <lexiglance/core/Json.h>
 #include <lexiglance/core/Paths.h>
+#include <lexiglance/core/Text.h>
 #include <lexiglance/ipc/Protocol.h>
 #include <lexiglance/language/Language.h>
 
 #include <QApplication>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QElapsedTimer>
@@ -50,6 +53,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 // The settings application's parts, off screen and in a home of their own, with a daemon of the test's.
 namespace
@@ -839,6 +843,30 @@ namespace
 	}
 
 	const test::Registrar interface_language( "gui: the interface language, in Qt's buttons too", &interfaceLanguage );
+
+	// The keys of the trigger show their translated names, and the settings keep the English ones.
+	void triggerNames()
+	{
+		const Application application;
+		lg::text::setTexts( { { "Left Alt", "Alt links" }, { "Right Ctrl", "Strg rechts" } } );
+		gui::DaemonClient client;
+		gui::Settings     settings( client );
+		settings.config().scan.trigger = { "Super", "Left Alt" };
+		gui::ScanningPage page( { .client = &client, .settings = &settings, .show_page = {}, .show_summary = {} } );
+		page.refresh();
+		const auto combos = page.findChildren<QComboBox*>();
+		const auto second = std::ranges::find_if( combos, []( const QComboBox* combo ) { return combo->isEditable() && combo->currentText() == QStringLiteral( "Alt links" ); } );
+		if ( test::expect( second != combos.end() ) )
+		{
+			( *second )->setCurrentText( QStringLiteral( "Strg rechts" ) );
+			test::expect( settings.config().scan.trigger == std::vector<std::string>{ "Super", "Right Ctrl" } );
+			( *second )->setCurrentText( QStringLiteral( "Right Alt" ) );
+			test::expect( settings.config().scan.trigger == std::vector<std::string>{ "Super", "Right Alt" } );
+		}
+		lg::text::setTexts( {} );
+	}
+
+	const test::Registrar trigger_names( "gui: the trigger's keys show translated and are stored in English", &triggerNames );
 
 	// A new version of a download needs its checksum.
 	const test::Registrar known_checksums( "gui: every OCR download has a checksum", [] {

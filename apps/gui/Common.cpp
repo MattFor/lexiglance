@@ -80,15 +80,15 @@ namespace lexiglance::gui
 			QString    cells;
 			for ( auto each = cell.globalMatch( match.captured( 1 ) ); each.hasNext(); )
 			{
-				QString rest = each.next().captured( 1 );
-				cells.prepend( QStringLiteral( "<td dir=\"rtl\"%1</td>" ).arg( rest.replace( QStringLiteral( "padding-right:" ), QStringLiteral( "padding-left:" ) ) ) );
+				cells.prepend( QStringLiteral( "<td dir=\"rtl\"%1</td>" ).arg( each.next().captured( 1 ).replace( QStringLiteral( "padding-right:" ), QStringLiteral( "padding-left:" ) ) ) );
 			}
 			// The names on the right stay the narrow column.
 			cells.insert( 3, QStringLiteral( " width=\"70%\"" ) );
 			out += html.sliced( end, match.capturedStart() - end ) + QStringLiteral( "<tr>" ) + cells + QStringLiteral( "</tr>" );
 			end = match.capturedEnd();
 		}
-		return ( out + html.sliced( end ) ).replace( QStringLiteral( "<table" ), QStringLiteral( "<table width=\"100%\"" ) );
+		out += html.sliced( end );
+		return out.replace( QStringLiteral( "<table" ), QStringLiteral( "<table width=\"100%\"" ) );
 	}
 
 	void alignToSide( QLabel* label )
