@@ -723,9 +723,9 @@ namespace lexiglance::daemon
 		auto languages = std::make_shared<std::vector<std::string>>();
 		for ( const auto& loaded : enabled )
 		{
-			if ( auto code = loaded.dictionary->terms().empty() ? std::string() : dict::dictionaryLanguage( *loaded.dictionary ); !code.empty() && !std::ranges::contains( *languages, code ) )
+			if ( !loaded.dictionary->terms().empty() )
 			{
-				languages->push_back( std::move( code ) );
+				languages->push_back( dict::dictionaryLanguage( *loaded.dictionary ) );
 			}
 		}
 		dictionary_languages_.store( std::move( languages ) );
@@ -737,14 +737,8 @@ namespace lexiglance::daemon
 
 	std::vector<const lang::Language*> Daemon::languagesInUse( const config::Config& cfg ) const
 	{
-		auto                               enabled = lang::enabledLanguages( cfg.disabled_languages );
-		const auto                         codes   = dictionary_languages_.load();
-		std::vector<const lang::Language*> used;
-		if ( codes )
-		{
-			std::ranges::copy_if( enabled, std::back_inserter( used ), [&]( const lang::Language* language ) { return std::ranges::contains( *codes, language->code() ); } );
-		}
-		return used.empty() ? enabled : used;
+		const auto codes = dictionary_languages_.load();
+		return lang::languagesWithWords( lang::enabledLanguages( cfg.disabled_languages ), codes ? std::span<const std::string>( *codes ) : std::span<const std::string>() );
 	}
 
 	render::PopupStyle Daemon::styleFor( const config::Config& cfg ) const

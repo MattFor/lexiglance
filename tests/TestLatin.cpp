@@ -164,6 +164,17 @@ namespace
 		}
 	} );
 
+	const test::Registrar latin_in_use( "german stays read beside a dictionary that does not say its language", [] {
+		const auto                                   enabled  = lg::lang::enabledLanguages( std::vector<std::string>{ "pl" } );
+		const auto                                   read     = [&]( const std::vector<std::string>& codes ) { return lg::lang::languagesWithWords( enabled, codes ); };
+		const auto* const                            japanese = lg::lang::findLanguage( "ja" );
+		const std::vector<const lg::lang::Language*> both{ japanese, german() };
+		test::expect( read( { "ja" } ) == std::vector<const lg::lang::Language*>{ japanese } );
+		test::expect( std::ranges::is_permutation( read( { "ja", "" } ), both ) );
+		// With no other to go by, nothing is left out.
+		test::expect( read( { "" } ) == enabled && read( {} ) == enabled );
+	} );
+
 	const test::Registrar latin_lookups( "german and polish lookups", [] {
 		const auto german_words = dictionaryOf( "german", R"json({"title": "German", "revision": "1", "format": 3, "sourceLanguage": "de"})json", R"json([
 			["Haus", "", "n", "", 0, ["house"], 1, ""],

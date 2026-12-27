@@ -337,6 +337,10 @@ namespace lexiglance::lang
 	// languages to tell apart make detection and OCR faster.
 	[[nodiscard]] std::vector<const Language*> enabledLanguages( std::span<const std::string> disabled );
 
+	// Those of `enabled` that dictionaries with headwords in the languages `codes` are for, or every one if there is none.
+	// An empty code is a dictionary whose language is not known, which may be any written in Latin letters.
+	[[nodiscard]] std::vector<const Language*> languagesWithWords( std::vector<const Language*> enabled, std::span<const std::string> codes );
+
 	// The language to look `text` up in, among `among` (empty: every language): the one whose script its first character
 	// belongs to (`preferred` when several share the script), otherwise `preferred`, otherwise the first one.
 	[[nodiscard]] const Language& languageOf( std::string_view text, const Language* preferred = nullptr, std::span<const Language* const> among = {} );

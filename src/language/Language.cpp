@@ -313,6 +313,17 @@ namespace lexiglance::lang
 		return enabled;
 	}
 
+	std::vector<const Language*> languagesWithWords( std::vector<const Language*> enabled, std::span<const std::string> codes )
+	{
+		const auto known = [&]( const Language* language ) { return std::ranges::contains( codes, language->code() ); };
+		if ( std::ranges::any_of( enabled, known ) )
+		{
+			const bool untold = std::ranges::contains( codes, std::string_view() );
+			std::erase_if( enabled, [&]( const Language* language ) { return !known( language ) && !( untold && language->latin() ); } );
+		}
+		return enabled;
+	}
+
 	const Language& languageOf( std::string_view text, const Language* preferred, std::span<const Language* const> among )
 	{
 		if ( among.empty() )
