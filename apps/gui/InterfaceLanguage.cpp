@@ -6,6 +6,7 @@
 #include <lexiglance/core/Interface.h>
 #include <lexiglance/core/Log.h>
 
+#include <QAbstractItemView>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -146,6 +147,8 @@ namespace lexiglance::gui
 		}
 		box->setAccessibleName( tr( "Language of Lexiglance" ) );
 		box->setMaxVisibleItems( 12 );
+		// The list also has padding and a scroll bar, so it is wider than the box.
+		box->view()->setMinimumWidth( box->view()->sizeHintForColumn( 0 ) + 48 );
 		QObject::connect( box, &QComboBox::activated, box, [box, &settings] {
 			auto config               = settings.config();
 			config.interface_language = ss( box->currentData().toString() );
