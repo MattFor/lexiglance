@@ -482,6 +482,32 @@ namespace lexiglance::lang::addon
 			return {};
 		}
 
+		// A model's folder has the name of its repository, whoever owns that. Not one that another language's model has,
+		// which would then translate with these files; Windows and macOS take capitals for small letters.
+		Result<> checkModelFolders( const TranslationModel& model )
+		{
+			const auto small      = []( char c ) { return c >= 'A' && c <= 'Z' ? static_cast<char>( c - 'A' + 'a' ) : c; };
+			const auto with_older = []( const TranslationModel& of ) {
+				std::vector<TranslationModel> all = of.replaces;
+				all.push_back( of );
+				return all;
+			};
+			for ( const Language* language : languages() )
+			{
+				for ( const TranslationModel& theirs : with_older( language->translationModel() ) )
+				{
+					for ( const TranslationModel& wanted : with_older( model ) )
+					{
+						if ( wanted.repository != theirs.repository && std::ranges::equal( wanted.directory(), theirs.directory(), {}, small, small ) )
+						{
+							return fail( "its translation model {} would take the folder of another model", wanted.repository );
+						}
+					}
+				}
+			}
+			return {};
+		}
+
 		// Where a language's own models are on this computer, there or not.
 		std::vector<fs::path> modelPaths( const Language& language )
 		{
@@ -670,6 +696,10 @@ namespace lexiglance::lang::addon
 		if ( !again )
 		{
 			return failWith( language_name, again.error() );
+		}
+		if ( auto checked = checkModelFolders( translationModelOf( again->root() ) ); !checked )
+		{
+			return std::unexpected( checked.error() );
 		}
 		std::unique_ptr<Language> language;
 		if ( !writtenInCode( code ) )

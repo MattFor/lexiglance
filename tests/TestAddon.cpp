@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
@@ -308,6 +309,13 @@ namespace
 		test::expect( json( R"({"code":"es","name":"<b>a</b>","script":["0061"]})" ).contains( "name" ) );
 		test::expect( json( R"({"code":"es","script":["0061"],"dictionaries":[{"download":"file:///etc/passwd"}]})" ).contains( "https" ) );
 		test::expect( json( R"({"code":"es","script":["0061"],"homepage":"http://example.org"})" ).contains( "https" ) );
+		// The folder of another language's model, and of the one it had before, however written.
+		for ( const std::string_view model : { "x/fugumt-ja-en-onnx", "x/FUGUMT-JA-EN-ONNX", "x/Opus-MT-ja-en" } )
+		{
+			test::expect( json( std::format( R"({{"code":"es","script":["0061"],"translation":{{"model":"{}"}}}})", model ) ).contains( "folder" ) );
+			test::expect( json( std::format( R"({{"code":"es","script":["0061"],"translation":{{"model":"x/own","replaces":[{{"model":"{}"}}]}}}})", model ) ).contains( "folder" ) );
+		}
+		test::expectEqual( json( R"({"code":"es","script":["0061"],"translation":{"model":"Kadonox/fugumt-ja-en-onnx","replaces":[{"model":"Xenova/opus-mt-ja-en"}]}})" ), std::string() );
 		test::expect( problem( zip( file, { { "language.json", spanish }, { "recogniser.onnx", "MZ" } } ) ).contains( "not an ONNX model" ) );
 		test::expect( problem( zip( file, { { "language.json", spanish }, { "recogniser.onnx", weights } } ) ).contains( "character" ) );
 		test::expect( problem( zip( file, { { "language.json", R"({"code":"ja"})" }, { "recogniser.onnx", recogniser } } ) ).contains( "built into" ) );
