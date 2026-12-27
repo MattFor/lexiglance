@@ -111,7 +111,9 @@ if(TARGET lexiglance AND NOT WIN32)
         ${GUI_DIR}/NewLanguageOverlay.cpp
         ${GUI_DIR}/OcrInstall.cpp
         ${GUI_DIR}/Settings.cpp
+        ${GUI_DIR}/SetupWizard.cpp
         ${GUI_DIR}/Themes.cpp
+        ${GUI_DIR}/TranslationInstall.cpp
         ${GUI_DIR}/UpdateGroup.cpp
         ${GUI_DIR}/VcRedist.cpp)
     target_compile_definitions(
@@ -120,8 +122,8 @@ if(TARGET lexiglance AND NOT WIN32)
     target_include_directories(lexiglance_gui_tests PRIVATE ${GUI_DIR})
     target_link_libraries(
         lexiglance_gui_tests
-        PRIVATE lexiglance::core lexiglance::ocr lexiglance::options
-                Qt6::Widgets Qt6::Network)
+        PRIVATE lexiglance::core lexiglance::ocr lexiglance::translate
+                lexiglance::options Qt6::Widgets Qt6::Network)
     if(APPLE)
         target_link_libraries(lexiglance_gui_tests
                               PRIVATE objc "-framework CoreGraphics")

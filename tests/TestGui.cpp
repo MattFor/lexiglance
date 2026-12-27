@@ -10,6 +10,7 @@
 #include "NewLanguageOverlay.h"
 #include "OcrInstall.h"
 #include "Settings.h"
+#include "SetupWizard.h"
 #include "UpdateGroup.h"
 #include "VcRedist.h"
 
@@ -582,6 +583,34 @@ namespace
 	}
 
 	const test::Registrar update_waits( "gui: no update installs itself during a download", &updateWaits );
+
+	void addedDuringSetup()
+	{
+		const Application application;
+		gui::DaemonClient client;
+		gui::Settings     settings( client );
+		QWidget           window;
+		gui::SetupWizard  setup( { .client = &client, .settings = &settings, .show_page = {}, .show_summary = {} }, {}, &window );
+		setup.open( 0 );
+		const auto ticked = [&]( const QString& name ) {
+			const auto boxes = setup.findChildren<QCheckBox*>();
+			return std::ranges::any_of( boxes, [&]( const QCheckBox* box ) { return box->text() == name && box->isChecked(); } );
+		};
+		settings.config().disabled_languages = { "fr" };
+		std::filesystem::create_directories( lg::paths::dataDir() / "languages" );
+		for ( const char* code : { "es", "fr" } )
+		{
+			std::ofstream( lg::paths::dataDir() / "languages" / ( std::string( code ) + ".json" ) ) << R"({"code":")" << code << R"(","script":["0061-007A"],"dictionaries":[{"title":"x","download":"https://example.org/x.zip"}]})";
+		}
+		lg::lang::reload();
+		setup.fillLanguages();
+		test::expect( ticked( QStringLiteral( "Japanese" ) ) && !ticked( QStringLiteral( "Russian" ) ) );
+		test::expect( ticked( QStringLiteral( "es" ) ) && !ticked( QStringLiteral( "fr" ) ) );
+		std::filesystem::remove_all( lg::paths::dataDir() / "languages" );
+		lg::lang::reload();
+	}
+
+	const test::Registrar added_during_setup( "gui: a language added during the setup is chosen in it", &addedDuringSetup );
 
 	// An archive with the names of the real one, holding something else.
 	void forgedRuntime()

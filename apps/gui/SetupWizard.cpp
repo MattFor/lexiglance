@@ -527,7 +527,9 @@ namespace lexiglance::gui
 			}
 		}
 		language_boxes_.clear();
-		language_codes_.clear();
+		const auto before = std::exchange( language_codes_, {} );
+		// Added while the setup is open, and turned on by that.
+		const auto added = [&]( const std::string& code ) { return !before.empty() && !std::ranges::contains( before, code ) && !std::ranges::contains( context_.settings->config().disabled_languages, code ); };
 		while ( QLayoutItem* item = list_layout_->takeAt( 0 ) )
 		{
 			if ( item->widget() != nullptr )
@@ -554,7 +556,7 @@ namespace lexiglance::gui
 			sample->setAlignment( Qt::AlignLeft | Qt::AlignAbsolute | Qt::AlignVCenter );
 			sample->setEnabled( false );
 			box->setMinimumWidth( 120 );
-			box->setChecked( on.contains( qs( language->code() ) ) );
+			box->setChecked( on.contains( qs( language->code() ) ) || added( std::string( language->code() ) ) );
 			across->addWidget( box );
 			across->addWidget( sample, 1 );
 			language_boxes_.push_back( box );
@@ -571,6 +573,7 @@ namespace lexiglance::gui
 			} );
 		}
 		list_layout_->addStretch( 1 );
+		updateTranslationBox();
 		offered_->setText( featureText( QStringLiteral( "Dictionaries ready to use" ), QStringLiteral( "For %1. Setup downloads them for you in the next step." ).arg( listed( offered ) ) ) );
 	}
 
