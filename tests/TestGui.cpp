@@ -689,6 +689,11 @@ namespace
 		// One that cannot be copied leaves the earlier one.
 		test::expect( put( "missing.onnx" ).startsWith( QStringLiteral( "cannot copy the model" ) ) );
 		test::expectEqual( read( copies / "rec.onnx" ), std::string( "first" ) );
+		// Nor does one that is copied in part leave that part behind.
+		write( "third.onnx", "third" );
+		std::filesystem::create_directory( folder / "third.txt" );
+		test::expect( put( "third.onnx" ).startsWith( QStringLiteral( "cannot copy the model" ) ) );
+		test::expect( read( copies / "rec.onnx" ) == "first" && !std::filesystem::exists( copies / "rec.onnx.part" ) );
 		// The list of the model before is not the next one's.
 		test::expect( put( "other.onnx" ).isEmpty() );
 		test::expectEqual( read( copies / "rec.onnx" ), std::string( "second" ) );

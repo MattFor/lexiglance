@@ -281,6 +281,11 @@ namespace lexiglance::gui::ocr_install
 		{
 			std::filesystem::remove( folder / "rec.txt", error );
 		}
+		for ( const char* part : { "rec.onnx.part", "rec.txt.part" } )
+		{
+			std::error_code ignored;
+			std::filesystem::remove( folder / part, ignored );
+		}
 		return error ? QStringLiteral( "cannot copy the model: " ) + QString::fromLocal8Bit( error.message() ) : QString();
 	}
 
