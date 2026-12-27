@@ -67,6 +67,14 @@
 - OCR no longer cuts off the marks at the end of a line, such as 、、、 and dots.
 - OCR misreads the end of long lines less often.
 - Japanese lookup now combines a separate dakuten with ワ, ヰ, ヱ, ヲ and the kana iteration marks ゝ and ヽ.
+- A chat bubble or a line of text that ends in a time keeps its whole sentence.
+- The name and time over a German Discord message (12:39 Uhr) are no longer read as part of the message.
+- German and other languages in Latin letters are read again beside a dictionary that does not state its language.
+- Lexiglance quits at once during a slow translation.
+- A translation server that never answers delays one sentence, not each one.
+- New translation settings no longer hold up lookups or keep an old translation.
+- In Linux terminals such as Xfce Terminal and GNOME Terminal, the word under the pointer is found and marked in lines
+  with Japanese, Korean, emoji or tabs. Before, a word further right was taken, or none.
 
 ### Security
 
