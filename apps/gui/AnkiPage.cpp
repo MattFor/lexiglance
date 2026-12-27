@@ -134,6 +134,7 @@ namespace lexiglance::gui
 		auto* form    = new QFormLayout();
 		auto* url_row = new QHBoxLayout();
 		url_->setPlaceholderText( QStringLiteral( "http://127.0.0.1:8765" ) );
+		url_->setAccessibleName( QStringLiteral( "AnkiConnect" ) );
 		url_row->addWidget( url_, 1 );
 		url_row->addWidget( connect_ );
 		form->addRow( QStringLiteral( "AnkiConnect" ), url_row );

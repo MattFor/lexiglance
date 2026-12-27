@@ -91,7 +91,7 @@ namespace lexiglance::gui
 		text_->setFrameShape( QFrame::NoFrame );
 		text_->viewport()->setAutoFillBackground( false );
 		text_->setHorizontalScrollBarPolicy( Qt::ScrollBarAlwaysOff );
-		text_->setFocusPolicy( Qt::NoFocus );
+		text_->setFocusPolicy( Qt::TabFocus );
 		text_->setOpenLinks( false );
 		layout->addWidget( text_ );
 
