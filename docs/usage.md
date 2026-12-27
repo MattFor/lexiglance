@@ -45,5 +45,5 @@ recognition model can take its place: see [models.md](models.md). On Linux, Chro
 
 ## Problems
 
-**Overview -> Health -> Report a problem** saves a report on the computer (nothing is sent). It opens a GitHub issue,
-filled in, for the report to be attached to. See [debugging.md](debugging.md).
+**Overview -> Health -> Report a problem** saves a report on the computer and opens a GitHub issue,
+filled in, in the browser. Nothing is sent until the issue is posted there. The report is attached by hand. See [debugging.md](debugging.md).

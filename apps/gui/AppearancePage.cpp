@@ -222,6 +222,7 @@ namespace lexiglance::gui
 
 		// Theme: the whole look at once, or its parts.
 		themes_->setText( tr( "Themes" ) );
+		themes_->setObjectName( QStringLiteral( "menuButton" ) );
 		themes_->setPopupMode( QToolButton::InstantPopup );
 		themes_->setToolButtonStyle( Qt::ToolButtonTextOnly );
 		auto* theme_menu = new QMenu( themes_ );
@@ -323,6 +324,7 @@ namespace lexiglance::gui
 		column->addWidget( group( tr( "Show" ), shown ) );
 
 		highlight_presets_->setText( tr( "Ready-made highlights" ) );
+		highlight_presets_->setObjectName( QStringLiteral( "menuButton" ) );
 		highlight_presets_->setPopupMode( QToolButton::InstantPopup );
 		highlight_presets_->setToolButtonStyle( Qt::ToolButtonTextOnly );
 		auto* highlight_menu = new QMenu( highlight_presets_ );

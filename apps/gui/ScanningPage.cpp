@@ -1,6 +1,7 @@
 #include "ScanningPage.h"
 
 #include "DaemonClient.h"
+#include "Icons.h"
 #include "LanguageOverlay.h"
 #include "Settings.h"
 
@@ -94,7 +95,7 @@ namespace lexiglance::gui
 
 	ScanningPage::ScanningPage( const Context& context, QWidget* parent ) :
 		Page( context, parent ),
-		record_( new QPushButton( QIcon::fromTheme( QStringLiteral( "media-record" ) ), tr( "Record" ) ) ),
+		record_( new QPushButton( icon( Icon::Record ), tr( "Record" ) ) ),
 		record_hint_( new QLabel() ),
 		length_( spin( 1, 64, " " + tr( "characters" ) ) ),
 		delay_( spin( 0, 500, QStringLiteral( " ms" ) ) ),
@@ -158,6 +159,7 @@ namespace lexiglance::gui
 		trigger->addLayout( row );
 		record_hint_->setEnabled( false );
 		record_hint_->setTextFormat( Qt::PlainText );
+		record_hint_->hide();
 		trigger->addWidget( record_hint_ );
 		layout->addWidget( trigger_box );
 
@@ -395,7 +397,7 @@ namespace lexiglance::gui
 			}
 			keys.resize( std::min( keys.size(), keys_.size() ) );
 			settings().config().scan.trigger = keys;
-			record_hint_->setText( tr( "Recorded %1." ).arg( chordText( keys ) ) );
+			showHint( tr( "Recorded %1." ).arg( chordText( keys ) ) );
 			refresh();
 			settings().commit();
 		} );
@@ -408,19 +410,25 @@ namespace lexiglance::gui
 			recording_ = false;
 			client().call( "keys.cancel" );
 			record_->setText( tr( "Record" ) );
-			record_hint_->clear();
+			showHint( QString() );
 			return;
 		}
 		client().call( "keys.record", "{}", [this]( const json::Value* result, const QString& error ) {
 			if ( result == nullptr )
 			{
-				record_hint_->setText( error );
+				showHint( error );
 				return;
 			}
 			recording_ = true;
 			record_->setText( tr( "Cancel" ) );
-			record_hint_->setText( tr( "Hold the new keys (or a mouse button), then release them." ) );
+			showHint( tr( "Hold the new keys (or a mouse button), then release them." ) );
 		} );
+	}
+
+	void ScanningPage::showHint( const QString& text )
+	{
+		record_hint_->setText( text );
+		record_hint_->setVisible( !text.isEmpty() );
 	}
 
 	void ScanningPage::storeTrigger()
@@ -442,10 +450,10 @@ namespace lexiglance::gui
 		}
 		if ( const auto chord = config::parseChord( keys ); !chord )
 		{
-			record_hint_->setText( qs( chord.error().message ) );
+			showHint( qs( chord.error().message ) );
 			return;
 		}
-		record_hint_->clear();
+		showHint( QString() );
 		settings().config().scan.trigger = keys;
 		settings().commit();
 	}

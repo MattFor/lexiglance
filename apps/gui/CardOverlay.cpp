@@ -1,5 +1,7 @@
 #include "CardOverlay.h"
 
+#include "Motion.h"
+
 #include <QApplication>
 #include <QEvent>
 #include <QKeyEvent>
@@ -29,9 +31,11 @@ namespace lexiglance::gui
 		{
 			focus_before_ = focused;
 		}
+		const QPixmap before = motion::picture( parentWidget() );
 		place();
 		show();
 		raise();
+		motion::crossFade( parentWidget(), before );
 	}
 
 	void CardOverlay::place()

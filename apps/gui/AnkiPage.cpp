@@ -1,6 +1,7 @@
 #include "AnkiPage.h"
 
 #include "DaemonClient.h"
+#include "Icons.h"
 #include "Settings.h"
 
 #include <QFormLayout>
@@ -81,12 +82,12 @@ namespace lexiglance::gui
 		audio_enabled_( new QCheckBox( tr( "Show a play button on every entry" ) ) ),
 		autoplay_( new QCheckBox( tr( "Play the first entry automatically" ) ) ),
 		sources_( new QPlainTextEdit() ),
-		test_audio_( new QPushButton( QIcon::fromTheme( QStringLiteral( "audio-volume-high" ) ), tr( "Test" ) ) ),
+		test_audio_( new QPushButton( icon( Icon::Sound ), tr( "Test" ) ) ),
 		audio_status_( new QLabel() ),
 		anki_enabled_( new QCheckBox( tr( "Show an Anki button on every entry" ) ) ),
 		url_( new QLineEdit() ),
 		key_( new QLineEdit() ),
-		connect_( new QPushButton( QIcon::fromTheme( QStringLiteral( "network-connect" ) ), tr( "Connect" ) ) ),
+		connect_( new QPushButton( icon( Icon::Connect ), tr( "Connect" ) ) ),
 		anki_status_( new QLabel() ),
 		deck_( new QComboBox() ),
 		model_( new QComboBox() ),

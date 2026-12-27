@@ -28,7 +28,7 @@ namespace lexiglance::health
 		text::Both  title;
 		Severity    status = Severity::Ok;
 		text::Both  detail;
-		// The action that fixes it, understood by the settings application: "restart", "resume", "enable-ocr",
+		// The action that fixes it, understood by the settings application: "restart", "resume", "quit-others", "enable-ocr",
 		// "enable-accessibility", "install-vcredist" (Windows), "run-as-administrator" (Windows, which asks first, so only
 		// its own button does it), "open-dictionaries", "open-scanning", "open-anki", "open-privacy-accessibility",
 		// "open-privacy-input-monitoring", "open-privacy-screen-recording" (macOS: that pane of System Settings);

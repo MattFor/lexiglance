@@ -145,7 +145,7 @@ namespace lexiglance::gui
 			}
 		}
 		box->setAccessibleName( tr( "Language of Lexiglance" ) );
-		box->setMaxVisibleItems( 20 );
+		box->setMaxVisibleItems( 12 );
 		QObject::connect( box, &QComboBox::activated, box, [box, &settings] {
 			auto config               = settings.config();
 			config.interface_language = ss( box->currentData().toString() );

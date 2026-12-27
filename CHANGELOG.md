@@ -1,5 +1,29 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Overview -> Health** closes the other running copies of Lexiglance. Each one gets time to end by itself first.
+- The language of the interface can also be chosen at the top of the Overview page.
+- The Windows installer asks for its language first, with the language of Windows selected. It has all 63 languages of
+  the interface; in 11 of them its buttons stay in English.
+
+### Changed
+
+- The settings window moves smoothly: the highlight in the sidebar slides, pages and cards fade, and the wheel glides.
+  With less motion in the settings of the system, nothing moves.
+- New icons, drawn for Lexiglance and the same on every desktop.
+- The Overview page is clearer, and long lists no longer cover the whole height of the screen.
+
+### Fixed
+
+- The popup no longer covers the word when there is little room above and below it. It gets lower instead.
+- Linux: the first lookup in a newly opened page of Firefox or Waterfox works.
+- Linux: sentences for translations and Anki cards contain the text of links.
+- The **Form** line no longer repeats a form that another one already contains.
+- The version on the About page and the icons of the setup are visible in dark mode.
+
 ## [2.0.1] - 05:24 CET 27-12-2026
 
 ### Fixed

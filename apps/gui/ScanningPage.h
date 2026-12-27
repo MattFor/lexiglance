@@ -31,6 +31,7 @@ namespace lexiglance::gui
 
 	private:
 		void record();
+		void showHint( const QString& text );
 		void storeTrigger();
 		// Preferred is one of the languages that are on.
 		void updateLanguages();

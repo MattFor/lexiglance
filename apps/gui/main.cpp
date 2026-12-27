@@ -1,6 +1,7 @@
 #include "DesktopEntry.h"
 #include "InterfaceLanguage.h"
 #include "MainWindow.h"
+#include "Motion.h"
 #include "UpdateGroup.h"
 
 #include <lexiglance/config/Config.h>
@@ -264,6 +265,7 @@ namespace
 		// QT_QPA_PLATFORM=offscreen). --screenshot <page> <file.png> [milliseconds to wait for the daemon's data]
 		if ( const auto shot = arguments.indexOf( QStringLiteral( "--screenshot" ) ); shot >= 0 && shot + 2 < arguments.size() )
 		{
+			lexiglance::gui::motion::setEnabled( false );
 			lexiglance::gui::MainWindow window;
 			window.resize( 1080, 780 );
 			window.showPage( arguments[shot + 1] );

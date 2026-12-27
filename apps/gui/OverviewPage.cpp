@@ -2,6 +2,9 @@
 
 #include "DaemonClient.h"
 #include "DesktopEntry.h"
+#include "Icons.h"
+#include "InterfaceLanguage.h"
+#include "Motion.h"
 #include "RunAsAdministrator.h"
 #include "Settings.h"
 #include "TranslationInstall.h"
@@ -13,6 +16,7 @@
 #include <lexiglance/core/Process.h>
 #include <lexiglance/core/Version.h>
 
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -30,6 +34,7 @@
 #include <QSignalBlocker>
 #include <QStandardPaths>
 #include <QStyle>
+#include <QThread>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -52,7 +57,7 @@ namespace lexiglance::gui
 		}
 
 		// A figure with its caption, for the status overview.
-		QFrame* tile( QLabel* value, const QString& caption )
+		QFrame* tile( QLabel* value, QLabel* caption )
 		{
 			auto* frame = new QFrame();
 			frame->setObjectName( QStringLiteral( "tile" ) );
@@ -63,18 +68,11 @@ namespace lexiglance::gui
 			value->setWordWrap( true );
 			value->setTextFormat( Qt::RichText );
 			alignToSide( value );
-			auto* label = new QLabel( caption );
-			label->setObjectName( QStringLiteral( "tileCaption" ) );
+			caption->setObjectName( QStringLiteral( "tileCaption" ) );
 			layout->addWidget( value );
-			layout->addWidget( label );
+			layout->addWidget( caption );
+			layout->addStretch( 1 );
 			return frame;
-		}
-
-		// The state as a coloured pill: green while scanning, amber when paused, grey without a daemon.
-		void showState( QLabel* state, const QString& text, const QString& background, const QString& foreground )
-		{
-			state->setText( text );
-			state->setStyleSheet( QStringLiteral( "QLabel { background: %1; color: %2; border-radius: 11px; padding: 3px 12px; }" ).arg( background, foreground ) );
 		}
 
 		QLabel* heading( const QString& text )
@@ -127,6 +125,10 @@ namespace lexiglance::gui
 			if ( action == QStringLiteral( "resume" ) )
 			{
 				return tr( "Resume scanning" );
+			}
+			if ( action == QStringLiteral( "quit-others" ) )
+			{
+				return tr( "Quit the other copies" );
 			}
 			if ( action == QStringLiteral( "enable-ocr" ) )
 			{
@@ -184,13 +186,6 @@ namespace lexiglance::gui
 				return tr( "Lexiglance runs as administrator because it was started that way." );
 			}
 			return tr( "Only needed for games and programs that run as administrator. Windows asks when it is turned on, and again after each update." );
-		}
-
-		// The capture summary for its tile: what reads the screen on one line, what it is made of ("(PaddleOCR:
-		// Japanese)") under it, so a long list does not stretch the tile.
-		QString captureLines( const QString& summary )
-		{
-			return summary.toHtmlEscaped().replace( QStringLiteral( " (" ), QStringLiteral( "<br>(" ) );
 		}
 
 		// The daemon's own last words: its latest warnings and errors.
@@ -287,6 +282,7 @@ namespace lexiglance::gui
 		lookups_value_( new QLabel( QStringLiteral( "–" ) ) ),
 		speed_value_( new QLabel( QStringLiteral( "–" ) ) ),
 		capture_value_( new QLabel( QStringLiteral( "–" ) ) ),
+		capture_caption_( new QLabel( tr( "Text capture" ) ) ),
 		check_( new QPushButton( tr( "Check health" ) ) ),
 		fix_all_( new QPushButton( tr( "Fix problems" ) ) ),
 		health_summary_( new QLabel() ),
@@ -313,6 +309,8 @@ namespace lexiglance::gui
 		tagline->setEnabled( false );
 		title->addWidget( tagline, 0, Qt::AlignBaseline );
 		title->addStretch( 1 );
+		title->addWidget( iconLabel( Icon::Language, 18 ), 0, Qt::AlignVCenter );
+		title->addWidget( interfaceLanguageBox( settings() ), 0, Qt::AlignVCenter );
 		layout->addLayout( title );
 
 		auto* status_box    = new QGroupBox( tr( "Status" ) );
@@ -321,27 +319,27 @@ namespace lexiglance::gui
 		state_font.setPointSizeF( state_font.pointSizeF() * 1.25 );
 		state_font.setBold( true );
 		state_->setFont( state_font );
-		status_layout->addWidget( state_, 0, Qt::AlignLeft );
-		status_layout->addWidget( trigger_ );
+		restart_->setToolTip( tr( "Starts Lexiglance again: a new copy takes over and ends the old one if it doesn't answer." ) );
+		trigger_->setWordWrap( true );
+		auto* state_row = new QHBoxLayout();
+		state_row->addWidget( state_ );
+		state_row->addSpacing( 10 );
+		state_row->addWidget( trigger_, 1 );
+		state_row->addWidget( pause_ );
+		state_row->addWidget( restart_ );
+		status_layout->addLayout( state_row );
 		auto* tiles = new QHBoxLayout();
 		tiles->setSpacing( 10 );
-		tiles->addWidget( tile( dictionaries_value_, tr( "Dictionaries enabled" ) ), 1 );
-		tiles->addWidget( tile( lookups_value_, tr( "Lookups since start" ) ), 1 );
-		tiles->addWidget( tile( speed_value_, tr( "Average lookup" ) ), 1 );
-		tiles->addWidget( tile( capture_value_, tr( "Text capture" ) ), 2 );
+		tiles->addWidget( tile( dictionaries_value_, new QLabel( tr( "Dictionaries enabled" ) ) ), 1 );
+		tiles->addWidget( tile( lookups_value_, new QLabel( tr( "Lookups since start" ) ) ), 1 );
+		tiles->addWidget( tile( speed_value_, new QLabel( tr( "Average lookup" ) ) ), 1 );
+		tiles->addWidget( tile( capture_value_, capture_caption_ ), 1 );
 		status_layout->addLayout( tiles );
 		details_->setTextInteractionFlags( Qt::TextSelectableByMouse );
 		details_->setWordWrap( true );
 		details_->setTextFormat( Qt::PlainText );
 		details_->setEnabled( false );
 		status_layout->addWidget( details_ );
-
-		auto* buttons = new QHBoxLayout();
-		buttons->addWidget( pause_ );
-		restart_->setToolTip( tr( "Starts Lexiglance again: a new copy takes over and ends the old one if it doesn't answer." ) );
-		buttons->addWidget( restart_ );
-		buttons->addStretch( 1 );
-		status_layout->addLayout( buttons );
 		layout->addWidget( status_box );
 
 		// Health: every part a lookup depends on, checked, with what fixes what is wrong.
@@ -387,6 +385,7 @@ namespace lexiglance::gui
 		test_layout->addLayout( test_row );
 		test_result_->setEnabled( false );
 		test_result_->setTextFormat( Qt::PlainText );
+		test_result_->hide();
 		test_layout->addWidget( test_result_ );
 		layout->addWidget( test_box );
 
@@ -516,9 +515,8 @@ namespace lexiglance::gui
 		outer->addWidget( scroll_ );
 
 		// The capture tile points at the health report; following that brings it into view rather than opening a page.
-		capture_value_->setTextInteractionFlags( Qt::LinksAccessibleByMouse | Qt::TextSelectableByMouse );
-		connect( capture_value_, &QLabel::linkActivated, this, [this]( const QString& ) {
-			scroll_->ensureWidgetVisible( health_box_ );
+		connect( capture_caption_, &QLabel::linkActivated, this, [this]( const QString& ) {
+			motion::reveal( scroll_, health_box_ );
 			check_->setFocus( Qt::MouseFocusReason );
 			// An empty list under it would make the click look like it did nothing.
 			if ( checks_.empty() )
@@ -580,10 +578,14 @@ namespace lexiglance::gui
 		const auto show = [this] {
 			// Delay so the pointer can be moved away from the button and the popup lands next to it.
 			test_result_->setText( tr( "The popup appears at the mouse pointer…" ) );
+			test_result_->show();
 			QTimer::singleShot( 250, this, [this] {
 				json::Writer params;
 				params.beginObject().field( "text", ss( test_text_->text() ) ).endObject();
-				client().call( "popup.show", params.take(), [this]( const json::Value*, const QString& error ) { test_result_->setText( error ); } );
+				client().call( "popup.show", params.take(), [this]( const json::Value*, const QString& error ) {
+					test_result_->setText( error );
+					test_result_->setVisible( !error.isEmpty() );
+				} );
 			} );
 		};
 		connect( show_test, &QPushButton::clicked, this, show );
@@ -613,7 +615,7 @@ namespace lexiglance::gui
 		client().onConnection( [this]( bool connected ) {
 			if ( !connected && !restarting_ )
 			{
-				showState( state_, "⏻  " + tr( "Not running" ), QStringLiteral( "#4a4c52" ), QStringLiteral( "#e4e5e8" ) );
+				state_->setText( coloured( grey, tr( "Not running" ) ) );
 				details_->setText( tr( "Lexiglance isn't running, so nothing is looked up. Start it with the Start button here or in the status bar." ) );
 				QTimer::singleShot( 2500, this, [this] {
 					if ( !client().connected() && !restarting_ )
@@ -675,14 +677,7 @@ namespace lexiglance::gui
 			return;
 		}
 		paused_ = status["paused"].asBool();
-		if ( paused_ )
-		{
-			showState( state_, "⏸  " + tr( "Paused" ), QStringLiteral( "#5a4320" ), QStringLiteral( "#ffd79a" ) );
-		}
-		else
-		{
-			showState( state_, "●  " + tr( "Scanning" ), QStringLiteral( "#2f5f3a" ), QStringLiteral( "#bff0c8" ) );
-		}
+		state_->setText( paused_ ? coloured( amber, tr( "Paused" ) ) : coloured( green, tr( "Scanning" ) ) );
 		pause_->setText( paused_ ? tr( "Resume scanning" ) : tr( "Pause scanning" ) );
 		pause_->setProperty( "primary", paused_ );
 		pause_->style()->unpolish( pause_ );
@@ -692,10 +687,13 @@ namespace lexiglance::gui
 		dictionaries_value_->setText( QString::number( status["dictionaries"].asInt() ) );
 		lookups_value_->setText( QLocale().toString( static_cast<qlonglong>( lookups ) ) );
 		speed_value_->setText( lookups > 0 ? QStringLiteral( "%1 µs" ).arg( status["average_lookup_us"].asDouble(), 0, 'f', 1 ) : QStringLiteral( "–" ) );
-		// The reason is in the health report; from here it is a line pointing there rather than the whole explanation.
-		const QString capture = captureLines( qs( json::bothIn( status, "capture" ) ) );
-		const bool    ailing  = !status["capture_problem"].asString().empty();
-		capture_value_->setText( ailing ? capture + QStringLiteral( "<br><a href=\"health\">%1</a>" ).arg( tr( "See Health" ) ) : capture );
+		// "at-spi + OCR (PaddleOCR: Japanese)": what it is made of can be a long list, which has room under the tiles.
+		const QString capture = qs( json::bothIn( status, "capture" ) );
+		const auto    made_of = capture.indexOf( QStringLiteral( " (" ) );
+		capture_value_->setText( capture.left( made_of ).toHtmlEscaped() );
+		// The reason is in the health report; from here it is a link there rather than the whole explanation.
+		const bool ailing = !status["capture_problem"].asString().empty();
+		capture_caption_->setText( ailing ? QStringLiteral( "%1 · <a href=\"health\">%2</a>" ).arg( tr( "Text capture" ), tr( "See Health" ) ) : tr( "Text capture" ) );
 		const bool  elevated = status["administrator"].asBool();
 		QStringList running{ tr( "Version %1" ).arg( qs( status["version"].asString() ) ), tr( "process %1" ).arg( status["pid"].asInt() ) };
 		if ( elevated )
@@ -703,6 +701,10 @@ namespace lexiglance::gui
 			running << tr( "as administrator" );
 		}
 		running << qs( status["backend"].asString() ) << tr( "scale %1×" ).arg( status["scale"].asDouble(), 0, 'g', 3 );
+		if ( made_of >= 0 && capture.endsWith( QLatin1Char( ')' ) ) )
+		{
+			running << capture.sliced( made_of + 2 ).chopped( 1 );
+		}
 		details_->setText( running.join( QStringLiteral( " · " ) ) );
 		// Daemons before 1.3.4 do not say.
 		if ( administrator_ != nullptr && !administrator_busy_ && status["run_as_administrator"].isBool() )
@@ -989,6 +991,10 @@ namespace lexiglance::gui
 		{
 			client().call( "scan.pause", R"({"paused":false})", [recheck]( const json::Value*, const QString& ) { recheck(); } );
 		}
+		else if ( action == QStringLiteral( "quit-others" ) )
+		{
+			quitOthers();
+		}
 		else if ( action == QStringLiteral( "enable-ocr" ) )
 		{
 			settings().config().scan.ocr = config::OcrMode::Fallback;
@@ -1015,7 +1021,7 @@ namespace lexiglance::gui
 		}
 		else if ( action == QStringLiteral( "run-as-administrator" ) && administrator_ != nullptr )
 		{
-			scroll_->ensureWidgetVisible( administrator_ );
+			motion::reveal( scroll_, administrator_ );
 			// Set up already, but not running so: set up again.
 			if ( administrator_->isChecked() )
 			{
@@ -1074,6 +1080,10 @@ namespace lexiglance::gui
 		if ( actions.contains( QStringLiteral( "resume" ) ) )
 		{
 			client().call( "scan.pause", R"({"paused":false})" );
+		}
+		if ( actions.contains( QStringLiteral( "quit-others" ) ) )
+		{
+			quitOthers();
 		}
 		// Installing the runtime ends in a restart of its own, which is what anything else that asked for one wanted.
 		if ( actions.contains( QStringLiteral( "install-vcredist" ) ) )
@@ -1186,6 +1196,41 @@ namespace lexiglance::gui
 		);
 	}
 
+	void OverviewPage::quitOthers()
+	{
+		const auto own = client().connected() ? client().daemonPid() : 0;
+		if ( own == 0 )
+		{
+			return;
+		}
+		// Listed now, so that a restart of this copy's daemon meanwhile is not taken for another one. The settings windows
+		// go first, as an open one can start its daemon again.
+		std::vector<std::pair<std::string_view, int>> others;
+		for ( const std::string_view name : { "lexiglance", "lexiglanced" } )
+		{
+			for ( const int pid : process::othersNamed( name ) )
+			{
+				if ( pid != own )
+				{
+					others.emplace_back( name, pid );
+				}
+			}
+		}
+		auto* worker = QThread::create( [others = std::move( others )] {
+			for ( const auto& [name, pid] : others )
+			{
+				// Time to finish what it writes.
+				if ( !process::terminate( pid, name, std::chrono::seconds( 8 ) ) )
+				{
+					log::warn( "health: cannot end the other copy {} (pid {})", name, pid );
+				}
+			}
+		} );
+		connect( worker, &QThread::finished, worker, &QObject::deleteLater );
+		connect( worker, &QThread::finished, this, [this] { checkHealth( true ); } );
+		worker->start();
+	}
+
 	void OverviewPage::restart()
 	{
 		if ( restarting_ )
@@ -1196,7 +1241,7 @@ namespace lexiglance::gui
 		restart_from_    = client().connected() ? client().daemonPid() : 0;
 		restart_started_ = QDateTime::currentMSecsSinceEpoch();
 		restart_->setEnabled( false );
-		showState( state_, "⟳  " + tr( "Restarting…" ), QStringLiteral( "#5a4320" ), QStringLiteral( "#ffd79a" ) );
+		state_->setText( coloured( amber, tr( "Restarting…" ) ) );
 		details_->setText( tr( "Restarting: a new Lexiglance is taking over from the running one." ) );
 		if ( !client().startDaemon( true ) )
 		{
@@ -1225,7 +1270,7 @@ namespace lexiglance::gui
 			QTimer::singleShot( 800, this, [this] { checkHealth( true ); } );
 			return;
 		}
-		showState( state_, "✕  " + tr( "Restart failed" ), QStringLiteral( "#5c2b2b" ), QStringLiteral( "#ffb3b3" ) );
+		state_->setText( coloured( red, tr( "Restart failed" ) ) );
 		showChecks( localChecks() );
 	}
 

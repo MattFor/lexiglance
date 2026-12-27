@@ -177,7 +177,8 @@ namespace lexiglance::daemon
 					{ .id     = "instances",
 					  .title  = both( "Other copies of Lexiglance" ),
 					  .status = Severity::Warning,
-					  .detail = both( "Other copies of Lexiglance running: {} (pid {}). Each has its own settings and popups. Quit those not in use.", others.size(), joined( others, ", " ) ) }
+					  .detail = both( "Other copies of Lexiglance running: {} (pid {}). Each has its own settings and popups. Quit those not in use.", others.size(), joined( others, ", " ) ),
+					  .fix    = "quit-others" }
 			);
 		}
 

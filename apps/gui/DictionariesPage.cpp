@@ -1,6 +1,7 @@
 #include "DictionariesPage.h"
 
 #include "DaemonClient.h"
+#include "Icons.h"
 #include "LanguageOverlay.h"
 #include "Settings.h"
 
@@ -172,10 +173,10 @@ namespace lexiglance::gui
 		details_( new QTextBrowser() ),
 		progress_( new QProgressBar() ),
 		activity_( new QLabel() ),
-		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), tr( "Remove" ) ) ),
-		up_( new QPushButton( QIcon::fromTheme( QStringLiteral( "go-up" ) ), QString() ) ),
-		down_( new QPushButton( QIcon::fromTheme( QStringLiteral( "go-down" ) ), QString() ) ),
-		sort_( new QPushButton( QIcon::fromTheme( QStringLiteral( "view-sort-ascending" ) ), tr( "Sort automatically…" ) ) )
+		remove_( new QPushButton( icon( Icon::Remove ), tr( "Remove" ) ) ),
+		up_( new QPushButton( icon( Icon::Up ), QString() ) ),
+		down_( new QPushButton( icon( Icon::Down ), QString() ) ),
+		sort_( new QPushButton( icon( Icon::Sort ), tr( "Sort automatically…" ) ) )
 	{
 		auto* layout = new QVBoxLayout( this );
 		layout->setContentsMargins( 24, 20, 24, 20 );
@@ -186,9 +187,9 @@ namespace lexiglance::gui
 		layout->addWidget( intro );
 
 		auto* toolbar     = new QHBoxLayout();
-		auto* recommended = new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), tr( "Get recommended dictionaries…" ) );
-		auto* import      = new QPushButton( QIcon::fromTheme( QStringLiteral( "document-open" ) ), tr( "Import from file…" ) );
-		auto* updates     = new QPushButton( QIcon::fromTheme( QStringLiteral( "view-refresh" ) ), tr( "Check for updates" ) );
+		auto* recommended = new QPushButton( icon( Icon::Download ), tr( "Get recommended dictionaries…" ) );
+		auto* import      = new QPushButton( icon( Icon::Open ), tr( "Import from file…" ) );
+		auto* updates     = new QPushButton( icon( Icon::Refresh ), tr( "Check for updates" ) );
 		up_->setToolTip( tr( "Move up" ) );
 		down_->setToolTip( tr( "Move down" ) );
 		toolbar->addWidget( recommended );

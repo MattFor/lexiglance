@@ -1,6 +1,7 @@
 #include "OcrGroup.h"
 
 #include "DaemonClient.h"
+#include "Icons.h"
 #include "OcrInstall.h"
 #include "Settings.h"
 #include "VcRedist.h"
@@ -134,8 +135,8 @@ namespace lexiglance::gui
 		remove_( new QPushButton( tr( "Remove" ) ) ),
 		windows_( new QPlainTextEdit() ),
 		status_( new QLabel() ),
-		download_( new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), QString() ) ),
-		runtime_( new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), tr( "Install the Visual C++ Redistributable" ) ) ),
+		download_( new QPushButton( icon( Icon::Download ), QString() ) ),
+		runtime_( new QPushButton( icon( Icon::Download ), tr( "Install the Visual C++ Redistributable" ) ) ),
 		progress_( new QProgressBar() )
 	{
 		auto* layout = new QVBoxLayout( this );

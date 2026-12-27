@@ -1,6 +1,7 @@
 #include "TranslationPage.h"
 
 #include "DaemonClient.h"
+#include "Icons.h"
 #include "Settings.h"
 
 #include <lexiglance/config/Keys.h>
@@ -99,9 +100,9 @@ namespace lexiglance::gui
 		precision_( new QComboBox() ),
 		table_( new QTreeWidget() ),
 		details_( new QTextBrowser() ),
-		download_( new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), QString() ) ),
-		again_( new QPushButton( QIcon::fromTheme( QStringLiteral( "view-refresh" ) ), tr( "Download again" ) ) ),
-		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), tr( "Remove" ) ) ),
+		download_( new QPushButton( icon( Icon::Download, Qt::white ), QString() ) ),
+		again_( new QPushButton( icon( Icon::Refresh ), tr( "Download again" ) ) ),
+		remove_( new QPushButton( icon( Icon::Remove ), tr( "Remove" ) ) ),
 		activity_( new QLabel() ),
 		progress_( new QProgressBar() ),
 		test_text_( new QLineEdit() ),
@@ -191,6 +192,7 @@ namespace lexiglance::gui
 		test_layout->addLayout( test_row );
 		test_result_->setWordWrap( true );
 		test_result_->setTextInteractionFlags( Qt::TextSelectableByMouse );
+		test_result_->hide();
 		test_layout->addWidget( test_result_ );
 		layout->addWidget( test_box );
 		layout->addWidget( models_box, 1 );
@@ -714,6 +716,7 @@ namespace lexiglance::gui
 		params.endObject();
 		test_button_->setEnabled( false );
 		test_result_->setText( tr( "Translating…" ) );
+		test_result_->show();
 		const auto started = std::chrono::steady_clock::now();
 		client().call(
 				"translate",

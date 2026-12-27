@@ -52,6 +52,8 @@ namespace lexiglance::gui
 		// Downloads translation models, then runs `then`.
 		void downloadTranslation( std::vector<translation_install::Wanted> models, std::function<void()> then );
 		void restart();
+		// Ends the settings windows and daemons of every other copy of Lexiglance that this user runs.
+		void quitOthers();
 		void finishRestart( bool ok, const QString& message );
 		void setTrigger( bool held );
 		// Windows: Run as administrator set up (Windows asks) or removed, and the daemon started again to match.
@@ -70,6 +72,7 @@ namespace lexiglance::gui
 		QLabel*       lookups_value_;
 		QLabel*       speed_value_;
 		QLabel*       capture_value_;
+		QLabel*       capture_caption_;
 		QPushButton*  check_;
 		QPushButton*  fix_all_;
 		QPushButton*  reset_all_;

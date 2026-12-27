@@ -6,6 +6,7 @@
 #include "DesktopEntry.h"
 #include "DictionariesPage.h"
 #include "InterfaceLanguage.h"
+#include "Motion.h"
 #include "OverviewPage.h"
 #include "ScanningPage.h"
 #include "SearchPage.h"
@@ -29,6 +30,7 @@
 #include <QCloseEvent>
 #include <QDragEnterEvent>
 #include <QDropEvent>
+#include <QFontComboBox>
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QMimeData>
@@ -37,6 +39,7 @@
 #include <QProcess>
 #include <QScrollBar>
 #include <QStatusBar>
+#include <QStyledItemDelegate>
 #include <QStyleHints>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -60,9 +63,11 @@ namespace lexiglance::gui
 		// The look on top of the palette: groups as cards, rounded fields, one accent colour for what matters.
 		QString applicationStyle( bool dark )
 		{
-			const QString card    = dark ? QStringLiteral( "#2b2c31" ) : QStringLiteral( "#ffffff" );
-			const QString field   = dark ? QStringLiteral( "#1c1d20" ) : QStringLiteral( "#ffffff" );
-			const QString border  = dark ? QStringLiteral( "#3a3c42" ) : QStringLiteral( "#d6d9de" );
+			const QString card   = dark ? QStringLiteral( "#2b2c31" ) : QStringLiteral( "#ffffff" );
+			const QString field  = dark ? QStringLiteral( "#1c1d20" ) : QStringLiteral( "#ffffff" );
+			const QString border = dark ? QStringLiteral( "#3a3c42" ) : QStringLiteral( "#d6d9de" );
+			// Of what is only its border, such as an empty tick box.
+			const QString outline = dark ? QStringLiteral( "#5f626a" ) : QStringLiteral( "#a9adb5" );
 			const QString hover   = dark ? QStringLiteral( "#34363b" ) : QStringLiteral( "#e6e8ec" );
 			const QString text    = dark ? QStringLiteral( "#dddee1" ) : QStringLiteral( "#1d1e21" );
 			const QString muted   = dark ? QStringLiteral( "#8a8c92" ) : QStringLiteral( "#6b6f76" );
@@ -70,38 +75,44 @@ namespace lexiglance::gui
 			const QString accent  = QStringLiteral( "#3578d2" );
 			return QStringLiteral( R"(
 QGroupBox { background: %1; border: 1px solid %3; border-radius: 10px; margin-top: 1.6em; padding: 10px 12px 12px 12px; }
-QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 4px; padding: 2px 2px 0 2px; color: %5; font-weight: 600; }
-QPushButton { background: %4; border: 1px solid %3; border-radius: 6px; padding: 5px 14px; }
-QPushButton:hover { border-color: %8; }
+QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; padding: 2px 2px 0 2px; color: %5; font-weight: 600; }
+QPushButton, QToolButton { background: %4; border: 1px solid %3; border-radius: 6px; padding: 5px 14px; }
+QToolButton { padding: 4px; }
+QToolButton#menuButton { padding: 4px 17px; }
+QToolButton#menuButton::menu-indicator { image: url(:/lexiglance/down.png); width: 10px; height: 10px; subcontrol-origin: border; subcontrol-position: center right; right: 6px; }
+QPushButton:hover, QToolButton:hover { border-color: %8; }
 QPushButton:pressed { background: %3; }
-QPushButton:disabled { color: %6; }
+QPushButton:disabled, QToolButton:disabled { color: %6; }
 QPushButton[primary="true"] { background: %8; border-color: %8; color: #ffffff; }
 QPushButton[primary="true"]:disabled { background: %4; border-color: %3; color: %6; }
-QPushButton[pill="true"] { border-radius: 10px; padding: 3px 12px; }
+QPushButton[pill="true"] { padding: 3px 12px; }
 QPushButton[pill="true"]:checked { background: %8; border-color: %8; color: #ffffff; }
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QPlainTextEdit, QTextBrowser, QTreeWidget, QTableWidget { background: %2; border: 1px solid %3; border-radius: 6px; padding: 3px 6px; selection-background-color: %8; }
 QLineEdit:focus, QSpinBox:focus, QComboBox:focus, QPlainTextEdit:focus { border-color: %8; }
 QHeaderView::section { background: %1; border: none; border-bottom: 1px solid %3; padding: 4px 6px; color: %6; }
-QCheckBox::indicator, QTreeView::indicator { width: 15px; height: 15px; border: 1px solid %3; border-radius: 4px; background: %2; }
+QCheckBox::indicator, QTreeView::indicator { width: 15px; height: 15px; border: 1px solid %9; border-radius: 4px; background: %2; }
 QCheckBox::indicator:checked, QTreeView::indicator:checked { background: %8; border-color: %8; image: url(:/lexiglance/check.png); }
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button { subcontrol-origin: border; width: 18px; border: none; background: transparent; }
 QAbstractSpinBox::up-button { subcontrol-position: top right; }
 QAbstractSpinBox::down-button { subcontrol-position: bottom right; }
 QAbstractSpinBox::up-arrow { image: url(:/lexiglance/up.png); width: 10px; height: 10px; }
 QAbstractSpinBox::down-arrow { image: url(:/lexiglance/down.png); width: 10px; height: 10px; }
+QComboBox { combobox-popup: 0; }
+QComboBox QAbstractItemView { background: %2; border: 1px solid %9; border-radius: 0; padding: 3px; outline: none; selection-background-color: %8; selection-color: #ffffff; }
+QComboBox QAbstractItemView::item { padding: 4px 7px; border-radius: 4px; }
+QComboBox QAbstractItemView::item:selected { background: %8; color: #ffffff; }
 QComboBox::drop-down { border: none; width: 22px; }
 QComboBox::down-arrow { image: url(:/lexiglance/down.png); width: 10px; height: 10px; }
 QWidget#sidebar { background: %7; }
 QPushButton#sidebarButton { background: transparent; border: none; border-radius: 7px; margin: 0 8px; padding: 8px 10px 8px 14px; text-align: left; }
 QPushButton#sidebarButton:hover { background: %4; }
-QPushButton#donateButton { background: #d6457a; border: none; border-radius: 16px; color: #ffffff; font-weight: 600; padding: 8px 20px; }
+QPushButton#donateButton { background: #d6457a; border: none; border-radius: 6px; color: #ffffff; font-weight: 600; padding: 8px 20px; }
 QPushButton#donateButton:hover { background: #e65d8f; }
 QPushButton#donateButton:pressed { background: #b93a69; }
 QFrame#helpCard { background: %1; border: 1px solid %3; border-radius: 14px; }
-QListWidget#navigation { background: %7; border: none; padding: 8px; }
-QListWidget#navigation::item { padding: 6px 10px; border-radius: 7px; margin: 1px 0; }
-QListWidget#navigation::item:hover { background: %4; }
-QListWidget#navigation::item:selected { background: %4; color: %5; border-left: 3px solid %8; }
+QListWidget#navigation { background: transparent; border: none; padding: 8px; outline: none; }
+QListWidget#navigation::item { padding: 6px 10px; }
+QListWidget#navigation::item:selected { background: transparent; color: %5; }
 QFrame#tile { background: %2; border: 1px solid %3; border-radius: 8px; }
 QFrame#healthRow { background: %2; border: 1px solid %3; border-radius: 8px; }
 QLabel#tileValue { font-size: 17px; font-weight: 600; }
@@ -114,7 +125,7 @@ QStatusBar { background: %7; border-top: 1px solid %3; }
 QStatusBar::item { border: none; }
 QStatusBar QLabel { padding: 3px 8px; color: %6; }
 )" )
-			        .arg( card, field, border, hover, text, muted, sidebar, accent );
+			        .arg( card, field, border, hover, text, muted, sidebar, accent, outline );
 		}
 
 	} // namespace
@@ -174,6 +185,11 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 				}
 				if ( event->type() == QEvent::Polish )
 				{
+					// The delegate a drop-down comes with ignores the style sheet's room around an entry.
+					if ( auto* box = qobject_cast<QComboBox*>( widget ); box != nullptr && qobject_cast<QFontComboBox*>( box ) == nullptr && qobject_cast<QStyledItemDelegate*>( box->itemDelegate() ) == nullptr )
+					{
+						box->setItemDelegate( new QStyledItemDelegate( box ) );
+					}
 					// No focus from the wheel itself.
 					widget->setFocusPolicy( Qt::StrongFocus );
 					return false;
@@ -193,7 +209,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 	MainWindow::MainWindow() :
 		client_( new DaemonClient( this ) ),
 		settings_( std::make_unique<Settings>( *client_ ) ),
-		navigation_( new QListWidget() ),
+		navigation_( new motion::Navigation() ),
 		pages_( new QStackedWidget() ),
 		recent_timer_( new QTimer( this ) ),
 		connection_( new QLabel() ),
@@ -201,6 +217,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		start_button_( new QPushButton( tr( "Start Lexiglance" ) ) )
 	{
 		qApp->installEventFilter( new WheelGuard( this ) );
+		motion::install( this );
 		static const bool accessible = ( QAccessible::installFactory( accessibleWindow ), true );
 		( void )accessible;
 		start_button_->setProperty( "primary", true );
@@ -212,8 +229,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		setWindowIcon( QIcon::fromTheme( QStringLiteral( "lexiglance" ), own ) );
 		resize( 1080, 720 );
 
-		// Always, as it also brings in the bundled icons (the release AppImage is built with Qt 6.4, which cannot tell the
-		// desktop's colour scheme: light until the daemon says otherwise).
+		// Qt before 6.5 cannot tell the desktop's colour scheme: light until the daemon says otherwise.
 #if QT_VERSION >= QT_VERSION_CHECK( 6, 5, 0 )
 		const auto scheme    = QGuiApplication::styleHints()->colorScheme();
 		palette_from_daemon_ = scheme == Qt::ColorScheme::Unknown;
@@ -237,7 +253,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		sidebar_layout->setContentsMargins( 0, 0, 0, 10 );
 		sidebar_layout->setSpacing( 0 );
 		sidebar_layout->addWidget( navigation_, 1 );
-		auto* help = new QPushButton( QIcon::fromTheme( QStringLiteral( "help-contents" ) ), tr( "Help" ) );
+		auto* help = new QPushButton( icon( Icon::Help ), tr( "Help" ) );
 		help->setObjectName( QStringLiteral( "sidebarButton" ) );
 		help->setIconSize( QSize( 20, 20 ) );
 		help->setToolTip( tr( "What Lexiglance can do and where to find it" ) );
@@ -262,21 +278,19 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 				this
 		);
 		const Context context = this->context();
-		addPage( new OverviewPage( context ), tr( "Overview" ), QStringLiteral( "dialog-information" ) );
+		addPage( new OverviewPage( context ), tr( "Overview" ), Icon::Overview );
 		dictionaries_page_ = new DictionariesPage( context );
 		search_page_       = new SearchPage( context );
-		addPage( dictionaries_page_, tr( "Dictionaries" ), QStringLiteral( "accessories-dictionary" ) );
-		addPage( new ScanningPage( context ), tr( "Scanning" ), QStringLiteral( "input-keyboard" ) );
-		addPage( new TranslationPage( context ), tr( "Translation" ), QStringLiteral( "preferences-desktop-locale" ) );
-		addPage( new AppearancePage( context ), tr( "Appearance" ), QStringLiteral( "preferences-desktop-theme" ) );
-		addPage( search_page_, tr( "Search" ), QStringLiteral( "edit-find" ) );
-		addPage( new AnkiPage( context ), QStringLiteral( "Anki" ), QStringLiteral( "document-send" ) );
-		addPage( new StatisticsPage( context ), tr( "Statistics" ), QStringLiteral( "office-chart-bar" ) );
-		addPage( new AboutPage( context ), tr( "About" ), QStringLiteral( "help-about" ) );
+		addPage( dictionaries_page_, tr( "Dictionaries" ), Icon::Dictionaries );
+		addPage( new ScanningPage( context ), tr( "Scanning" ), Icon::Scanning );
+		addPage( new TranslationPage( context ), tr( "Translation" ), Icon::Translation );
+		addPage( new AppearancePage( context ), tr( "Appearance" ), Icon::Appearance );
+		addPage( search_page_, tr( "Search" ), Icon::Search );
+		addPage( new AnkiPage( context ), QStringLiteral( "Anki" ), Icon::Anki );
+		addPage( new StatisticsPage( context ), tr( "Statistics" ), Icon::Statistics );
+		addPage( new AboutPage( context ), tr( "About" ), Icon::About );
 		developer_ = new DeveloperPage( context, { .show_setup = [this] { showSetup( 0, true ); }, .show_changes = [this]( const QString& changed ) { showChanges( changed ); } } );
-		addPage( developer_, tr( "Developer" ), QStringLiteral( "applications-development" ) );
-		// The bundled icons have none for it; the desktop's theme may.
-		navigation_->item( navigation_->count() - 1 )->setIcon( QIcon::fromTheme( QStringLiteral( "applications-development" ), QIcon::fromTheme( QStringLiteral( "network-connect" ) ) ) );
+		addPage( developer_, tr( "Developer" ), Icon::Developer );
 		navigation_->item( navigation_->count() - 1 )->setHidden( true );
 		// Until the first config.get, an edit would land on a default config and be pushed over the saved one.
 		for ( Page* page : page_list_ )
@@ -285,6 +299,8 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		}
 
 		connect( navigation_, &QListWidget::currentRowChanged, this, [this]( int row ) {
+			const int     travel = row > pages_->currentIndex() ? 12 : -12;
+			const QPixmap before = motion::picture( pages_ );
 			pages_->setCurrentIndex( row );
 			if ( row >= 0 && static_cast<std::size_t>( row ) < page_list_.size() )
 			{
@@ -294,6 +310,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 					refreshRecent();
 				}
 			}
+			motion::crossFade( pages_, before, travel );
 		} );
 		navigation_->setCurrentRow( 0 );
 
@@ -408,11 +425,11 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		}
 	}
 
-	void MainWindow::addPage( Page* page, const QString& title, const QString& icon )
+	void MainWindow::addPage( Page* page, const QString& title, Icon picture )
 	{
 		page_list_.push_back( page );
 		pages_->addWidget( page );
-		auto* item = new QListWidgetItem( QIcon::fromTheme( icon ), title );
+		auto* item = new QListWidgetItem( icon( picture ), title );
 		item->setSizeHint( QSize( 0, 38 ) );
 		navigation_->addItem( item );
 	}
@@ -936,26 +953,6 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 	void MainWindow::applyPalette( bool dark )
 	{
 		dark_ = dark;
-		// The desktop's own (colourful) icons; the bundled Breeze icons, light or dark with the palette, fill in what its
-		// theme lacks, and stand in on desktops without one.
-		static const QString desktop_theme = QIcon::themeName();
-		if ( !QIcon::themeSearchPaths().contains( QStringLiteral( ":/icons" ) ) )
-		{
-			QIcon::setThemeSearchPaths( QStringList( QStringLiteral( ":/icons" ) ) + QIcon::themeSearchPaths() );
-		}
-		const QString bundled = dark ? QStringLiteral( "lexiglance-dark" ) : QStringLiteral( "lexiglance" );
-		if ( desktop_theme.isEmpty() || desktop_theme == QStringLiteral( "hicolor" ) )
-		{
-			QIcon::setThemeName( bundled );
-		}
-		else
-		{
-			QIcon::setThemeName( desktop_theme );
-			QIcon::setFallbackThemeName( bundled );
-		}
-		// Every icon is looked up again: Qt before 6.5 (the AppImage's 6.4) keeps what it found in the fallback theme before,
-		// so the Statistics icon, which only the bundled theme has, stayed the light theme's dark one on a dark window.
-		QIcon::setThemeSearchPaths( QIcon::themeSearchPaths() );
 		QPalette palette;
 		if ( dark )
 		{
@@ -975,8 +972,6 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 			palette.setColor( QPalette::ButtonText, text );
 			palette.setColor( QPalette::BrightText, QColor( 255, 90, 90 ) );
 			palette.setColor( QPalette::Link, QColor( 110, 170, 255 ) );
-			palette.setColor( QPalette::Highlight, QColor( 53, 120, 210 ) );
-			palette.setColor( QPalette::HighlightedText, Qt::white );
 			palette.setColor( QPalette::Mid, QColor( 60, 62, 66 ) );
 			palette.setColor( QPalette::Dark, QColor( 24, 25, 27 ) );
 			palette.setColor( QPalette::Disabled, QPalette::Text, QColor( 120, 122, 128 ) );
@@ -993,8 +988,20 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 			// Also of an explanation with a link or bold text.
 			palette.setColor( QPalette::Disabled, QPalette::Text, QColor( 120, 122, 128 ) );
 		}
+		// The accent of applicationStyle().
+		palette.setColor( QPalette::Highlight, QColor( 53, 120, 210 ) );
+		palette.setColor( QPalette::HighlightedText, Qt::white );
 		QApplication::setPalette( palette );
 		qApp->setStyleSheet( applicationStyle( dark ) );
+		// A link keeps the colour of the palette its text was set in.
+		for ( QLabel* label : findChildren<QLabel*>() )
+		{
+			if ( const QString text = label->text(); text.contains( QStringLiteral( "<a " ) ) )
+			{
+				label->clear();
+				label->setText( text );
+			}
+		}
 	}
 
 } // namespace lexiglance::gui

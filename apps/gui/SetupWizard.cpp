@@ -1,7 +1,9 @@
 #include "SetupWizard.h"
 
 #include "DaemonClient.h"
+#include "Icons.h"
 #include "InterfaceLanguage.h"
+#include "Motion.h"
 #include "OcrInstall.h"
 #include "Settings.h"
 #include "TranslationInstall.h"
@@ -89,17 +91,13 @@ namespace lexiglance::gui
 			return QStringLiteral( "<b>%1</b><br>%2" ).arg( title.toHtmlEscaped(), text.toHtmlEscaped() );
 		}
 
-		QWidget* feature( const QString& icon, QLabel* words )
+		QWidget* feature( Icon picture, QLabel* words )
 		{
 			auto* row    = new QWidget();
 			auto* layout = new QHBoxLayout( row );
 			layout->setContentsMargins( 0, 0, 0, 0 );
 			layout->setSpacing( 14 );
-			auto* picture = new QLabel();
-			picture->setPixmap( QIcon::fromTheme( icon ).pixmap( 26, 26 ) );
-			picture->setAlignment( Qt::AlignTop | Qt::AlignHCenter );
-			picture->setFixedWidth( 30 );
-			layout->addWidget( picture );
+			layout->addWidget( iconLabel( picture, 26 ), 0, Qt::AlignTop );
 			words->setTextFormat( Qt::RichText );
 			words->setWordWrap( true );
 			layout->addWidget( words, 1 );
@@ -292,10 +290,10 @@ namespace lexiglance::gui
 		auto* features = new QVBoxLayout();
 		features->setContentsMargins( 20, 14, 20, 4 );
 		features->setSpacing( 12 );
-		features->addWidget( feature( QStringLiteral( "edit-find" ), new QLabel( featureText( tr( "Point at a word" ), tr( "Hold a key over text anywhere: a browser, a chat, a game, a video. A popup shows what it means." ) ) ) ) );
-		features->addWidget( feature( QStringLiteral( "preferences-desktop-locale" ), new QLabel( featureText( tr( "Translate a sentence" ), tr( "Hold one more key to see the whole sentence in English, translated on this computer." ) ) ) ) );
-		features->addWidget( feature( QStringLiteral( "accessories-dictionary" ), offered_ ) );
-		features->addWidget( feature( QStringLiteral( "document-send" ), new QLabel( featureText( tr( "Make Anki cards" ), tr( "Send a word to Anki with the sentence it came from." ) ) ) ) );
+		features->addWidget( feature( Icon::Search, new QLabel( featureText( tr( "Point at a word" ), tr( "Hold a key over text anywhere: a browser, a chat, a game, a video. A popup shows what it means." ) ) ) ) );
+		features->addWidget( feature( Icon::Translation, new QLabel( featureText( tr( "Translate a sentence" ), tr( "Hold one more key to see the whole sentence in English, translated on this computer." ) ) ) ) );
+		features->addWidget( feature( Icon::Dictionaries, offered_ ) );
+		features->addWidget( feature( Icon::Anki, new QLabel( featureText( tr( "Make Anki cards" ), tr( "Send a word to Anki with the sentence it came from." ) ) ) ) );
 		welcome_layout->addLayout( features );
 
 		welcome_layout->addStretch( 1 );
@@ -647,9 +645,11 @@ namespace lexiglance::gui
 			countdown->start( 250 );
 			tick();
 		}
+		const QPixmap before = motion::picture( parentWidget() );
 		place();
 		show();
 		raise();
+		motion::crossFade( parentWidget(), before );
 		if ( QPushButton* button = primaryButton(); button != nullptr && !locked() )
 		{
 			button->setFocus();
@@ -792,8 +792,11 @@ namespace lexiglance::gui
 
 	void SetupWizard::showPage( Page page )
 	{
+		// Of the whole window: a picture of the card alone has nothing behind it.
+		const QPixmap before = isVisible() ? motion::picture( parentWidget() ) : QPixmap();
 		pages_->setCurrentIndex( static_cast<int>( page ) );
 		place();
+		motion::crossFade( parentWidget(), before );
 		if ( QPushButton* button = primaryButton(); button != nullptr && isVisible() )
 		{
 			button->setFocus();

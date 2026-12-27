@@ -1,6 +1,7 @@
 #include "LanguageModelGroup.h"
 
 #include "DaemonClient.h"
+#include "Icons.h"
 #include "Settings.h"
 #include "TranslationInstall.h"
 #include "VcRedist.h"
@@ -94,8 +95,8 @@ namespace lexiglance::gui
 		about_( new QLabel() ),
 		rows_( new QStackedWidget() ),
 		file_( new QComboBox() ),
-		download_( new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), QString() ) ),
-		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), tr( "Remove" ) ) ),
+		download_( new QPushButton( icon( Icon::Download, Qt::white ), QString() ) ),
+		remove_( new QPushButton( icon( Icon::Remove ), tr( "Remove" ) ) ),
 		progress_( new QProgressBar() ),
 		url_( new QLineEdit() ),
 		model_( new QComboBox() ),

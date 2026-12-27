@@ -49,9 +49,8 @@ namespace lexiglance::gui
 			const char* url;
 		};
 
-		constexpr std::array<Component, 15> components{ {
+		constexpr std::array<Component, 14> components{ {
 				{ .name = "Qt", .use = QT_TR_NOOP( "the settings window" ), .licence = "LGPL 3.0", .url = "https://www.qt.io" },
-				{ .name = "Breeze icons", .use = QT_TR_NOOP( "the icons in this window" ), .licence = "LGPL 3.0", .url = "https://invent.kde.org/frameworks/breeze-icons" },
 				{ .name = "Cairo", .use = QT_TR_NOOP( "drawing the popup" ), .licence = QT_TR_NOOP( "LGPL 2.1 or MPL 1.1" ), .url = "https://cairographics.org" },
 				{ .name = "Pango, HarfBuzz, FriBidi, GLib", .use = QT_TR_NOOP( "laying out text" ), .licence = "LGPL 2.1, MIT", .url = "https://pango.gnome.org" },
 				{ .name = "libcurl", .use = QT_TR_NOOP( "pronunciations and AnkiConnect" ), .licence = QT_TR_NOOP( "curl licence" ), .url = "https://curl.se" },
@@ -146,7 +145,7 @@ namespace lexiglance::gui
 		tagline->setWordWrap( true );
 		identity->addWidget( tagline );
 		// The version is a link of its own, looking like the rest: seven clicks on it offer developer mode.
-		const QString number = QStringLiteral( "<a href=\"lexiglance:version\" style=\"color: %1; text-decoration: none\">%2</a>" ).arg( palette().color( QPalette::WindowText ).name(), qs( version ) );
+		const QString number = QStringLiteral( "<a href=\"lexiglance:version\" style=\"color: palette(window-text); text-decoration: none\">%1</a>" ).arg( qs( version ) );
 		auto*         byline = new QLabel( tr( "Version %1 · %2 · %3 · by %4 · free software under the MIT licence" ).arg( number, buildName(), platformName().toHtmlEscaped(), link( authorUrl(), QStringLiteral( "MattFor" ) ) ) );
 		byline->setTextFormat( Qt::RichText );
 		connect( byline, &QLabel::linkActivated, this, [this]( const QString& url ) {

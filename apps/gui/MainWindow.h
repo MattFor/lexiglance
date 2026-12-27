@@ -7,6 +7,7 @@
 #include "DeveloperPage.h"
 #include "DictionariesPage.h"
 #include "HelpOverlay.h"
+#include "Icons.h"
 #include "LanguageOverlay.h"
 #include "ReportOverlay.h"
 #include "SearchPage.h"
@@ -76,7 +77,7 @@ namespace lexiglance::gui
 		void dropEvent( QDropEvent* event ) override;
 
 	private:
-		void addPage( Page* page, const QString& title, const QString& icon );
+		void addPage( Page* page, const QString& title, Icon picture );
 		void setupTray();
 		// The tray at a glance: paused or not, the trigger, the window of the latest lookup.
 		void updateTray();

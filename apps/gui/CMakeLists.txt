@@ -1,4 +1,8 @@
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Network)
+if(UNIX AND NOT APPLE)
+    # The desktop's setting for less motion (Motion.cpp); part of Qt's base.
+    find_package(Qt6 6.4 REQUIRED COMPONENTS DBus)
+endif()
 
 add_executable(
     lexiglance
@@ -15,11 +19,13 @@ add_executable(
     DictionariesPage.cpp
     Downloader.cpp
     HelpOverlay.cpp
+    Icons.cpp
     InterfaceLanguage.cpp
     LanguageGroup.cpp
     LanguageOverlay.cpp
     LanguageModelGroup.cpp
     MainWindow.cpp
+    Motion.cpp
     NewLanguageOverlay.cpp
     OcrGroup.cpp
     OcrInstall.cpp
@@ -41,21 +47,6 @@ add_executable(
     resources.qrc)
 set_target_properties(lexiglance PROPERTIES AUTORCC ON)
 
-# The window's icons: Breeze (KDE, LGPL 3.0) as an icon theme of its own, light
-# and dark, the same on every desktop.
-file(GLOB_RECURSE LEXIGLANCE_ICON_THEME
-     ${PROJECT_SOURCE_DIR}/data/icons/theme/*/index.theme
-     ${PROJECT_SOURCE_DIR}/data/icons/theme/*.png)
-qt_add_resources(
-    lexiglance
-    "icon-theme"
-    PREFIX
-    "/icons"
-    BASE
-    ${PROJECT_SOURCE_DIR}/data/icons/theme
-    FILES
-    ${LEXIGLANCE_ICON_THEME})
-
 # lexiglance::ocr for the Visual C++ runtime check behind Health's Fix issues
 # and the PaddleOCR download (VcRedist.cpp); lexiglance::translate for what a
 # translation model consists of.
@@ -68,6 +59,8 @@ install(TARGETS lexiglance RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 if(APPLE)
     # The Objective-C runtime, for the Dock icon's activation policy, and CoreGraphics' permission checks (Common.cpp).
     target_link_libraries(lexiglance PRIVATE objc "-framework CoreGraphics")
+elseif(UNIX)
+    target_link_libraries(lexiglance PRIVATE Qt6::DBus)
 endif()
 
 if(WIN32)
