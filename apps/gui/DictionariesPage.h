@@ -93,6 +93,8 @@ namespace lexiglance::gui
 		bool                             rebuilding_  = false;
 		// The daemon's job importing the current download; other imports finishing do not start the next one.
 		std::int64_t import_job_ = -1;
+		// No update ends the program while dictionaries are downloaded or imported.
+		std::shared_ptr<void> counted_;
 	};
 
 } // namespace lexiglance::gui

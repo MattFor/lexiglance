@@ -209,10 +209,12 @@ namespace lexiglance::gui
 		bool                                                    unpack_runtime      = false;
 		bool                                                    finishing           = false;
 		std::int64_t                                            import_job          = -1;
-		QString                                                 import_name;
-		std::vector<std::pair<QString, QString>>                failures; // what, why
-		QString                                                 runtime;
-		QString                                                 archive;
+		// No update ends the program in the middle of it.
+		std::shared_ptr<void>                    counted = Downloader::counted();
+		QString                                  import_name;
+		std::vector<std::pair<QString, QString>> failures; // what, why
+		QString                                  runtime;
+		QString                                  archive;
 	};
 
 	SetupWizard::SetupWizard( Context context, std::function<void()> finished, QWidget* parent ) :

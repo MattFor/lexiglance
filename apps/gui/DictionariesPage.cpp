@@ -295,6 +295,7 @@ namespace lexiglance::gui
 			if ( name == "import.started" )
 			{
 				setBusy( QStringLiteral( "Importing %1..." ).arg( QFileInfo( qs( params["path"].asString() ) ).fileName() ), 0, 0 );
+				counted_ = Downloader::counted();
 			}
 			else if ( name == "import.progress" )
 			{
@@ -321,6 +322,10 @@ namespace lexiglance::gui
 					import_job_ = -1;
 					startNextDownload();
 				}
+				else if ( !downloading_ )
+				{
+					counted_.reset();
+				}
 			}
 			else if ( name == "dictionaries.changed" )
 			{
@@ -331,6 +336,15 @@ namespace lexiglance::gui
 			if ( connected )
 			{
 				reload();
+			}
+			// The daemon is gone, and its imports with it.
+			else if ( std::exchange( import_job_, -1 ) >= 0 )
+			{
+				startNextDownload();
+			}
+			else if ( !downloading_ )
+			{
+				counted_.reset();
 			}
 		} );
 	}
@@ -644,9 +658,11 @@ namespace lexiglance::gui
 		if ( downloads_.empty() )
 		{
 			downloading_ = false;
+			counted_.reset();
 			return;
 		}
 		downloading_        = true;
+		counted_            = Downloader::counted();
 		const Download next = downloads_.front();
 		downloads_.pop_front();
 		const QString target = downloadPath( next.name );

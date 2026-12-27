@@ -39,6 +39,8 @@ namespace lexiglance::gui
 
 		// How many downloads to files run in this program.
 		[[nodiscard]] static int running() noexcept;
+		// One more of them for as long as this is kept: for an import, or the wait between two downloads.
+		[[nodiscard]] static std::shared_ptr<void> counted();
 
 	private:
 		QNetworkAccessManager* network_;

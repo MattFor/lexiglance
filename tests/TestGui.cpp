@@ -563,6 +563,11 @@ namespace
 			test::expectEqual( gui::Downloader::running(), 1 );
 		}
 		test::expectEqual( gui::Downloader::running(), 0 );
+		{
+			const auto importing = gui::Downloader::counted();
+			test::expectEqual( gui::Downloader::running(), 1 );
+		}
+		test::expectEqual( gui::Downloader::running(), 0 );
 		gui::Downloader downloader;
 		QString         failed;
 		int             running = -1;

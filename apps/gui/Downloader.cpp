@@ -68,6 +68,12 @@ namespace lexiglance::gui
 		return downloads_running;
 	}
 
+	std::shared_ptr<void> Downloader::counted()
+	{
+		++downloads_running;
+		return { nullptr, []( void* ) { --downloads_running; } };
+	}
+
 	Downloader::Downloader( QObject* parent ) :
 		QObject( parent ),
 		network_( new QNetworkAccessManager( this ) )
@@ -98,8 +104,7 @@ namespace lexiglance::gui
 		request.setTransferTimeout( 0 );
 		QNetworkReply* reply = network_->get( request );
 		// Until it ends, or this object does, which ends it without a word.
-		++downloads_running;
-		auto running = std::shared_ptr<void>( nullptr, []( void* ) { --downloads_running; } );
+		auto running = counted();
 		// Why Lexiglance itself ended the transfer; empty while it did not.
 		auto  stopped = std::make_shared<QString>();
 		auto* idle    = new QTimer( reply );
