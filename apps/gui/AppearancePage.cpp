@@ -363,6 +363,7 @@ namespace lexiglance::gui
 		preview_->setAlignment( Qt::AlignLeft | Qt::AlignTop );
 		preview_->setMinimumSize( 300, 200 );
 		preview_->setTextFormat( Qt::PlainText );
+		preview_->setWordWrap( true );
 		preview_scroll_->setWidget( preview_ );
 		preview_scroll_->setWidgetResizable( true );
 		preview_scroll_->setFrameShape( QFrame::NoFrame );

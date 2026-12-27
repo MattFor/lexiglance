@@ -988,6 +988,8 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 			// The accent's blue, not the style's pure one.
 			palette.setColor( QPalette::Link, QColor( 42, 103, 190 ) );
 			palette.setColor( QPalette::Disabled, QPalette::WindowText, QColor( 104, 106, 112 ) );
+			// Also of an explanation with a link or bold text.
+			palette.setColor( QPalette::Disabled, QPalette::Text, QColor( 120, 122, 128 ) );
 		}
 		QApplication::setPalette( palette );
 		qApp->setStyleSheet( applicationStyle( dark ) );

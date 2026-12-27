@@ -246,6 +246,8 @@ namespace lexiglance::gui
 			languages_.push_back( language );
 			auto* item = new QTreeWidgetItem( table_ );
 			item->setText( language_column, tr( "%1 → English" ).arg( known( language->name() ) ) );
+			// As high as the style sheet's check box.
+			item->setSizeHint( language_column, { 0, fontMetrics().height() + 8 } );
 			item->setFlags( item->flags() | Qt::ItemIsUserCheckable );
 			item->setText( model_column, qs( language->translationModel().directory() ) );
 			item->setCheckState( language_column, Qt::Checked );
