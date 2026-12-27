@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![AppImageHub](https://img.shields.io/badge/AppImageHub-Lexiglance-blue?logo=appimage)](https://appimage.github.io/Lexiglance/)
 
-Popup dictionary for every program on Linux, Windows and macOS.
+System-wide popup dictionary for Linux, Windows and macOS.
 
 ![Popups with readings and definitions over a Japanese text, a Russian PDF, a Korean note and a picture, where the sentence is also translated](docs/images/showcase.gif)
 
