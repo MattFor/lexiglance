@@ -1,11 +1,12 @@
 # Lexiglance
 
 [![CI](https://github.com/MattFor/lexiglance/actions/workflows/ci.yml/badge.svg)](https://github.com/MattFor/lexiglance/actions/workflows/ci.yml)
+[![Website](https://img.shields.io/badge/website-lexiglance.mattfor.com-blue)](https://lexiglance.mattfor.com)
 [![Release](https://img.shields.io/github/v/release/MattFor/lexiglance)](https://github.com/MattFor/lexiglance/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![AppImageHub](https://img.shields.io/badge/AppImageHub-Lexiglance-blue?logo=appimage)](https://appimage.github.io/Lexiglance/)
 
-System-wide pop-up dictionary for Linux (X11, and Hyprland, GNOME and KDE Plasma on Wayland), Windows and macOS.
+Popup dictionary for every program on Linux, Windows and macOS.
 
 ![Popups with readings and definitions over a Japanese text, a Russian PDF, a Korean note and a picture, where the sentence is also translated](docs/images/showcase.gif)
 
