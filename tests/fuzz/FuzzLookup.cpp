@@ -44,9 +44,9 @@ namespace
 	}
 
 	// What a page of text goes through before its lookup: who speaks, a time, a channel's mark, the language.
-	void onScreen( std::string_view text )
+	void onScreen( std::string_view sentence )
 	{
-		const auto line = text.substr( 0, text.find( '\n' ) );
+		const auto line = sentence.substr( 0, sentence.find( '\n' ) );
 		if ( lg::lang::speakerLabel( line ) > line.size() || lg::lang::speakerLabel( line, true ) > line.size() )
 		{
 			__builtin_trap();
@@ -54,9 +54,9 @@ namespace
 		( void )lg::lang::endsInTime( line );
 		( void )lg::lang::channelMark( line );
 		std::vector<const lg::lang::Language*> among( lg::lang::languages().begin(), lg::lang::languages().end() );
-		( void )lg::lang::startsInKnownScript( line, among, text );
-		lg::lang::keepSentenceLanguage( text, among );
-		( void )lg::lang::translationLanguage( text, nullptr, among );
+		( void )lg::lang::startsInKnownScript( line, among, sentence );
+		lg::lang::keepSentenceLanguage( sentence, among );
+		( void )lg::lang::translationLanguage( sentence, nullptr, among );
 	}
 
 } // namespace

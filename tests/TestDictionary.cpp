@@ -143,7 +143,7 @@ namespace
 		const auto path = test::scratch( "read-ahead" ) / "file";
 		std::ofstream( path, std::ios::binary ) << std::string( 64 * page, 'x' );
 		// Out of the memory again; a file system without a disk keeps it there, and leaves nothing to test.
-		const int file = ::open( path.c_str(), O_RDONLY | O_CLOEXEC );
+		const int file = ::open( path.c_str(), O_RDONLY | O_CLOEXEC ); // NOLINT(cppcoreguidelines-pro-type-vararg): open(2) is one
 		::fdatasync( file );
 		::posix_fadvise( file, 0, 0, POSIX_FADV_DONTNEED );
 		::close( file );
