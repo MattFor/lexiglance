@@ -4,6 +4,7 @@
 #include <lexiglance/core/Process.h>
 #include <lexiglance/core/Zip.h>
 #include <lexiglance/dictionary/DictionaryStore.h>
+#include <lexiglance/dictionary/Importer.h>
 #include <lexiglance/dictionary/SearchKey.h>
 #include <lexiglance/language/Addon.h>
 #include <lexiglance/language/Language.h>
@@ -267,6 +268,15 @@ namespace
 		test::expect( fs::exists( older ) );
 	} );
 
+	const test::Registrar add_on_downloads( "an add-on shows every address it downloads from", [] {
+		const Home home( "language-addon-downloads" );
+		const auto title  = lg::dict::readTitle( test::fixtureZip() ).value_or( "" );
+		const auto file   = std::format( R"({{"code":"es","script":["0061"],"translation":{{"model":"x/m"}},"dictionaries":[{{"title":"{}","download":"https://huggingface.co/x/m"}}]}})", title );
+		const auto opened = addon::Addon::open( zip( home.folder / "x.zip", { { "language.json", file }, { "dictionaries/a.zip", read( test::fixtureZip() ) } } ) );
+		// The dictionary that comes with it is not one of them, but does not take the model's line along.
+		test::expect( opened && opened->contents().downloads == std::vector<std::pair<std::string, std::string>>{ { "Translation model", "https://huggingface.co/x/m" } } );
+	} );
+
 	const test::Registrar add_on_folders( "removing a language keeps the language models beside its own", [] {
 		const Home home( "language-addon-llm" );
 		const auto own  = write( lg::translate::localModelPath( "mine.gguf" ), "GGUF" );
@@ -313,6 +323,14 @@ namespace
 		test::expect( json( R"({"code":"es","name":"<b>a</b>","script":["0061"]})" ).contains( "name" ) );
 		test::expect( json( R"({"code":"es","script":["0061"],"dictionaries":[{"download":"file:///etc/passwd"}]})" ).contains( "https" ) );
 		test::expect( json( R"({"code":"es","script":["0061"],"homepage":"http://example.org"})" ).contains( "https" ) );
+		for ( const std::string_view text : { "a\\nb", "a\\u202eb", "a\\u2028b" } )
+		{
+			test::expect( json( std::format( R"({{"code":"es","script":["0061"],"dictionaries":[{{"name":"{}"}}]}})", text ) ).contains( "dictionaries" ) );
+			test::expect( json( std::format( R"({{"code":"es","script":["0061"],"dictionaries":[{{"title":"{}"}}]}})", text ) ).contains( "dictionaries" ) );
+			test::expect( json( std::format( R"({{"code":"es","script":["0061"],"dictionaries":[{{"download":"https://{}"}}]}})", text ) ).contains( "https" ) );
+			const auto dictionary = zip( home.folder / "titled.zip", { { "index.json", std::format( R"({{"title":"{}","format":3,"revision":"1"}})", text ) } } );
+			test::expect( problem( zip( file, { { "language.json", spanish }, { "dictionaries/a.zip", read( dictionary ) } } ) ).contains( "dictionaries" ) );
+		}
 		// The folder of another language's model, and of the one it had before, however written.
 		for ( const std::string_view model : { "x/fugumt-ja-en-onnx", "x/FUGUMT-JA-EN-ONNX", "x/Opus-MT-ja-en" } )
 		{

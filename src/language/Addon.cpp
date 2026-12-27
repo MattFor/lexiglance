@@ -57,6 +57,8 @@ namespace lexiglance::lang::addon
 			translate::source_vocabulary,
 		};
 
+		constexpr std::string_view dictionary_title = "the name of one of its dictionaries is too long, or has characters that it cannot have";
+
 		// The names of the models that come with an add-on, which no download has.
 		std::string bundledName( std::string_view code )
 		{
@@ -84,9 +86,20 @@ namespace lexiglance::lang::addon
 			return code.size() >= 2 && code.size() <= 16 && code.front() >= 'a' && code.front() <= 'z' && code.find_first_not_of( "abcdefghijklmnopqrstuvwxyz0123456789-" ) == std::string_view::npos;
 		}
 
+		// Control characters, and those that break the line or turn the direction of the text around them.
+		bool barred( char32_t c )
+		{
+			return c < U' ' || ( c >= 0x7F && c <= 0x9F ) || ( c >= 0x2028 && c <= 0x202E ) || ( c >= 0x2066 && c <= 0x2069 );
+		}
+
+		bool showable( std::string_view text, std::size_t longest )
+		{
+			return utf8::length( text ) <= longest && std::ranges::none_of( utf8::codepoints( text ), barred );
+		}
+
 		bool webAddress( std::string_view address )
 		{
-			return address.starts_with( "https://" ) && address.size() > 8 && std::ranges::none_of( address, []( char c ) { return static_cast<unsigned char>( c ) <= ' '; } );
+			return address.starts_with( "https://" ) && address.size() > 8 && !address.contains( ' ' ) && std::ranges::none_of( utf8::codepoints( address ), barred );
 		}
 
 		std::string readable( std::uint64_t bytes )
@@ -402,14 +415,15 @@ namespace lexiglance::lang::addon
 			return own.name + ( own.version.empty() ? std::string() : " " + own.version ) + ( own.author.empty() ? std::string() : " by " + own.author );
 		}
 
-		Contents contentsOf( const json::Value& root, const Language* language )
+		Contents contentsOf( const json::Value& root, const Language* language, std::vector<std::string> dictionaries )
 		{
 			Contents out{
-				.code     = std::string( root["code"].asString() ),
-				.name     = std::string( root["name"].asString( root["code"].asString() ) ),
-				.author   = std::string( root["author"].asString() ),
-				.version  = std::string( root["version"].asString() ),
-				.homepage = std::string( root["homepage"].asString() ),
+				.code         = std::string( root["code"].asString() ),
+				.name         = std::string( root["name"].asString( root["code"].asString() ) ),
+				.author       = std::string( root["author"].asString() ),
+				.version      = std::string( root["version"].asString() ),
+				.homepage     = std::string( root["homepage"].asString() ),
+				.dictionaries = std::move( dictionaries ),
 			};
 			for ( const OwnLanguage& own : ownLanguages() )
 			{
@@ -428,7 +442,8 @@ namespace lexiglance::lang::addon
 			}
 			for ( const Recommendation& dictionary : recommendationsOf( root ) )
 			{
-				if ( !dictionary.download.empty() )
+				// One that comes with it needs no download.
+				if ( !dictionary.download.empty() && std::ranges::none_of( out.dictionaries, [&]( const std::string& title ) { return dictionary.matches( title ); } ) )
 				{
 					out.downloads.emplace_back( dictionary.name.empty() ? dictionary.title : dictionary.name, dictionary.download );
 				}
@@ -459,9 +474,8 @@ namespace lexiglance::lang::addon
 			for ( const std::string_view key : { "name", "author", "version", "homepage" } )
 			{
 				const auto text = root[key].asString();
-				// No control characters and nothing that turns the direction of the text around it; the name goes into marked-up text.
-				const auto barred = [&]( char32_t c ) { return c < U' ' || c == 0x7F || ( c >= 0x202A && c <= 0x202E ) || ( c >= 0x2066 && c <= 0x2069 ) || ( key == "name" && ( c == U'<' || c == U'>' || c == U'&' ) ); };
-				if ( utf8::length( text ) > ( key == "homepage" ? 200 : 60 ) || std::ranges::any_of( utf8::codepoints( text ), barred ) )
+				// The name goes into marked-up text.
+				if ( !showable( text, key == "homepage" ? 200 : 60 ) || ( key == "name" && text.find_first_of( "<>&" ) != std::string_view::npos ) )
 				{
 					return fail( R"(its "{}" is too long, or has characters that it cannot have)", key );
 				}
@@ -471,6 +485,10 @@ namespace lexiglance::lang::addon
 			{
 				links.push_back( dictionary["download"].asString() );
 				links.push_back( dictionary["homepage"].asString() );
+				if ( !showable( dictionary["name"].asString(), 200 ) || !showable( dictionary["title"].asString(), 200 ) )
+				{
+					return fail( "{}", dictionary_title );
+				}
 			}
 			for ( const std::string_view link : links )
 			{
@@ -711,10 +729,7 @@ namespace lexiglance::lang::addon
 			}
 			language = std::move( *defined );
 		}
-		addon.contents_             = contentsOf( again->root(), language.get() );
-		addon.contents_.recogniser  = recogniser ? sizeOf( folder / recogniser_name ) : 0;
-		addon.contents_.translation = translation->first + translation->second;
-		addon.contents_.ignored     = ignored;
+		std::vector<std::string> dictionaries;
 		for ( std::size_t number = 1; fs::exists( folder / "dictionaries" / std::format( "{}.zip", number ), ec ); ++number )
 		{
 			const auto title = dict::readTitle( folder / "dictionaries" / std::format( "{}.zip", number ) );
@@ -722,18 +737,21 @@ namespace lexiglance::lang::addon
 			{
 				return failWith( "a file in dictionaries/ is not a Yomitan dictionary", title.error() );
 			}
-			addon.contents_.dictionaries.push_back( *title );
-			if ( fs::exists( dict::DictionaryStore( paths::dictionariesDir() ).fileFor( *title ), ec ) )
+			if ( !showable( *title, 200 ) )
 			{
-				addon.contents_.replaces.push_back( std::format( "The installed dictionary {}", *title ) );
+				return fail( "{}", dictionary_title );
 			}
-			// One that comes with it needs no download.
-			for ( const Recommendation& offered : recommendationsOf( root ) )
+			dictionaries.push_back( *title );
+		}
+		addon.contents_             = contentsOf( again->root(), language.get(), std::move( dictionaries ) );
+		addon.contents_.recogniser  = recogniser ? sizeOf( folder / recogniser_name ) : 0;
+		addon.contents_.translation = translation->first + translation->second;
+		addon.contents_.ignored     = ignored;
+		for ( const std::string& title : addon.contents_.dictionaries )
+		{
+			if ( fs::exists( dict::DictionaryStore( paths::dictionariesDir() ).fileFor( title ), ec ) )
 			{
-				if ( offered.matches( *title ) )
-				{
-					std::erase_if( addon.contents_.downloads, [&]( const auto& download ) { return download.second == offered.download; } );
-				}
+				addon.contents_.replaces.push_back( std::format( "The installed dictionary {}", title ) );
 			}
 		}
 		if ( auto written = writeText( folder / language_name, installed ); !written )
