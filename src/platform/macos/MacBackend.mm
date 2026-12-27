@@ -1471,6 +1471,10 @@ namespace lexiglance::platform
 				}
 				if ( events_.scan )
 				{
+					if ( force && events_.pressed )
+					{
+						events_.pressed();
+					}
 					events_.scan( last_point_, windowAt( last_point_ ), sentence_held_, std::exchange( sentence_pressed_, false ) );
 				}
 			}
