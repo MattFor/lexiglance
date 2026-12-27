@@ -16,6 +16,7 @@ System-wide pop-up dictionary for Linux (X11, and Hyprland, GNOME and KDE Plasma
   [Other languages](docs/languages.md) are add-ons.
 - Translates whole sentences into English offline, or with [another model or a server](docs/translation.md).
 - Looks words up in [Yomitan](https://yomitan.wiki/) format dictionaries, with audio and Anki cards.
+- Shows its window, popup and messages in 63 languages. [Another one](docs/interface.md) is one file.
 - Injects no input and does not access other processes ([anti-cheat](docs/anticheat.md)).
 
 ## Install
