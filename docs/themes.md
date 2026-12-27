@@ -6,7 +6,7 @@ popup shows (frequencies, pitch accent, ...), how wide it is and where it opens 
 ## Using themes
 
 **Appearance -> Themes** lists the built-in themes and the saved ones. Choosing one applies it at once; every part of it can
-still be changed afterwards. **Save as theme...** keeps the current look as a new theme.
+still be changed afterwards. **Save as theme…** keeps the current look as a new theme.
 
 Built in: **Friendly** (the default: large furigana above the kanji, plain words instead of dictionary codes, numbered
 senses), **Classic (Yomitan)**, **Compact**, **Minimal**, **Paper**, **Nord**, **Sakura**, **Matcha**, **Midnight** and
@@ -14,8 +14,8 @@ senses), **Classic (Yomitan)**, **Compact**, **Minimal**, **Paper**, **Nord**, *
 
 ## Theme files
 
-Saved themes are JSON files in `~/.config/lexiglance/themes/`. To share one, pass the file on; **Themes -> Import a theme
-file...** copies one in. They are easy to write by hand:
+Saved themes are JSON files in `~/.config/lexiglance/themes/`. To share one, pass the file on; **Themes -> Import a
+theme…** copies one in. They are easy to write by hand:
 
 ```json
 {

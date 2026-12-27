@@ -453,7 +453,7 @@ namespace lexiglance::platform
 				                              : text::both( "The application with the keyboard focus didn't answer UI Automation, so OCR reads its text." );
 				if ( answered && elapsed > 250 )
 				{
-					check.detail.add( text::both( "That's slow, so lookups in applications will lag." ) );
+					check.detail.add( text::both( "That is slow, so lookups in applications take longer." ) );
 				}
 				out.push_back( std::move( check ) );
 			}

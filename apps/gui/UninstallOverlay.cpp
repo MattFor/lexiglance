@@ -75,7 +75,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 		CardOverlay( 620, parent ),
 		client_( client ),
 		text_( wrapped() ),
-		erase_( new QCheckBox( tr( "Also delete my settings, dictionaries and downloaded models" ) ) ),
+		erase_( new QCheckBox( tr( "Also delete the settings, dictionaries and downloaded models" ) ) ),
 		erase_note_( wrapped( tr( "Untick this to keep them for a later install." ) ) ),
 		status_( wrapped() ),
 		cancel_( new QPushButton( tr( "Cancel" ) ) ),
@@ -157,7 +157,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 		const auto plan = uninstall::plan( uninstall::Places::current(), keep );
 		log::info( "uninstall: {} (keeping the data: {})", uninstall::describe( plan ).front(), keep );
 		setBusy( true );
-		status_->setText( tr( "Uninstalling..." ) );
+		status_->setText( tr( "Uninstalling…" ) );
 		status_->show();
 		place();
 		// Run as administrator's scheduled task (Windows), while its program is still there to remove it.
@@ -273,7 +273,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force
 		QString text = tr( "Lexiglance is uninstalled." );
 		if ( plan.kind == uninstall::Kind::BuildTree )
 		{
-			text += " " + tr( "The build in %1 is still there; delete it yourself if you want it gone." ).arg( qs( plan.where.string() ).toHtmlEscaped() );
+			text += " " + tr( "The build in %1 is not deleted." ).arg( qs( plan.where.string() ).toHtmlEscaped() );
 		}
 		if ( plan.kind == uninstall::Kind::MacApp && !std::ranges::contains( plan.programs, plan.where ) )
 		{

@@ -59,7 +59,7 @@ namespace lexiglance::gui::vcredist
 				done( tr( "the Visual C++ Redistributable was not installed, so OCR cannot read anything yet" ) );
 				return;
 			}
-			done( tr( "the Visual C++ Redistributable installer failed (code %1); you can install it yourself from https://aka.ms/vs/17/release/vc_redist.%2.exe" ).arg( code ).arg( architecture() ) );
+			done( tr( "the Visual C++ Redistributable installer failed (code %1). To install it by hand: https://aka.ms/vs/17/release/vc_redist.%2.exe" ).arg( code ).arg( architecture() ) );
 		} );
 		// A process that never starts sends no finished(), so its answer comes from here instead.
 		QObject::connect( process, &QProcess::errorOccurred, owner, [process, installer, done]( QProcess::ProcessError error ) {

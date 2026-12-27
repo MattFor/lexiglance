@@ -56,12 +56,12 @@ namespace lexiglance::gui
 				{ .name = "Pango, HarfBuzz, FriBidi, GLib", .use = QT_TR_NOOP( "laying out text" ), .licence = "LGPL 2.1, MIT", .url = "https://pango.gnome.org" },
 				{ .name = "libcurl", .use = QT_TR_NOOP( "pronunciations and AnkiConnect" ), .licence = QT_TR_NOOP( "curl licence" ), .url = "https://curl.se" },
 				{ .name = "zlib", .use = QT_TR_NOOP( "reading dictionary archives" ), .licence = QT_TR_NOOP( "zlib licence" ), .url = "https://zlib.net" },
-				{ .name = "ONNX Runtime", .use = QT_TR_NOOP( "running PaddleOCR, downloaded when you choose it" ), .licence = "MIT", .url = "https://onnxruntime.ai" },
+				{ .name = "ONNX Runtime", .use = QT_TR_NOOP( "running PaddleOCR, downloaded on request" ), .licence = "MIT", .url = "https://onnxruntime.ai" },
 				{ .name = "PaddleOCR PP-OCRv6 and PP-OCRv5", .use = QT_TR_NOOP( "text recognition models (PP-OCRv5 for Korean and Greek), downloaded on request" ), .licence = "Apache 2.0", .url = "https://github.com/PaddlePaddle/PaddleOCR" },
 				{ .name = "PP-OCRv6 manga by Kellenok", .use = QT_TR_NOOP( "text recognition model for Japanese, trained with Manga109-s, downloaded on request" ), .licence = "Apache 2.0", .url = "https://huggingface.co/Kellenok/PP-OCRv6_manga" },
 				{ .name = "PP-OCRv6 Cyrillic by metrika-labs", .use = QT_TR_NOOP( "text recognition model for Russian and Ukrainian, downloaded on request" ), .licence = "Apache 2.0", .url = "https://huggingface.co/metrika-labs/PP-OCRv6_small_rec_cyrillic_onnx" },
-				{ .name = "OPUS-MT", .use = QT_TR_NOOP( "translation models by Helsinki-NLP at the University of Helsinki (Russian, Ukrainian, Korean, Greek, German and Polish), downloaded when you choose them" ), .licence = "CC BY 4.0, Apache 2.0", .url = "https://github.com/Helsinki-NLP/Opus-MT" },
-				{ .name = "FuguMT", .use = QT_TR_NOOP( "the Japanese translation model, by staka, downloaded when you choose it" ), .licence = "CC BY-SA 4.0", .url = "https://huggingface.co/staka/fugumt-ja-en" },
+				{ .name = "OPUS-MT", .use = QT_TR_NOOP( "translation models by Helsinki-NLP at the University of Helsinki (Russian, Ukrainian, Korean, Greek, German and Polish), downloaded on request" ), .licence = "CC BY 4.0, Apache 2.0", .url = "https://github.com/Helsinki-NLP/Opus-MT" },
+				{ .name = "FuguMT", .use = QT_TR_NOOP( "the Japanese translation model, by staka, downloaded on request" ), .licence = "CC BY-SA 4.0", .url = "https://huggingface.co/staka/fugumt-ja-en" },
 				{ .name = "Tesseract", .use = QT_TR_NOOP( "text recognition, when installed" ), .licence = "Apache 2.0", .url = "https://github.com/tesseract-ocr/tesseract" },
 				{ .name = "OpenCC", .use = QT_TR_NOOP( "the table from simplified Chinese to Japanese kanji" ), .licence = "Apache 2.0", .url = "https://github.com/BYVoid/OpenCC" },
 				{ .name = "Wikimedia Commons", .use = QT_TR_NOOP( "pronunciations, fetched when played" ), .licence = QT_TR_NOOP( "each recording's own (mostly CC BY-SA)" ), .url = "https://commons.wikimedia.org" },
@@ -134,13 +134,13 @@ namespace lexiglance::gui
 
 		auto* identity = new QVBoxLayout();
 		identity->setSpacing( 6 );
-		auto* name      = new QLabel( tr( "Lexiglance" ) );
+		auto* name      = new QLabel( QStringLiteral( "Lexiglance" ) );
 		QFont name_font = name->font();
 		name_font.setPointSizeF( name_font.pointSizeF() * 2.0 );
 		name_font.setBold( true );
 		name->setFont( name_font );
 		identity->addWidget( name );
-		auto* tagline = new QLabel( tr( "A system-wide pop-up dictionary. Point at a word in any program and read what it means." ) );
+		auto* tagline = new QLabel( tr( "A popup dictionary for every program. Point at a word and read what it means." ) );
 		tagline->setWordWrap( true );
 		identity->addWidget( tagline );
 		// The version is a link of its own, looking like the rest: seven clicks on it offer developer mode.
@@ -156,7 +156,7 @@ namespace lexiglance::gui
 			if ( ++version_clicks_ >= 7 && !developer_->isVisible() )
 			{
 				developer_->show();
-				showSummary( tr( "You can now turn on Developer mode below the links." ) );
+				showSummary( tr( "Developer mode can now be turned on below the links." ) );
 			}
 		} );
 		byline->setWordWrap( true );
@@ -166,8 +166,8 @@ namespace lexiglance::gui
 		auto*         links   = new QHBoxLayout();
 		links->setSpacing( 8 );
 		links->addWidget( opener( tr( "Website" ), project, this ) );
-		auto* report = new QPushButton( tr( "Report a problem..." ) );
-		report->setToolTip( tr( "Saves a report on your computer (no secrets, nothing is sent) and opens a GitHub issue filled in for you to attach it to" ) );
+		auto* report = new QPushButton( tr( "Report a problem…" ) );
+		report->setToolTip( tr( "Saves a report without secrets on this computer and opens a GitHub issue to attach it to. Nothing is sent before that." ) );
 		connect( report, &QPushButton::clicked, this, [this] { showPage( QStringLiteral( "report" ) ); } );
 		links->addWidget( report );
 		links->addWidget( opener( tr( "Releases" ), project + QStringLiteral( "/releases" ), this ) );
@@ -191,7 +191,7 @@ namespace lexiglance::gui
 		auto* donate = opener( tr( "♥  Support Lexiglance" ), donateUrl(), this );
 		donate->setObjectName( QStringLiteral( "donateButton" ) );
 		donate->setCursor( Qt::PointingHandCursor );
-		donate->setToolTip( tr( "Lexiglance is free; a tip helps it keep going (%1)" ).arg( donateUrl() ) );
+		donate->setToolTip( tr( "Opens the tip page: %1" ).arg( donateUrl() ) );
 		header->addWidget( donate, 0, Qt::AlignVCenter | Qt::AlignRight );
 		layout->addLayout( header );
 
@@ -286,7 +286,7 @@ namespace lexiglance::gui
 
 		QString html = section( tr( "System" ) ) + table;
 		html += row( QStringLiteral( "Lexiglance" ), QStringLiteral( "%1 (%2)" ).arg( qs( version ), buildName() ) );
-		html += row( tr( "Daemon" ), withLinks( daemon_.toHtmlEscaped() ) );
+		html += row( tr( "Running copy" ), withLinks( daemon_.toHtmlEscaped() ) );
 		html += row( tr( "Languages" ), languageNames().toHtmlEscaped() );
 		html += row( tr( "System" ), systemDescription().toHtmlEscaped() );
 		html += QStringLiteral( "</table>" );
@@ -298,8 +298,8 @@ namespace lexiglance::gui
 		std::error_code ec;
 		std::filesystem::create_directories( lang::languagesDirectory(), ec );
 		html += row( tr( "Languages" ), folder( lang::languagesDirectory() ) );
-		html += row( tr( "Daemon log" ), file( qs( ( paths::stateDir() / "daemon.log" ).string() ), tr( "not written yet: Lexiglance hasn't run" ) ) );
-		html += row( tr( "Application log" ), file( qs( ( paths::stateDir() / "application.log" ).string() ), tr( "not written yet" ) ) );
+		html += row( tr( "Lexiglance log" ), file( qs( ( paths::stateDir() / "daemon.log" ).string() ), tr( "not written yet" ) ) );
+		html += row( tr( "Settings window log" ), file( qs( ( paths::stateDir() / "application.log" ).string() ), tr( "not written yet" ) ) );
 		html += QStringLiteral( "</table>" );
 
 		html += section( tr( "Licence" ) );
@@ -308,7 +308,7 @@ namespace lexiglance::gui
 		html += section( tr( "Attributions" ) );
 		html += quiet( tr( "Dictionaries, programs and data Lexiglance uses, with their licences. The dictionary format is Yomitan's." ) );
 		html += part( tr( "Dictionaries" ) );
-		html += dictionaries_.isEmpty() ? quiet( tr( "None of your dictionaries asks for an attribution." ) ) : dictionaries_;
+		html += dictionaries_.isEmpty() ? quiet( tr( "No installed dictionary asks for an attribution." ) ) : dictionaries_;
 		html += part( tr( "Software" ) ) + table;
 		for ( const Component& component : components )
 		{

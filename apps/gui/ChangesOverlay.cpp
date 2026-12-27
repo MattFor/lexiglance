@@ -82,7 +82,7 @@ namespace lexiglance::gui
 		CardOverlay( 620, parent ),
 		title_( cardTitle() ),
 		text_( new QTextBrowser() ),
-		close_( new QPushButton( tr( "Got it" ) ) )
+		close_( new QPushButton( tr( "Close" ) ) )
 	{
 		auto* layout = cardLayout();
 		layout->addWidget( title_ );

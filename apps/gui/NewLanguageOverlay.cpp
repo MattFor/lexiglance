@@ -195,8 +195,8 @@ namespace lexiglance::gui
 		QStringList lines;
 		if ( !code.empty() && known_ )
 		{
-			lines << ( !dictionary_ ? tr( "Dictionary: looking for one made from Wiktionary..." ) : *dictionary_ ? tr( "Dictionary: Wiktionary %1-English, to download once the language is made." ).arg( name_ )
-			                                                                                                     : tr( "Dictionary: none found to download. Any Yomitan dictionary of the language can be imported from a file." ) );
+			lines << ( !dictionary_ ? tr( "Dictionary: looking for one made from Wiktionary…" ) : *dictionary_ ? tr( "Dictionary: Wiktionary %1-English, to download once the language is made." ).arg( name_ )
+			                                                                                                   : tr( "Dictionary: none found to download. Any Yomitan dictionary of the language can be imported from a file." ) );
 		}
 		else if ( !code.empty() )
 		{

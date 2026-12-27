@@ -531,8 +531,7 @@ namespace lexiglance::platform
 				if ( !desktop_ )
 				{
 					check.status = health::Severity::Error;
-					check.detail = text::both( "Lexiglance can't reach the accessibility bus (AT-SPI), so it can't read text in ordinary applications. Check that at-spi2-core "
-					                           "is installed and your session starts at-spi-bus-launcher, then restart Lexiglance." );
+					check.detail = text::both( "Lexiglance can't reach the accessibility bus (AT-SPI), so it can't read text in ordinary applications. Check that at-spi2-core is installed and that the session starts at-spi-bus-launcher, then restart Lexiglance." );
 					check.fix    = "restart";
 					out.push_back( std::move( check ) );
 					return;
@@ -557,14 +556,14 @@ namespace lexiglance::platform
 				else
 				{
 					check.status = elapsed > 250 || !kept_up ? health::Severity::Warning : health::Severity::Ok;
-					check.detail = text::both( "{} applications expose their text. The accessibility bus answered in {} ms ({} events handled).", applications, elapsed, dispatched_ );
+					check.detail = text::both( "Applications that expose their text: {}. The accessibility bus answered in {} ms (events handled: {}).", applications, elapsed, dispatched_ );
 					if ( !kept_up )
 					{
 						check.detail.add( text::both( "Applications are sending accessibility events faster than Lexiglance can handle them." ) );
 					}
 					else if ( elapsed > 250 )
 					{
-						check.detail.add( text::both( "That's slow, so lookups in applications will lag." ) );
+						check.detail.add( text::both( "That is slow, so lookups in applications take longer." ) );
 					}
 				}
 				if ( toolkits_asked_ && !toolkits_enabled_ )

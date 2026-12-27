@@ -305,7 +305,7 @@ namespace lexiglance::gui
 			}
 			else
 			{
-				about_->setText( tr( "llama.cpp runs this file on this computer. The models below translate when it cannot. Only use a file from a source that can be trusted." ) );
+				about_->setText( tr( "llama.cpp runs this file on this computer. The models below translate when it cannot. Use only files from a trusted source." ) );
 			}
 			if ( administrator_ )
 			{
@@ -318,7 +318,7 @@ namespace lexiglance::gui
 			prompt_->setPlaceholderText( model != nullptr ? tr( "What %1 was trained with" ).arg( qs( model->name ) ) : qs( translate::defaultPrompt().system ) );
 			if ( model == nullptr && !file.isEmpty() && !here )
 			{
-				say( tr( "%1 is not there any more." ).arg( QDir::toNativeSeparators( file ) ) );
+				say( tr( "%1 no longer exists." ).arg( QDir::toNativeSeparators( file ) ) );
 			}
 		}
 		else if ( engine == server )

@@ -284,11 +284,11 @@ namespace lexiglance::lang::addon
 			}
 			if ( dictionaries > max_dictionaries )
 			{
-				return fail( "it has {} dictionaries, and {} at most are allowed", dictionaries, max_dictionaries );
+				return fail( "it has too many dictionaries ({}, allowed: {})", dictionaries, max_dictionaries );
 			}
 			if ( total > max_addon )
 			{
-				return fail( "it unpacks to {}, and {} at most is allowed", readable( total ), readable( max_addon ) );
+				return fail( "it unpacks to {}, more than the {} allowed", readable( total ), readable( max_addon ) );
 			}
 			std::error_code ec;
 			if ( const auto space = fs::space( paths::dataDir(), ec ); !ec && total + disk_margin > space.available )

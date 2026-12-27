@@ -359,7 +359,7 @@ namespace lexiglance::report
 				out.push_back( { .name = std::move( name ), .title = std::move( title ), .contents = withoutHome( json::serialize( *value, json::shown_prefix ) ) + "\n" } );
 			}
 		};
-		add_json( input.status, "status.json", text::both( "The daemon's status: versions, backend, text capture, scale" ) );
+		add_json( input.status, "status.json", text::both( "The status of Lexiglance: versions, backend, text capture, scale" ) );
 		if ( input.health != nullptr )
 		{
 			json::Writer checks;
@@ -390,7 +390,7 @@ namespace lexiglance::report
 				out.push_back( { .name = file, .title = std::move( title ), .contents = withoutHome( withoutScreenText( join( lines, "\n" ) ) ) + "\n" } );
 			}
 		};
-		add_log( "daemon.log", text::both( "The latest lines of the daemon's log, without the text read" ) );
+		add_log( "daemon.log", text::both( "The latest lines of the log, without the text read" ) );
 		add_log( "application.log", text::both( "The latest lines of the settings window's log, without the text read" ) );
 		return out;
 	}

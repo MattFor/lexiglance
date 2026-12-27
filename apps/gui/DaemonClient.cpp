@@ -90,7 +90,7 @@ namespace lexiglance::gui
 		{
 			if ( reply )
 			{
-				reply( nullptr, tr( "Lexiglance is not running" ) );
+				reply( nullptr, tr( "Lexiglance isn't running" ) );
 			}
 			return;
 		}

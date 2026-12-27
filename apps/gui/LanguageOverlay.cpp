@@ -270,7 +270,7 @@ namespace lexiglance::gui
 			form_ = new NewLanguageOverlay(
 					[this]( const std::string& language ) {
 						// Through a file, as one from somebody else: with every check.
-						QTemporaryFile file( QDir( QDir::tempPath() ).filePath( tr( "lexiglance-XXXXXX.json" ) ) );
+						QTemporaryFile file( QDir( QDir::tempPath() ).filePath( QStringLiteral( "lexiglance-XXXXXX.json" ) ) );
 						if ( !file.open() || file.write( QByteArray::fromStdString( language ) ) < 0 || !file.flush() )
 						{
 							return tr( "Cannot write a temporary file: %1" ).arg( file.errorString() );
@@ -331,7 +331,7 @@ namespace lexiglance::gui
 
 		const QString         name     = qs( contents.name );
 		const lang::Language* language = lang::findLanguage( contents.code );
-		QString               text     = paragraph( error.isEmpty() ? tr( "%1 is installed and turned on." ).arg( name.toHtmlEscaped() ) : tr( "%1 is installed, but Lexiglance did not take it up: %2. It will after a restart (Overview)." ).arg( name.toHtmlEscaped(), error.toHtmlEscaped() ) );
+		QString               text     = paragraph( error.isEmpty() ? tr( "%1 is installed and turned on." ).arg( name.toHtmlEscaped() ) : tr( "%1 is installed, but Lexiglance does not use it yet: %2. Restart Lexiglance on the Overview page." ).arg( name.toHtmlEscaped(), error.toHtmlEscaped() ) );
 		const bool            offers   = !has_dictionary && language != nullptr && !language->recommendedDictionaries().empty();
 		if ( !dictionaries.empty() && !error.isEmpty() )
 		{
@@ -340,7 +340,7 @@ namespace lexiglance::gui
 				std::error_code ec;
 				std::filesystem::remove( dictionary, ec );
 			}
-			text += paragraph( tr( "Its dictionaries are not imported: that needs Lexiglance to run. Installing the file again does it then." ) );
+			text += paragraph( tr( "Its dictionaries are not imported, because Lexiglance isn't running. Start it, then install the file again." ) );
 		}
 		else if ( !dictionaries.empty() )
 		{
@@ -350,7 +350,7 @@ namespace lexiglance::gui
 				params.beginObject().field( "path", dictionary.string() ).field( "delete_source", true ).field( "replace", true ).endObject();
 				context_.client->call( "dictionaries.import", params.take() );
 			}
-			text += paragraph( tr( "Its dictionaries are being imported. The Dictionaries page shows how far that is." ) );
+			text += paragraph( tr( "Its dictionaries are being imported. The Dictionaries page shows the progress." ) );
 		}
 		else if ( offers )
 		{
@@ -390,9 +390,9 @@ namespace lexiglance::gui
 		}
 		const auto models = addon::installedModels( *language );
 		show( tr( "Share %1" ).arg( nameOf( own ) ),
-		      paragraph( tr( "This writes one .zip file. To install it, drop it on the window of Lexiglance, or choose it with Install from file." ) ) +
-		              paragraph( tr( "Dictionaries are not in it, as Lexiglance keeps them only in its own form: the language says where to download them." ) ),
-		      tr( "Save as..." ),
+		      paragraph( tr( "This writes one .zip file. To install it, drop it on the settings window, or choose it with Install from file." ) ) +
+		              paragraph( tr( "The file has no dictionaries, but says where to download them." ) ),
+		      tr( "Save as…" ),
 		      [this, own] { save( own ); } );
 		// Models that can be downloaded are better left out; those that came with it cannot be had elsewhere.
 		const bool recogniser = models.recogniser > 0 && !lang::writtenInCode( own.code );
@@ -404,7 +404,7 @@ namespace lexiglance::gui
 		second_->setChecked( models.translation > 0 && language->translationModel().bundled() );
 		if ( ( recogniser && !language->ocrModels().bundled() ) || ( models.translation > 0 && !language->translationModel().bundled() ) )
 		{
-			warning_->setText( tr( "A model left out is downloaded by whoever installs the language." ) );
+			warning_->setText( tr( "A model left out is downloaded where the language is installed." ) );
 			warning_->show();
 		}
 		place();
@@ -449,7 +449,7 @@ namespace lexiglance::gui
 		}
 		else if ( lang::builtIn( own.code ) )
 		{
-			text += paragraph( tr( "The built-in language that it replaced is back then." ) );
+			text += paragraph( tr( "The built-in language that it replaced comes back." ) );
 		}
 		show( title, text, tr( "Remove" ), act( {} ) );
 		first_->setChecked( false );

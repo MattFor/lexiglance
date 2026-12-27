@@ -287,7 +287,7 @@ namespace
 		const auto problem = [&]( std::string_view layers ) {
 			std::ofstream( directory / "config.json" ) << R"({"model_type":"marian","decoder_attention_heads":8,"d_model":512,"decoder_layers":)" << layers << "}";
 			const auto loaded = translate::Model::load( directory, translate::Precision::Compact, directory, 1 );
-			return loaded ? std::string() : loaded.error().message;
+			return loaded ? std::string() : loaded.error().message.english;
 		};
 		test::expect( problem( "6" ).contains( "tokenizer.json" ) );
 		test::expect( problem( "2000000000" ).contains( "decoder" ) );

@@ -130,7 +130,7 @@ namespace lexiglance::gui
 		vertical_( new QCheckBox( tr( "Vertical text (manga, vertical novels)" ) ) ),
 		model_( new QComboBox() ),
 		own_( new QLabel() ),
-		choose_( new QPushButton( tr( "Choose..." ) ) ),
+		choose_( new QPushButton( tr( "Choose…" ) ) ),
 		remove_( new QPushButton( tr( "Remove" ) ) ),
 		windows_( new QPlainTextEdit() ),
 		status_( new QLabel() ),
@@ -139,19 +139,18 @@ namespace lexiglance::gui
 		progress_( new QProgressBar() )
 	{
 		auto* layout = new QVBoxLayout( this );
-		layout->addWidget( note( tr( "Reads text from the picture of the screen when an application exposes none: games, images, videos, "
-		                             "Wine programs and some terminals. It reads only a small area around the pointer, and only while you hold the trigger." ) ) );
+		layout->addWidget( note( tr( "Reads text from the picture of the screen when an application exposes none: games, images, videos, Wine programs and some terminals. It reads only a small area around the pointer, and only while the trigger is held." ) ) );
 
 		auto* form = new QFormLayout();
 		mode_->addItems( { tr( "Off" ), tr( "When an application exposes no text" ), tr( "Always" ) } );
-		engine_->addItems( { tr( "Automatic (PaddleOCR when installed)" ), tr( "PaddleOCR (most accurate)" ), tr( "Tesseract" ) } );
+		engine_->addItems( { tr( "Automatic (PaddleOCR when installed)" ), tr( "PaddleOCR (most accurate)" ), QStringLiteral( "Tesseract" ) } );
 		model_->addItems( { tr( "Fast" ), tr( "Accurate (slower)" ) } );
 		form->addRow( tr( "Use OCR" ), mode_ );
 		form->addRow( tr( "Engine" ), engine_ );
 		form->addRow( tr( "Tesseract model" ), model_ );
 		auto* own = new QHBoxLayout();
-		choose_->setToolTip( tr( "A PaddleOCR text recognition model (.onnx) to read with instead of the downloaded one. A model without a character list of its own needs it beside it, as a .txt with the same name." ) );
-		remove_->setToolTip( tr( "Deletes Lexiglance's copy of the model. The downloaded one reads again." ) );
+		choose_->setToolTip( tr( "A PaddleOCR text recognition model (.onnx) to use instead of the downloaded one. A model without its own character list needs one beside it: a .txt file with the same name." ) );
+		remove_->setToolTip( tr( "Deletes Lexiglance's copy of the model. The downloaded one is used again." ) );
 		choose_->setAccessibleName( tr( "Choose own recognition model" ) );
 		remove_->setAccessibleName( tr( "Remove own recognition model" ) );
 		own->addWidget( own_, 1 );
@@ -172,7 +171,7 @@ namespace lexiglance::gui
 		status_->setTextInteractionFlags( Qt::TextSelectableByMouse );
 		row->addWidget( status_, 1 );
 		// Only on a Windows that has no Visual C++ Redistributable, which PaddleOCR's runtime imports (updateDownloadButton).
-		runtime_->setToolTip( tr( "Microsoft's runtime, which ONNX Runtime needs: without it PaddleOCR can't read anything. Windows will ask for permission, then Lexiglance restarts to use it." ) );
+		runtime_->setToolTip( tr( "PaddleOCR can't read anything without this runtime from Microsoft. Windows asks for permission, then Lexiglance restarts." ) );
 		runtime_->hide();
 		row->addWidget( runtime_ );
 		row->addWidget( download_ );
@@ -318,14 +317,14 @@ namespace lexiglance::gui
 		runtime_->setVisible( !tesseract && !vcredist::missing().isEmpty() );
 		if ( tesseract )
 		{
-			download_->setText( modelInstalled( model_->currentIndex() == 1 ? "best" : "fast", languages ) ? tr( "Re-download models" ) : tr( "Download Tesseract models" ) );
+			download_->setText( modelInstalled( model_->currentIndex() == 1 ? "best" : "fast", languages ) ? tr( "Download models again" ) : tr( "Download Tesseract models" ) );
 		}
 		else
 		{
 			QString text = tr( "Download PaddleOCR (30–100 MB)" );
 			if ( ocr_install::paddleInstalled( languages ) )
 			{
-				text = tr( "Re-download PaddleOCR" );
+				text = tr( "Download PaddleOCR again" );
 			}
 			else if ( ocr_install::paddleOutdated( languages ) )
 			{
@@ -351,7 +350,7 @@ namespace lexiglance::gui
 	{
 		download_->setEnabled( false );
 		runtime_->setEnabled( false );
-		status_->setText( tr( "Downloading %1..." ).arg( what ) );
+		status_->setText( tr( "Downloading %1…" ).arg( what ) );
 		auto remaining = std::make_shared<std::size_t>( files.size() );
 		auto failure   = std::make_shared<QString>();
 		auto after     = std::make_shared<std::function<QString()>>( std::move( finish ) );
@@ -415,7 +414,7 @@ namespace lexiglance::gui
 	void OcrGroup::reloadCapture()
 	{
 		// The daemon says when it is ready (status.changed).
-		status_->setText( tr( "Text capture: loading the new files..." ) );
+		status_->setText( tr( "Text capture: loading the new files…" ) );
 		context_.client->call( "capture.reset", "{}", [this]( const json::Value*, const QString& reset_error ) {
 			if ( !reset_error.isEmpty() )
 			{
@@ -480,7 +479,7 @@ namespace lexiglance::gui
 	void OcrGroup::installRedist()
 	{
 		const QString installer = std::exchange( redist_, QString() );
-		status_->setText( tr( "Installing the Microsoft Visual C++ Redistributable. Windows will ask for permission." ) );
+		status_->setText( tr( "Installing the Microsoft Visual C++ Redistributable. Windows asks for permission." ) );
 		download_->setEnabled( false );
 		runtime_->setEnabled( false );
 		log::info( "installing the Visual C++ Redistributable ({})", ss( installer ) );
@@ -495,7 +494,7 @@ namespace lexiglance::gui
 				return;
 			}
 			log::info( "the Visual C++ Redistributable is installed; starting the daemon again" );
-			status_->setText( tr( "Text capture: restarting Lexiglance to use the new runtime..." ) );
+			status_->setText( tr( "Text capture: restarting Lexiglance to use the new runtime…" ) );
 			context_.client->startDaemon( true );
 		} );
 	}

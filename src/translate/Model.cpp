@@ -277,7 +277,7 @@ namespace lexiglance::translate
 		{
 			if ( given_up && given_up() )
 			{
-				return fail( "given up for a newer text" );
+				return fail( "stopped for a newer text" );
 			}
 			const std::int64_t                token = written.back();
 			const std::array<std::int64_t, 2> one{ 1, 1 };

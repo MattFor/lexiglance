@@ -175,28 +175,27 @@ namespace lexiglance::gui
 		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), tr( "Remove" ) ) ),
 		up_( new QPushButton( QIcon::fromTheme( QStringLiteral( "go-up" ) ), QString() ) ),
 		down_( new QPushButton( QIcon::fromTheme( QStringLiteral( "go-down" ) ), QString() ) ),
-		sort_( new QPushButton( QIcon::fromTheme( QStringLiteral( "view-sort-ascending" ) ), tr( "Sort automatically..." ) ) )
+		sort_( new QPushButton( QIcon::fromTheme( QStringLiteral( "view-sort-ascending" ) ), tr( "Sort automatically…" ) ) )
 	{
 		auto* layout = new QVBoxLayout( this );
 		layout->setContentsMargins( 24, 20, 24, 20 );
 		layout->setSpacing( 10 );
 
-		auto* intro = new QLabel( tr( "Lexiglance reads Yomitan dictionaries. The popup shows results in the order below: drag a dictionary up or down to change it, "
-		                              "or click Sort automatically to put word dictionaries first, then names, kanji and frequency lists. To import, drop .zip files (or folders of them) anywhere on this window." ) );
+		auto* intro = new QLabel( tr( "The popup shows results in the order below. Drag a dictionary to move it. To import Yomitan dictionaries, drop .zip files, or folders of them, anywhere on this window." ) );
 		intro->setWordWrap( true );
 		layout->addWidget( intro );
 
 		auto* toolbar     = new QHBoxLayout();
-		auto* recommended = new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), tr( "Get recommended dictionaries..." ) );
-		auto* import      = new QPushButton( QIcon::fromTheme( QStringLiteral( "document-open" ) ), tr( "Import from file..." ) );
+		auto* recommended = new QPushButton( QIcon::fromTheme( QStringLiteral( "folder-download" ) ), tr( "Get recommended dictionaries…" ) );
+		auto* import      = new QPushButton( QIcon::fromTheme( QStringLiteral( "document-open" ) ), tr( "Import from file…" ) );
 		auto* updates     = new QPushButton( QIcon::fromTheme( QStringLiteral( "view-refresh" ) ), tr( "Check for updates" ) );
-		up_->setToolTip( tr( "Move up: its results show earlier" ) );
-		down_->setToolTip( tr( "Move down: its results show later" ) );
+		up_->setToolTip( tr( "Move up" ) );
+		down_->setToolTip( tr( "Move down" ) );
 		toolbar->addWidget( recommended );
 		toolbar->addWidget( import );
 		toolbar->addWidget( updates );
 		toolbar->addStretch( 1 );
-		sort_->setToolTip( tr( "Puts word dictionaries first (the best-known at the top), then names, grammar, specialised and monolingual ones, kanji, and frequency and pitch lists. Shows you the new order first." ) );
+		sort_->setToolTip( tr( "Puts word dictionaries first, then names, grammar, specialised and monolingual ones, kanji, and frequency and pitch lists. Shows the new order before anything changes." ) );
 		toolbar->addWidget( sort_ );
 		toolbar->addWidget( up_ );
 		toolbar->addWidget( down_ );
@@ -294,19 +293,19 @@ namespace lexiglance::gui
 		client().onEvent( [this]( std::string_view name, const json::Value& params ) {
 			if ( name == "import.started" )
 			{
-				setBusy( tr( "Importing %1..." ).arg( QFileInfo( qs( params["path"].asString() ) ).fileName() ), 0, 0 );
+				setBusy( tr( "Importing %1…" ).arg( QFileInfo( qs( params["path"].asString() ) ).fileName() ), 0, 0 );
 				counted_ = Downloader::counted();
 			}
 			else if ( name == "import.progress" )
 			{
 				const auto total = static_cast<int>( params["total"].asInt() );
-				setBusy( tr( "Importing (%1)..." ).arg( known( params["stage"].asString() ) ), static_cast<int>( params["done"].asInt() ), total );
+				setBusy( tr( "Importing (%1)…" ).arg( known( params["stage"].asString() ) ), static_cast<int>( params["done"].asInt() ), total );
 			}
 			else if ( name == "import.finished" )
 			{
 				if ( params["ok"].asBool() )
 				{
-					setBusy( tr( "Installed %1 (%2 entries) in %3 s" )
+					setBusy( tr( "Installed %1 (entries: %2) in %3 s" )
 					                 .arg( qs( params["title"].asString() ) )
 					                 .arg( params["terms"].asInt() + params["meta"].asInt() + params["kanji"].asInt() )
 					                 .arg( params["seconds"].asDouble(), 0, 'f', 1 ),
@@ -366,7 +365,7 @@ namespace lexiglance::gui
 			on_disk += d.size;
 			return d.enabled;
 		} );
-		showSummary( tr( "%1 of %2 dictionaries enabled · %3 on disk" ).arg( enabled ).arg( installed_.size() ).arg( formatBytes( on_disk ) ) );
+		showSummary( tr( "Dictionaries enabled: %1 of %2 · on disk: %3" ).arg( enabled ).arg( installed_.size() ).arg( formatBytes( on_disk ) ) );
 	}
 
 	void DictionariesPage::reload()
@@ -436,7 +435,7 @@ namespace lexiglance::gui
 		{
 			details_->setHtml( QStringLiteral( "<h3>%1</h3><p>%2</p>" )
 			                           .arg( tr( "No dictionaries installed" ),
-			                                 tr( "Click <b>Get recommended dictionaries</b> to download a starter set for a language." ) ) );
+			                                 tr( "Click <b>Get recommended dictionaries</b> to download a first set for a language." ) ) );
 		}
 		showDetails();
 	}
@@ -660,7 +659,7 @@ namespace lexiglance::gui
 		downloads_.pop_front();
 		const QString target = downloadPath( next.name );
 
-		setBusy( tr( "Downloading %1..." ).arg( next.name ), 0, 0 );
+		setBusy( tr( "Downloading %1…" ).arg( next.name ), 0, 0 );
 		downloader_->download(
 				next.url,
 				target,
@@ -790,7 +789,7 @@ namespace lexiglance::gui
 			return;
 		}
 
-		setBusy( tr( "Checking %1 dictionaries for updates..." ).arg( candidates.size() ), 0, 0 );
+		setBusy( tr( "Checking the dictionaries for updates (%1)…" ).arg( candidates.size() ), 0, 0 );
 		auto remaining = std::make_shared<std::size_t>( candidates.size() );
 		auto updates   = std::make_shared<std::vector<Download>>();
 		for ( const auto& d : candidates )

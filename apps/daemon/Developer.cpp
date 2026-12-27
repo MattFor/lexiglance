@@ -37,7 +37,7 @@ namespace lexiglance::daemon
 		std::vector<health::Check> madeUp( std::string_view name )
 		{
 			using health::Severity;
-			const auto made_up = []( text::Both detail ) { return detail.add( text::both( "(Simulated by developer mode: Developer -> Simulate.)" ) ); };
+			const auto made_up = []( text::Both detail ) { return detail.add( text::both( "(Simulated by developer mode: Developer → Simulate.)" ) ); };
 			if ( name == "info" )
 			{
 				return { { .id = "simulated-info", .title = text::both( "Simulated notice" ), .status = Severity::Info, .detail = made_up( text::both( "Something worth knowing, with nothing to fix." ) ) } };

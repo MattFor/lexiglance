@@ -135,13 +135,10 @@ namespace lexiglance::gui
 
 		auto* models_box    = new QGroupBox( tr( "Models" ) );
 		auto* models_layout = new QVBoxLayout( models_box );
-		models_layout->addWidget( note( tr( "Tick the languages to translate, and Compact or Full precision for each. Until the ticked kind is downloaded, a language "
-		                                    "translates with the other one where it is here. Select rows to download them again, or to remove what they don't use." ) ) );
+		models_layout->addWidget( note( tr( "Tick the languages to translate, and Compact or Full precision for each. Until the ticked kind is downloaded, the other kind translates where it is installed. Select rows to download them again or to remove unused weights." ) ) );
 		precision_->addItem( tr( "Compact" ), QString::fromUtf8( translate::precisionName( translate::Precision::Compact ) ) );
 		precision_->addItem( tr( "Full precision where a model has it: faster and a little more accurate" ), QString::fromUtf8( translate::precisionName( translate::Precision::Full ) ) );
-		precision_->setToolTip( tr( "Sets every language below at once; each one can then be changed in the table. Compact models round their weights to eight bits: "
-		                            "a quarter to half of the download and about half the memory. Full precision models translate faster on most processors "
-		                            "and a little more accurately, but use about twice the memory while loaded (up to 1 GB). Some models come compact only." ) );
+		precision_->setToolTip( tr( "Sets every language below at once. Compact models round their weights to eight bits: a quarter to half of the download and about half the memory. Full precision models are faster on most processors and a little more accurate, but use up to 1 GB of memory while loaded. Some models come compact only." ) );
 		auto* precision_form = new QFormLayout();
 		precision_form->addRow( tr( "All languages" ), precision_ );
 		models_layout->addLayout( precision_form );
@@ -714,7 +711,7 @@ namespace lexiglance::gui
 		}
 		params.endObject();
 		test_button_->setEnabled( false );
-		test_result_->setText( tr( "Translating..." ) );
+		test_result_->setText( tr( "Translating…" ) );
 		const auto started = std::chrono::steady_clock::now();
 		client().call(
 				"translate",

@@ -223,7 +223,7 @@ namespace
 		}
 		{
 			auto bare = addon::Addon::open( home.folder / "bare.zip" );
-			test::expect( bare && bare->contents().replaces.size() == 2 && bare->contents().replaces.back().contains( "deleted" ) );
+			test::expect( bare && bare->contents().replaces.size() == 2 && bare->contents().replaces.back().english.contains( "deleted" ) );
 			test::expect( bare && !bare->contents().hasModels() && bare->install().has_value() );
 		}
 		// One of its dictionaries takes the place of an installed one of the same title, which is said before.
@@ -276,7 +276,7 @@ namespace
 		const auto file   = std::format( R"({{"code":"es","script":["0061"],"translation":{{"model":"x/m"}},"dictionaries":[{{"title":"{}","download":"https://huggingface.co/x/m"}}]}})", title );
 		const auto opened = addon::Addon::open( zip( home.folder / "x.zip", { { "language.json", file }, { "dictionaries/a.zip", read( test::fixtureZip() ) } } ) );
 		// The dictionary that comes with it is not one of them, but does not take the model's line along.
-		test::expect( opened && opened->contents().downloads == std::vector<std::pair<std::string, std::string>>{ { "Translation model", "https://huggingface.co/x/m" } } );
+		test::expect( opened && opened->contents().downloads == std::vector<std::pair<lg::text::Both, std::string>>{ { "Translation model", "https://huggingface.co/x/m" } } );
 	} );
 
 	const test::Registrar add_on_folders( "removing a language keeps the language models beside its own", [] {

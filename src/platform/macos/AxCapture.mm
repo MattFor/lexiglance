@@ -442,8 +442,7 @@ namespace lexiglance::platform
 				if ( AXIsProcessTrusted() == 0 )
 				{
 					check.status = health::Severity::Error;
-					check.detail = text::both( "Lexiglance doesn't have the Accessibility permission, so it can't read text in applications (only OCR and selections "
-					                           "work). Turn Lexiglance on in System Settings -> Privacy & Security -> Accessibility." );
+					check.detail = text::both( "Lexiglance doesn't have the Accessibility permission, so it can't read text in applications (only OCR and selections work). Turn Lexiglance on in System Settings → Privacy & Security → Accessibility." );
 					check.fix    = "open-privacy-accessibility";
 					out.push_back( std::move( check ) );
 					return;
@@ -458,7 +457,7 @@ namespace lexiglance::platform
 				                                             : text::both( "The application in front didn't answer through accessibility, so OCR reads its text." );
 				if ( answered && elapsed > 250 )
 				{
-					check.detail.add( text::both( "That's slow, so lookups in applications will lag." ) );
+					check.detail.add( text::both( "That is slow, so lookups in applications take longer." ) );
 				}
 				out.push_back( std::move( check ) );
 			}

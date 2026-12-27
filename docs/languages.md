@@ -28,7 +28,7 @@ Everything is under **Scanning -> Languages**. A language works as soon as it is
 
 ### Make one
 
-1. Click **New language...**.
+1. Click **New language…**.
 2. Type the name of the language, or its code. The code and the alphabet are filled in.
 3. Under **Special letters**, type letters that only this language has, such as `ñ`. This can stay empty.
 4. Read what the form says about the dictionary and OCR, then click **Create**.
@@ -45,7 +45,7 @@ What works depends on the alphabet:
 
 ### Share one
 
-1. Select the language and click **Share...**.
+1. Select the language and click **Share…**.
 2. Choose whether its OCR and translation models go into the file. They make it large.
 3. Save the `.zip` file and send it.
 
@@ -53,12 +53,12 @@ Dictionaries are not in the file. The language says where to download them.
 
 ### Install one
 
-Drop the file on the window, or click **Install from file...**. Lexiglance first shows what is in it, what it replaces
+Drop the file on the window, or click **Install from file…**. Lexiglance first shows what is in it, what it replaces
 and where its dictionaries and models would be downloaded from. Nothing changes before **Install** is clicked.
 
 Install a language with an OCR or translation model only from someone trusted: Lexiglance runs these models.
 
-**Remove...** deletes an added language and its models. If it took the place of a built-in language, the built-in one is
+**Remove…** deletes an added language and its models. If it took the place of a built-in language, the built-in one is
 back. Its dictionaries stay unless the box for them is ticked.
 
 The same from a terminal:

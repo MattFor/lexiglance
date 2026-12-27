@@ -830,9 +830,7 @@ namespace lexiglance::platform
 							  .title  = text::both( "Programs run as administrator" ),
 							  .status = health::Severity::Warning,
 							  .detail = text::both(
-									  "These programs ran as administrator, and Lexiglance doesn't: {}. While one of them is in front, Windows keeps its keys "
-									  "and clicks from Lexiglance, so the trigger does nothing there. Start it without administrator rights, or run Lexiglance "
-									  "as administrator too (Overview -> Startup; Windows asks once).",
+									  "These programs ran as administrator, and Lexiglance doesn't: {}. While one of them is in front, Windows keeps its keys and clicks from Lexiglance, so the trigger does nothing there. Start it without administrator rights, or run Lexiglance as administrator too (Overview → Startup; Windows asks once).",
 									  text::joined( elevated_seen_ )
 							  ),
 							  .fix = "run-as-administrator" }

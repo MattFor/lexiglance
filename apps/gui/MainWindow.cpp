@@ -270,7 +270,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		addPage( new TranslationPage( context ), tr( "Translation" ), QStringLiteral( "preferences-desktop-locale" ) );
 		addPage( new AppearancePage( context ), tr( "Appearance" ), QStringLiteral( "preferences-desktop-theme" ) );
 		addPage( search_page_, tr( "Search" ), QStringLiteral( "edit-find" ) );
-		addPage( new AnkiPage( context ), tr( "Anki" ), QStringLiteral( "document-send" ) );
+		addPage( new AnkiPage( context ), QStringLiteral( "Anki" ), QStringLiteral( "document-send" ) );
 		addPage( new StatisticsPage( context ), tr( "Statistics" ), QStringLiteral( "office-chart-bar" ) );
 		addPage( new AboutPage( context ), tr( "About" ), QStringLiteral( "help-about" ) );
 		developer_ = new DeveloperPage( context, { .show_setup = [this] { showSetup( 0, true ); }, .show_changes = [this]( const QString& changed ) { showChanges( changed ); } } );
@@ -363,7 +363,7 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		setAcceptDrops( true );
 
 		setupTray();
-		connection_->setText( tr( "Connecting..." ) );
+		connection_->setText( tr( "Connecting…" ) );
 		start_button_->hide();
 		client_->connectNow();
 
@@ -695,10 +695,10 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 		} );
 		recent_menu_ = menu->addMenu( tr( "Recent lookups" ) );
 		recent_menu_->menuAction()->setEnabled( false );
-		menu->addAction( tr( "Search..." ), this, [this] { showPage( QStringLiteral( "search" ) ); } );
-		menu->addAction( tr( "Settings..." ), this, [this] { present(); } );
+		menu->addAction( tr( "Search" ), this, [this] { showPage( QStringLiteral( "search" ) ); } );
+		menu->addAction( tr( "Settings" ), this, [this] { present(); } );
 		menu->addSeparator();
-		menu->addAction( tr( "Report a problem..." ), this, [this] { showPage( QStringLiteral( "report" ) ); } );
+		menu->addAction( tr( "Report a problem…" ), this, [this] { showPage( QStringLiteral( "report" ) ); } );
 		menu->addSeparator();
 		menu->addAction( tr( "Stop Lexiglance" ), this, [this] { client_->call( "shutdown" ); } );
 		menu->addAction( tr( "Quit (lookups keep working)" ), qApp, &QApplication::quit );

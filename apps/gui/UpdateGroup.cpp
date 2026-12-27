@@ -145,11 +145,11 @@ namespace lexiglance::gui
 				case Kind::MacApp:
 					return tr( "Updates replace %1 and reopen Lexiglance." ).arg( appBundle() );
 				case Kind::Deb:
-					return tr( "Installed from the .deb package: updates install the new package and ask for your password." );
+					return tr( "Installed from the .deb package: updates install the new package and ask for the password." );
 				case Kind::Rpm:
-					return tr( "Installed from the .rpm package: updates install the new package and ask for your password." );
+					return tr( "Installed from the .rpm package: updates install the new package and ask for the password." );
 				case Kind::Pacman:
-					return tr( "Installed from the AUR: update it with your AUR helper, such as paru -Syu or yay -Syu." );
+					return tr( "Installed from the AUR: update it with an AUR helper, such as paru -Syu or yay -Syu." );
 				case Kind::Source:
 					return channel != "stable" ? tr( "Built from source: update it with git pull and a rebuild, or use Install release to put the newest release in its place." )
 					                           : tr( "Built from source: update it with git pull and a rebuild." );
@@ -306,7 +306,7 @@ chmod 755 "$folder"
 		progress_->hide();
 		layout->addWidget( progress_ );
 		automatic_->setText( installsAutomatically( kind ) ? tr( "Install updates automatically" ) : tr( "Check for updates automatically" ) );
-		automatic_->setToolTip( tr( "Looks for a new version when Lexiglance starts, when these settings open and every hour." ) );
+		automatic_->setToolTip( tr( "Checks when Lexiglance starts, when this window opens and every hour." ) );
 		layout->addWidget( automatic_ );
 		note_->setText( describe( kind ) );
 		note_->setTextFormat( Qt::PlainText );
@@ -316,7 +316,7 @@ chmod 755 "$folder"
 
 		auto memory = applicationMemory();
 		automatic_->setChecked( memory.value( QStringLiteral( "update/automatic" ), true ).toBool() );
-		status_->setText( tr( "You have Lexiglance %1." ).arg( qs( version ) ) );
+		status_->setText( tr( "Installed: Lexiglance %1." ).arg( qs( version ) ) );
 		if ( background_ )
 		{
 			// Only when updates are automatic, and only where they need no questions. What comes after an update (its
@@ -421,7 +421,7 @@ chmod 755 "$folder"
 
 	void UpdateGroup::check( std::function<void()> then )
 	{
-		status_->setText( tr( "Looking for a newer version..." ) );
+		status_->setText( tr( "Checking for updates…" ) );
 		looked_          = QDateTime::currentSecsSinceEpoch();
 		failed_          = false;
 		auto       found = std::make_shared<std::function<void()>>( std::move( then ) );
@@ -516,7 +516,7 @@ chmod 755 "$folder"
 		// Next to the AppImage, to replace it in one step; elsewhere with the other downloads.
 		const QString target = kind == Kind::AppImage ? appImagePath() + QStringLiteral( ".update" ) : updateDirectory() + "/" + name;
 		QDir().mkpath( QFileInfo( target ).absolutePath() );
-		status_->setText( tr( "Downloading %1..." ).arg( name ) );
+		status_->setText( tr( "Downloading %1…" ).arg( name ) );
 		downloader_->fetch( QUrl( base + QStringLiteral( "SHA256SUMS" ) ), [this, kind, automatic, name, base, target]( const QByteArray& sums, const QString& error ) {
 			const QByteArray expected = listedChecksum( sums, name );
 			if ( !error.isEmpty() || expected.isEmpty() )
@@ -567,7 +567,7 @@ chmod 755 "$folder"
 			memory.setValue( QStringLiteral( "update/installing" ), latest_ );
 			memory.setValue( QStringLiteral( "update/started" ), QDateTime::currentSecsSinceEpoch() );
 		}
-		status_->setText( tr( "Installing Lexiglance %1..." ).arg( latest_ ) );
+		status_->setText( tr( "Installing Lexiglance %1…" ).arg( latest_ ) );
 		progress_->hide();
 
 		switch ( kind )
@@ -721,11 +721,11 @@ chmod 755 "$folder"
 		{
 			if ( newer )
 			{
-				status_->setText( tr( "Lexiglance %1 is out. You have %2." ).arg( latest_, current ) );
+				status_->setText( tr( "Lexiglance %1 is available. Installed: %2." ).arg( latest_, current ) );
 			}
 			else if ( ahead )
 			{
-				status_->setText( tr( "You have Lexiglance %1, newer than the latest release (%2)." ).arg( current, latest_ ) );
+				status_->setText( tr( "Lexiglance %1 is newer than the latest release (%2)." ).arg( current, latest_ ) );
 			}
 			else
 			{
@@ -744,11 +744,11 @@ chmod 755 "$folder"
 		}
 		if ( kind == Kind::Other )
 		{
-			update_->setText( tr( "Download the latest" ) );
+			update_->setText( tr( "Download latest version" ) );
 		}
 		else if ( latest_.isEmpty() )
 		{
-			update_->setText( tr( "Update to the latest" ) );
+			update_->setText( tr( "Install latest version" ) );
 		}
 		else
 		{
@@ -767,7 +767,7 @@ chmod 755 "$folder"
 			}
 			update_->setText( action.arg( latest_ ) );
 		}
-		update_->setToolTip( kind == Kind::Other ? tr( "Opens the download page of the newest release for this system" ) : tr( "Downloads %1 from the newest release and installs it, even if it's the version you have" ).arg( assetName( kind ) ) );
+		update_->setToolTip( kind == Kind::Other ? tr( "Opens the download page of the newest release for this system" ) : tr( "Downloads %1 from the newest release and installs it, even when that version is installed already" ).arg( assetName( kind ) ) );
 		update_->setProperty( "primary", newer );
 		repolish( update_ );
 	}
@@ -805,7 +805,7 @@ chmod 755 "$folder"
 			return;
 		}
 		const QString installer = vcredist::installerPath();
-		status_->setText( tr( "Updated to Lexiglance %1. Downloading the Visual C++ Redistributable, which OCR needs..." ).arg( qs( version ) ) );
+		status_->setText( tr( "Updated to Lexiglance %1. Downloading the Visual C++ Redistributable, which OCR needs…" ).arg( qs( version ) ) );
 		progress_->show();
 		setBusy( true );
 		downloader_->download(
@@ -821,7 +821,7 @@ chmod 755 "$folder"
 						status_->setText( tr( "Updated to Lexiglance %1. OCR still needs the Visual C++ Redistributable (Overview → Health)." ).arg( qs( version ) ) );
 						return;
 					}
-					status_->setText( tr( "Updated to Lexiglance %1. Installing the Visual C++ Redistributable. Windows will ask for permission." ).arg( qs( version ) ) );
+					status_->setText( tr( "Updated to Lexiglance %1. Installing the Visual C++ Redistributable. Windows asks for permission." ).arg( qs( version ) ) );
 					vcredist::install( this, installer, [this]( const QString& problem ) {
 						if ( !problem.isEmpty() )
 						{

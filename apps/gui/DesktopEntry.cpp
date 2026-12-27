@@ -791,7 +791,7 @@ namespace lexiglance::gui::desktop
 				}
 			}
 		}
-		return !menuEntryShown() || failed( error, tr( "Couldn't remove %1 from the menu" ), tr( "Lexiglance" ) );
+		return !menuEntryShown() || failed( error, tr( "Couldn't remove %1 from the menu" ), QStringLiteral( "Lexiglance" ) );
 	}
 
 	bool autostartEnabled()

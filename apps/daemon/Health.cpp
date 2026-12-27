@@ -185,7 +185,7 @@ namespace lexiglance::daemon
 			const std::scoped_lock lock( problems_mutex_ );
 			for ( const auto& [problem, fix] : startup_problems_ )
 			{
-				checks.push_back( { .id = "startup", .title = both( "Start-up" ), .status = Severity::Error, .detail = problem, .fix = fix } );
+				checks.push_back( { .id = "startup", .title = both( "Startup" ), .status = Severity::Error, .detail = problem, .fix = fix } );
 			}
 		}
 
@@ -233,7 +233,7 @@ namespace lexiglance::daemon
 					{
 						if ( check.id == "elevated" )
 						{
-							check.detail.add( both( "Run as administrator is already on but didn't take effect (see Start-up): click Run as administrator to set it up again." ) );
+							check.detail.add( both( "Run as administrator is already on but didn't take effect (see Startup): click Run as administrator to set it up again." ) );
 						}
 					}
 				}
@@ -582,7 +582,7 @@ namespace lexiglance::daemon
 			else
 			{
 				check.status = Severity::Warning;
-				check.detail = both( "Couldn't reach AnkiConnect at {} ({}). Start Anki with the AnkiConnect add-on, or turn off the \"add to Anki\" button.", report::withoutSecrets( cfg->anki.url ), anki.error().message );
+				check.detail = both( "Couldn't reach AnkiConnect at {} ({}). Start Anki with the AnkiConnect add-on, or turn the Anki button off.", report::withoutSecrets( cfg->anki.url ), anki.error().message );
 				check.fix    = "open-anki";
 			}
 			checks.push_back( std::move( check ) );

@@ -833,9 +833,7 @@ namespace lexiglance::platform
 							{ .id     = "input-monitoring",
 							  .title  = text::both( "Input Monitoring" ),
 							  .status = health::Severity::Error,
-							  .detail = text::both( "macOS isn't letting Lexiglance see the keyboard, so it never sees the trigger and nothing is looked up. Turn "
-							                        "Lexiglance on in System Settings -> Privacy & Security -> Input Monitoring, then restart Lexiglance (macOS "
-							                        "only applies it to programs started afterwards)." ),
+							  .detail = text::both( "macOS isn't letting Lexiglance see the keyboard, so it never sees the trigger and nothing is looked up. Turn Lexiglance on in System Settings → Privacy & Security → Input Monitoring, then restart Lexiglance (macOS only applies it to programs started afterwards)." ),
 							  .fix    = "open-privacy-input-monitoring" }
 					);
 				}

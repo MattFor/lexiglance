@@ -232,7 +232,7 @@ namespace
 		service.reload();
 		server.letGo();
 		const auto translated = answer.get();
-		test::expectEqual( translated ? *translated : translated.error().message, std::string( "book" ) );
+		test::expectEqual( translated ? *translated : translated.error().message.english, std::string( "book" ) );
 		test::expect( !service.cached( *xx, "книга" ).has_value() );
 		// Asked for again, it is.
 		test::expectEqual( service.translateNow( *xx, "книга", std::chrono::seconds( 20 ) ).value_or( "" ), std::string( "book" ) );

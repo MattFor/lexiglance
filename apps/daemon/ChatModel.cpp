@@ -169,7 +169,7 @@ namespace lexiglance::daemon
 			}
 			if ( abandoned( given_up ) )
 			{
-				return fail( "given up while the model loaded" );
+				return fail( "stopped while the model was loading" );
 			}
 			if ( std::chrono::steady_clock::now() > until )
 			{

@@ -83,7 +83,7 @@ namespace lexiglance::gui
 		sources_( new QPlainTextEdit() ),
 		test_audio_( new QPushButton( QIcon::fromTheme( QStringLiteral( "audio-volume-high" ) ), tr( "Test" ) ) ),
 		audio_status_( new QLabel() ),
-		anki_enabled_( new QCheckBox( tr( "Show an \"add to Anki\" button on every entry" ) ) ),
+		anki_enabled_( new QCheckBox( tr( "Show an Anki button on every entry" ) ) ),
 		url_( new QLineEdit() ),
 		key_( new QLineEdit() ),
 		connect_( new QPushButton( QIcon::fromTheme( QStringLiteral( "network-connect" ) ), tr( "Connect" ) ) ),
@@ -125,7 +125,7 @@ namespace lexiglance::gui
 		audio->addLayout( audio_row );
 		layout->addWidget( audio_box );
 
-		auto* anki_box = new QGroupBox( tr( "Anki" ) );
+		auto* anki_box = new QGroupBox( QStringLiteral( "Anki" ) );
 		auto* anki     = new QVBoxLayout( anki_box );
 		anki->addWidget( note( tr( "Install the <a href=\"https://ankiweb.net/shared/info/2055492159\">AnkiConnect</a> add-on and keep Anki "
 		                           "running. Notes get the word, reading, definitions, the sentence it was found in and its audio." ) ) );
@@ -163,7 +163,7 @@ namespace lexiglance::gui
 		{
 			markers << QStringLiteral( "{%1}" ).arg( qs( marker ) );
 		}
-		anki->addWidget( note( tr( "Markers you can use in a field: %1" ).arg( markers.join( QStringLiteral( " " ) ) ) ) );
+		anki->addWidget( note( tr( "Markers for the fields: %1" ).arg( markers.join( QStringLiteral( " " ) ) ) ) );
 		layout->addWidget( anki_box );
 		layout->addStretch( 1 );
 
@@ -353,7 +353,7 @@ namespace lexiglance::gui
 			reply->deleteLater();
 			if ( reply->error() != QNetworkReply::NoError )
 			{
-				done( {}, tr( "Couldn't reach AnkiConnect. Make sure Anki is running with the AnkiConnect add-on." ) );
+				done( {}, tr( "Couldn't reach AnkiConnect. Start Anki with the AnkiConnect add-on." ) );
 				return;
 			}
 			const auto document = QJsonDocument::fromJson( reply->readAll() );

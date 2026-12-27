@@ -10,7 +10,7 @@ unpacking it elsewhere.
 
 ## Desktop autostart (any desktop, recommended)
 
-**Overview -> Start Lexiglance automatically when I log in** in the settings application writes
+**Overview -> Start Lexiglance at login** in the settings application writes
 `~/.config/autostart/lexiglance-daemon.desktop` (on Windows the `Run` registry key, on macOS a LaunchAgent). Every
 XDG desktop starts it with the session. The same file ships as `services/xdg/lexiglance-daemon.desktop`.
 

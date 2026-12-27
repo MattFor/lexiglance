@@ -139,7 +139,7 @@ namespace lexiglance::gui
 	AppearancePage::AppearancePage( Context context, QWidget* parent ) :
 		Page( std::move( context ), parent ),
 		themes_( new QToolButton() ),
-		save_theme_( new QPushButton( tr( "Save as theme..." ) ) ),
+		save_theme_( new QPushButton( tr( "Save as theme…" ) ) ),
 		design_( combo( { tr( "Friendly" ), tr( "Classic (Yomitan)" ), tr( "Compact" ) } ) ),
 		scheme_( combo( { tr( "Default" ), tr( "Paper" ), tr( "Nord" ), tr( "Sakura" ), tr( "Matcha" ), tr( "Midnight" ), tr( "High contrast" ) } ) ),
 		theme_( combo( { tr( "Follow the desktop" ), tr( "Dark" ), tr( "Light" ) } ) ),
@@ -151,19 +151,19 @@ namespace lexiglance::gui
 		default_font_( new QCheckBox( tr( "Default (Noto Sans CJK JP)" ) ) ),
 #endif
 		font_( new QFontComboBox() ),
-		font_size_( spin( 6, 72, tr( " px" ) ) ),
-		headword_size_( spin( 0, 120, tr( " px" ), tr( "Automatic" ) ) ),
-		furigana_size_( spin( 0, 72, tr( " px" ), tr( "Automatic" ) ) ),
+		font_size_( spin( 6, 72, QStringLiteral( " px" ) ) ),
+		headword_size_( spin( 0, 120, QStringLiteral( " px" ), tr( "Automatic" ) ) ),
+		furigana_size_( spin( 0, 72, QStringLiteral( " px" ), tr( "Automatic" ) ) ),
 		scale_( new QDoubleSpinBox() ),
-		width_( spin( 200, 2000, tr( " px" ) ) ),
-		height_( spin( 100, 2000, tr( " px" ) ) ),
-		corner_radius_( spin( 0, 32, tr( " px" ), tr( "Square" ) ) ),
-		border_width_( spin( 0, 8, tr( " px" ), tr( "None" ) ) ),
-		padding_( spin( 0, 40, tr( " px" ) ) ),
+		width_( spin( 200, 2000, QStringLiteral( " px" ) ) ),
+		height_( spin( 100, 2000, QStringLiteral( " px" ) ) ),
+		corner_radius_( spin( 0, 32, QStringLiteral( " px" ), tr( "Square" ) ) ),
+		border_width_( spin( 0, 8, QStringLiteral( " px" ), tr( "None" ) ) ),
+		padding_( spin( 0, 40, QStringLiteral( " px" ) ) ),
 		opacity_( spin( 30, 100, QStringLiteral( " %" ) ) ),
 		placement_( combo( { tr( "Below the text" ), tr( "Above the text" ) } ) ),
-		offset_x_( spin( -500, 500, tr( " px" ) ) ),
-		offset_y_( spin( -500, 500, tr( " px" ) ) ),
+		offset_x_( spin( -500, 500, QStringLiteral( " px" ) ) ),
+		offset_y_( spin( -500, 500, QStringLiteral( " px" ) ) ),
 		select_button_( combo( { tr( "Right button" ), tr( "Middle button" ) } ) ),
 		furigana_( new QCheckBox( tr( "Furigana above the headword" ) ) ),
 		reading_( new QCheckBox( tr( "Reading next to the headword" ) ) ),
@@ -173,7 +173,7 @@ namespace lexiglance::gui
 		pitch_( new QCheckBox( tr( "Pitch accent" ) ) ),
 		dictionary_( new QCheckBox( tr( "Dictionary names" ) ) ),
 		buttons_( new QCheckBox( tr( "Audio and Anki buttons" ) ) ),
-		button_size_( spin( 0, 96, tr( " px" ), tr( "Automatic" ) ) ),
+		button_size_( spin( 0, 96, QStringLiteral( " px" ), tr( "Automatic" ) ) ),
 		kanji_( new QCheckBox( tr( "Kanji entries when no word matches" ) ) ),
 		max_senses_( spin( 0, 50, QString(), tr( "All" ) ) ),
 		results_( spin( 1, 200 ) ),
@@ -182,10 +182,10 @@ namespace lexiglance::gui
 		highlight_style_( combo( { tr( "Underline" ), tr( "Outline" ), tr( "Highlighter (filled box)" ), tr( "Double underline" ), tr( "Dotted underline" ), tr( "Wavy underline" ), tr( "Corner brackets" ) } ) ),
 		highlight_( new QPushButton() ),
 		highlight_auto_( new QCheckBox( tr( "Pick a colour that suits the background under the text" ) ) ),
-		highlight_thickness_( spin( 1, 12, tr( " px" ) ) ),
-		highlight_radius_( spin( 0, 32, tr( " px" ), tr( "Square" ) ) ),
-		highlight_padding_x_( spin( -16, 16, tr( " px" ) ) ),
-		highlight_padding_y_( spin( -16, 16, tr( " px" ) ) ),
+		highlight_thickness_( spin( 1, 12, QStringLiteral( " px" ) ) ),
+		highlight_radius_( spin( 0, 32, QStringLiteral( " px" ), tr( "Square" ) ) ),
+		highlight_padding_x_( spin( -16, 16, QStringLiteral( " px" ) ) ),
+		highlight_padding_y_( spin( -16, 16, QStringLiteral( " px" ) ) ),
 		compositor_( combo( { tr( "Automatic (check for a compositor)" ), tr( "Translucent (needs a compositor)" ), tr( "Highlighter (no compositor)" ) } ) ),
 		preview_text_( new QLineEdit() ),
 		highlight_preview_( new QLabel() ),
@@ -224,10 +224,10 @@ namespace lexiglance::gui
 		auto* theme_menu = new QMenu( themes_ );
 		themes_->setMenu( theme_menu );
 		connect( theme_menu, &QMenu::aboutToShow, this, [this, theme_menu] { fillThemeMenu( theme_menu ); } );
-		auto* reset_look = new QPushButton( tr( "Reset to defaults..." ) );
-		reset_look->setToolTip( tr( "Puts back the friendly design and the default colours, window and highlight. Your saved themes are kept." ) );
+		auto* reset_look = new QPushButton( tr( "Reset to defaults…" ) );
+		reset_look->setToolTip( tr( "Puts back the default design, colours, window and highlight. Saved themes stay." ) );
 		connect( reset_look, &QPushButton::clicked, this, [this] {
-			if ( !confirm( this, tr( "Reset the appearance" ), tr( "The popup and the highlight go back to their defaults. Your saved themes are kept." ), tr( "Reset" ) ) )
+			if ( !confirm( this, tr( "Reset the appearance" ), tr( "The popup and the highlight go back to their defaults. Saved themes stay." ), tr( "Reset" ) ) )
 			{
 				return;
 			}
@@ -244,7 +244,7 @@ namespace lexiglance::gui
 		look->addRow( theme_row );
 		design_->setItemData( 0, tr( "Large furigana above the kanji, plain words instead of codes, numbered senses" ), Qt::ToolTipRole );
 		design_->setItemData( 1, tr( "Yomitan's look: coloured tags, small furigana" ), Qt::ToolTipRole );
-		design_->setItemData( 2, tr( "The friendly design, packed tighter" ), Qt::ToolTipRole );
+		design_->setItemData( 2, tr( "The Friendly design with less space" ), Qt::ToolTipRole );
 		look->addRow( tr( "Design" ), design_ );
 		look->addRow( tr( "Colour scheme" ), scheme_ );
 		look->addRow( tr( "Dark or light" ), theme_ );
@@ -275,7 +275,7 @@ namespace lexiglance::gui
 				preview_timer_->start();
 			} );
 		}
-		look->addRow( note( tr( "A theme sets all of this at once. Save your look as a theme to keep it, share it or edit it by hand (Themes -> Open the themes folder)." ) ) );
+		look->addRow( note( tr( "A theme sets everything here at once. A saved theme is a file that can be shared or edited by hand (Themes → Open the themes folder)." ) ) );
 		column->addWidget( group( tr( "Theme" ), look ) );
 
 		auto* text = new QFormLayout();
@@ -295,12 +295,12 @@ namespace lexiglance::gui
 		window->addRow( tr( "Corner rounding" ), corner_radius_ );
 		window->addRow( tr( "Border" ), border_width_ );
 		window->addRow( tr( "Inner margin" ), padding_ );
-		opacity_->setToolTip( tr( "How solid the popup's background is. Below 100 % what's behind it shows through (needs a compositor)." ) );
+		opacity_->setToolTip( tr( "Below 100 %, what is behind the popup shows through. Needs a compositor." ) );
 		window->addRow( tr( "Opacity" ), opacity_ );
 		window->addRow( tr( "Opens" ), placement_ );
 		window->addRow( tr( "Horizontal offset" ), offset_x_ );
 		window->addRow( tr( "Vertical offset" ), offset_y_ );
-		select_button_->setToolTip( tr( "Drag over the popup with this button to select text; letting go copies it. Left-click copies an entry's word." ) );
+		select_button_->setToolTip( tr( "Drag over the popup with this button to select text; it is copied on release. A left click copies the word of an entry." ) );
 		window->addRow( tr( "Select text with" ), select_button_ );
 		window->addRow( note( tr( "Rounded corners and opacity need a compositor; without one the popup is square and solid." ) ) );
 		column->addWidget( group( tr( "Window" ), window ) );
@@ -310,12 +310,12 @@ namespace lexiglance::gui
 		{
 			shown->addRow( box );
 		}
-		button_size_->setToolTip( tr( "Size of the speaker and Anki buttons in the popup. Automatic matches the headword. Middle-click anywhere on the popup to hear the pronunciation." ) );
+		button_size_->setToolTip( tr( "Size of the audio and Anki buttons in the popup. Automatic matches the headword." ) );
 		shown->addRow( tr( "Button size" ), button_size_ );
 		max_senses_->setToolTip( tr( "How many definitions each dictionary shows for an entry. The rest are counted (\"+ 3 more\")." ) );
 		shown->addRow( tr( "Definitions per dictionary" ), max_senses_ );
 		shown->addRow( tr( "Maximum results" ), results_ );
-		dictionaries_->setToolTip( tr( "Shows only this many dictionaries: the first ones in your priority list that have the word." ) );
+		dictionaries_->setToolTip( tr( "Shows only this many dictionaries: the first ones on the Dictionaries page that have the word." ) );
 		shown->addRow( tr( "Dictionaries shown" ), dictionaries_ );
 		column->addWidget( group( tr( "Show" ), shown ) );
 
@@ -333,7 +333,7 @@ namespace lexiglance::gui
 		highlight->addRow( tr( "Line thickness" ), highlight_thickness_ );
 		highlight->addRow( tr( "Corner rounding" ), highlight_radius_ );
 		// Applications report the box of a word differently; below zero the mark is pulled in over one that is too generous.
-		const QString room = tr( "How far the mark reaches past the text. Go below zero for programs that report a box bigger than the word." );
+		const QString room = tr( "How far the highlight reaches past the text. A value below zero is for programs that report a box bigger than the word." );
 		highlight_padding_x_->setToolTip( room );
 		highlight_padding_y_->setToolTip( room );
 		highlight->addRow( tr( "Room left and right" ), highlight_padding_x_ );
@@ -354,7 +354,7 @@ namespace lexiglance::gui
 		auto* preview_column = new QVBoxLayout();
 		preview_column->setContentsMargins( 12, 20, 12, 20 );
 		preview_column->addWidget( new QLabel( tr( "<b>Live preview</b>" ) ) );
-		preview_text_->setPlaceholderText( tr( "Word to preview (leave empty for one from your dictionaries)" ) );
+		preview_text_->setPlaceholderText( tr( "Word to preview (empty: one from the dictionaries)" ) );
 		preview_column->addWidget( preview_text_ );
 		highlight_preview_->setAlignment( Qt::AlignLeft | Qt::AlignTop );
 		highlight_preview_->setToolTip( tr( "The highlight on a light and a dark background" ) );
@@ -554,19 +554,19 @@ namespace lexiglance::gui
 			auto* action = menu->addAction( theme.name, this, [this, theme] { applyTheme( theme ); } );
 			action->setToolTip( theme.description );
 		}
-		menu->addSection( tr( "Yours" ) );
+		menu->addSection( tr( "Saved" ) );
 		const auto installed = themes::installed();
 		if ( installed.empty() )
 		{
-			menu->addAction( tr( "None yet: save the current look as a theme" ) )->setEnabled( false );
+			menu->addAction( tr( "No saved themes yet" ) )->setEnabled( false );
 		}
 		for ( const auto& theme : installed )
 		{
 			menu->addAction( theme.name, this, [this, theme] { applyTheme( theme ); } );
 		}
 		menu->addSeparator();
-		menu->addAction( tr( "Save the current look as a theme..." ), this, [this] { saveTheme(); } );
-		menu->addAction( tr( "Import a theme file..." ), this, [this] {
+		menu->addAction( tr( "Save as theme…" ), this, [this] { saveTheme(); } );
+		menu->addAction( tr( "Import a theme…" ), this, [this] {
 			const QString file = QFileDialog::getOpenFileName( this, tr( "Import a theme" ), QDir::homePath(), tr( "Lexiglance themes (*.json)" ) );
 			if ( file.isEmpty() )
 			{
@@ -626,7 +626,7 @@ namespace lexiglance::gui
 	void AppearancePage::saveTheme()
 	{
 		bool          ok   = false;
-		const QString name = QInputDialog::getText( this, tr( "Save as theme" ), tr( "Theme name:" ), QLineEdit::Normal, tr( "My theme" ), &ok );
+		const QString name = QInputDialog::getText( this, tr( "Save as theme" ), tr( "Theme name:" ), QLineEdit::Normal, tr( "New theme" ), &ok );
 		if ( !ok || name.trimmed().isEmpty() )
 		{
 			return;
@@ -638,7 +638,7 @@ namespace lexiglance::gui
 			QMessageBox::warning( this, tr( "Save as theme" ), plain( error ) );
 			return;
 		}
-		QMessageBox::information( this, tr( "Save as theme" ), plain( tr( "Saved to %1.\nIt's in the Themes menu now. You can share the file or edit it by hand." ).arg( QDir::toNativeSeparators( path ) ) ) );
+		QMessageBox::information( this, tr( "Save as theme" ), plain( tr( "Saved to %1.\nIt is in the Themes menu now. The file can be shared or edited by hand." ).arg( QDir::toNativeSeparators( path ) ) ) );
 	}
 
 	void AppearancePage::updatePreview()

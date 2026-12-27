@@ -385,7 +385,7 @@ namespace
 
 		// Removed again from the list.
 		group->findChild<QTreeWidget*>()->setCurrentItem( row( QStringLiteral( "Spanish" ) ) );
-		button( *group, QStringLiteral( "Remove..." ) )->click();
+		button( *group, QStringLiteral( "Remove…" ) )->click();
 		QPushButton* remove = nullptr;
 		if ( test::expect( waitFor( [&] { return ( remove = button( overlay, QStringLiteral( "Remove" ) ) ) != nullptr; } ) ) )
 		{
@@ -486,7 +486,7 @@ namespace
 		} );
 		answer.start( 10 );
 		overlay.share( lg::lang::ownLanguages().front() );
-		button( overlay, QStringLiteral( "Save as..." ) )->click();
+		button( overlay, QStringLiteral( "Save as…" ) )->click();
 		test::expect( title == QStringLiteral( "Share es" ) );
 
 		std::filesystem::remove_all( lg::paths::dataDir() / "languages" );
@@ -594,7 +594,7 @@ namespace
 			updates.show();
 			const auto looking = [&] {
 				const auto labels = updates.findChildren<QLabel*>();
-				return std::ranges::any_of( labels, []( const QLabel* label ) { return label->text().startsWith( QStringLiteral( "Looking for" ) ); } );
+				return std::ranges::any_of( labels, []( const QLabel* label ) { return label->text().startsWith( QStringLiteral( "Checking for" ) ); } );
 			};
 			// It looks for a version, and does no more.
 			test::expect( waitFor( looking ) );

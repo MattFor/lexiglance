@@ -7,8 +7,8 @@ screen ([anticheat.md](anticheat.md)).
 
 ## Reporting problems
 
-**Overview -> Health -> Report a problem...**, **About -> Report a problem...** or the tray menu's **Report a
-problem...** open a card over the window. Write what happened, tick whether a picture of the latest popup goes along
+**Overview -> Health -> Report a problem…**, **About -> Report a problem…** or the tray menu's **Report a
+problem…** open a card over the window. Write what happened, tick whether a picture of the latest popup goes along
 (off each time the card opens)
 (it is drawn again from what it showed: the word and its entries, nothing else of the screen), and look at any part of
 the report with **View** before anything is saved. **Save and open GitHub** then:
@@ -88,7 +88,7 @@ look), the captured lines (orange), the character (blue) and the pointer (red).
 - **Health problems**: a notice, a warning (its fix opens Scanning), an error (its fix restarts the daemon), OCR
   missing, macOS's permissions refused. They show in the health report and the status as if real, until unticked or
   the daemon restarts.
-- **Settings application**: the setup wizard again, the what's new card of any version, an update found or installed
+- **Settings application**: the setup again, the what's new card of any version, an update found or installed
   (on Overview -> Updates; nothing is downloaded).
 
 ### Log

@@ -153,12 +153,12 @@ namespace lexiglance::gui
 		header->addWidget( heading( tr( "Developer" ) ) );
 		header->addStretch( 1 );
 		auto* bundle = new QPushButton( tr( "Export diagnostics" ) );
-		bundle->setToolTip( tr( "Saves the problem report, with the trace below but without a picture of the popup, to your downloads and opens the folder" ) );
+		bundle->setToolTip( tr( "Saves the problem report with the trace, without a picture of the popup, in the Downloads folder and opens the folder" ) );
 		header->addWidget( bundle );
 		auto* off = new QPushButton( tr( "Turn developer mode off" ) );
 		header->addWidget( off );
 		layout->addLayout( header );
-		layout->addWidget( note( tr( "Why Lexiglance does what it does. Nothing here sends input to other programs: scans and lookups go through Lexiglance's own pipeline, as if the trigger were held." ) ) );
+		layout->addWidget( note( tr( "Shows each step of a lookup. Nothing here sends input to other programs: scans and lookups run as if the trigger were held." ) ) );
 
 		auto* tabs  = new QHBoxLayout();
 		auto* group = new QButtonGroup( this );
@@ -297,7 +297,7 @@ namespace lexiglance::gui
 		lookup_text_->setPlaceholderText( tr( "Any text, for example 食べた" ) );
 		lookup_row->addWidget( lookup_text_, 1 );
 		auto* lookup = new QPushButton( tr( "Look up there" ) );
-		lookup->setToolTip( tr( "Sends the text through the pipeline as a selection there: looks it up, translates it as set and shows the real popup" ) );
+		lookup->setToolTip( tr( "Treats the text as a selection there: looks it up, translates it as set and shows the popup" ) );
 		lookup_row->addWidget( lookup );
 		lookups_form->addRow( tr( "Text" ), lookup_row );
 		auto* popup_row = new QHBoxLayout();
@@ -315,7 +315,7 @@ namespace lexiglance::gui
 
 		auto* problems        = new QGroupBox( tr( "Health problems" ) );
 		auto* problems_layout = new QVBoxLayout( problems );
-		problems_layout->addWidget( note( tr( "Fake problems, to see how the settings window shows them: in Overview -> Health and the status, until you untick them or the daemon restarts." ) ) );
+		problems_layout->addWidget( note( tr( "Made-up problems, to see how the settings window shows them (Overview → Health, and the status). They end when unticked or when the daemon restarts." ) ) );
 		auto*                                                    problem_row = new QHBoxLayout();
 		const std::array<std::pair<const char*, const char*>, 5> made_up{ {
 				{ "info", QT_TR_NOOP( "Notice" ) },
@@ -338,11 +338,11 @@ namespace lexiglance::gui
 
 		auto* states        = new QGroupBox( tr( "Settings window" ) );
 		auto* states_layout = new QVBoxLayout( states );
-		states_layout->addWidget( note( tr( "States to try the window in. An update shows on Overview -> Updates as if a check had found that version, or as if you had just updated to it; nothing is downloaded." ) ) );
+		states_layout->addWidget( note( tr( "States to try the window in. An update shows on Overview → Updates as if a check had found that version, or as if it had just been installed. Nothing is downloaded." ) ) );
 		auto* states_form = new QFormLayout();
 		states_layout->addLayout( states_form );
 		auto* setup_row = new QHBoxLayout();
-		auto* setup     = new QPushButton( tr( "Show the setup wizard" ) );
+		auto* setup     = new QPushButton( tr( "Show the setup" ) );
 		setup_row->addWidget( setup );
 		setup_row->addStretch( 1 );
 		states_form->addRow( tr( "First start" ), setup_row );
@@ -440,7 +440,7 @@ namespace lexiglance::gui
 		row->addWidget( log_level_ );
 		row->addStretch( 1 );
 		auto* copy  = new QPushButton( tr( "Copy" ) );
-		auto* save  = new QPushButton( tr( "Save..." ) );
+		auto* save  = new QPushButton( tr( "Save…" ) );
 		auto* clear = new QPushButton( tr( "Clear" ) );
 		row->addWidget( copy );
 		row->addWidget( save );
@@ -757,7 +757,7 @@ namespace lexiglance::gui
 		button->setEnabled( false );
 		for ( int left = 3; left > 0; --left )
 		{
-			QTimer::singleShot( ( 3 - left ) * 1000, button, [button, left] { button->setText( tr( "Point now... %1" ).arg( left ) ); } );
+			QTimer::singleShot( ( 3 - left ) * 1000, button, [button, left] { button->setText( tr( "Point now: %1" ).arg( left ) ); } );
 		}
 		QTimer::singleShot( 3000, this, [this, button, x, y, text, then = std::move( then )] {
 			button->setText( text );
@@ -783,7 +783,7 @@ namespace lexiglance::gui
 		json::Writer params;
 		params.beginObject().field( "x", capture_x_->value() ).field( "y", capture_y_->value() ).field( "image", capture_picture_->isChecked() ).endObject();
 		capture_button_->setEnabled( false );
-		capture_text_->setPlainText( tr( "Capturing at %1,%2..." ).arg( capture_x_->value() ).arg( capture_y_->value() ) );
+		capture_text_->setPlainText( tr( "Capturing at %1,%2…" ).arg( capture_x_->value() ).arg( capture_y_->value() ) );
 		client().call(
 				"debug.capture",
 				params.take(),
@@ -852,7 +852,7 @@ namespace lexiglance::gui
 			}
 		}
 		params.endArray().endObject();
-		ask( "debug.simulate", params.take(), tr( "Overview -> Health now shows the ticked problems as if they were real." ) );
+		ask( "debug.simulate", params.take(), tr( "Overview → Health now shows the ticked problems as if they were real." ) );
 	}
 
 	std::vector<report::Part> DeveloperPage::reportParts() const
@@ -871,7 +871,7 @@ namespace lexiglance::gui
 
 	void DeveloperPage::exportBundle()
 	{
-		note_->setText( tr( "Gathering the status, the health report and the logs..." ) );
+		note_->setText( tr( "Gathering the status, the health report and the logs…" ) );
 		gatherReport( client(), reportParts(), [this]( const std::shared_ptr<const Gathered>& gathered ) {
 			QString error;
 			// The trace is what this is for; the popup's picture only goes where someone ticks it (Report a problem).

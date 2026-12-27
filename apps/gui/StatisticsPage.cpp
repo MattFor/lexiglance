@@ -115,7 +115,7 @@ namespace lexiglance::gui
 		languages_( new BarList() ),
 		translated_( new BarList() ),
 		sources_( new BarList() ),
-		counting_( new QCheckBox( tr( "Count what I look up" ) ) ),
+		counting_( new QCheckBox( tr( "Count lookups" ) ) ),
 		counting_translations_( new QCheckBox( tr( "Count translations" ) ) ),
 		note_( new QLabel() ),
 		poll_( new QTimer( this ) )
@@ -174,7 +174,7 @@ namespace lexiglance::gui
 		// What came back most, side by side.
 		auto* lists = new QGridLayout();
 		lists->setSpacing( 12 );
-		lists->addWidget( card( tr( "Words you look up most" ), words_ ), 0, 0, 3, 1 );
+		lists->addWidget( card( tr( "Most looked-up words" ), words_ ), 0, 0, 3, 1 );
 		lists->addWidget( card( tr( "Languages" ), languages_ ), 0, 1 );
 		lists->addWidget( card( tr( "Translated from" ), translated_ ), 1, 1 );
 		lists->addWidget( card( tr( "How the text was read" ), sources_ ), 2, 1 );
@@ -184,14 +184,14 @@ namespace lexiglance::gui
 		layout->addStretch( 1 );
 
 		auto*         row  = new QHBoxLayout();
-		const QString kept = "\n" + tr( "The counts stay on this computer and are never sent anywhere. Turning this off stops counting; what's already counted stays until you click Forget everything." );
+		const QString kept = "\n" + tr( "The counts stay on this computer. When this is off, the counts so far stay until Forget everything is clicked." );
 		counting_->setToolTip( tr( "Counts lookups, words found, popups shown, pronunciations played and Anki notes added." ) + kept );
 		counting_translations_->setToolTip( tr( "Counts the sentences translated, their languages and how long each translation took." ) + kept );
 		row->addWidget( counting_ );
 		row->addSpacing( 16 );
 		row->addWidget( counting_translations_ );
 		row->addStretch( 1 );
-		auto* forget = new QPushButton( tr( "Forget everything..." ) );
+		auto* forget = new QPushButton( tr( "Forget everything…" ) );
 		row->addWidget( forget );
 		layout->addLayout( row );
 
@@ -238,7 +238,7 @@ namespace lexiglance::gui
 			update();
 		} );
 		connect( forget, &QPushButton::clicked, this, [this] {
-			if ( !confirm( this, tr( "Forget the statistics" ), tr( "This deletes everything counted so far: words, languages, translations and days. Your dictionaries and settings stay as they are." ), tr( "Forget" ) ) )
+			if ( !confirm( this, tr( "Forget the statistics" ), tr( "This deletes everything counted so far: words, languages, translations and days. Dictionaries and settings stay." ), tr( "Forget" ) ) )
 			{
 				return;
 			}
@@ -427,11 +427,11 @@ namespace lexiglance::gui
 		QString summary;
 		if ( !loaded_ )
 		{
-			summary = tr( "Loading the statistics..." );
+			summary = tr( "Loading the statistics…" );
 		}
 		else if ( tally_.totals[static_cast<std::size_t>( Figure::Lookups )] == 0 && tally_.totals[static_cast<std::size_t>( Figure::Translations )] == 0 )
 		{
-			summary = tr( "Nothing looked up yet. Hold the trigger over a word and this page starts filling up." );
+			summary = tr( "Nothing looked up yet. Hold the trigger over a word to start." );
 		}
 		else
 		{

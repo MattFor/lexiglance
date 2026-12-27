@@ -17,7 +17,7 @@ The model of an older version of Lexiglance reads until the better one is downlo
 
 ## Own models
 
-**Scanning -> Own recognition model -> Choose...** takes a PaddleOCR text recognition model in ONNX format. Lexiglance
+**Scanning -> Own recognition model -> Choose…** takes a PaddleOCR text recognition model in ONNX format. Lexiglance
 copies it, so the chosen file can be moved or deleted. **Remove** deletes the copy, and the downloaded model reads
 again.
 

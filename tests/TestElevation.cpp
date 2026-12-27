@@ -102,7 +102,7 @@ namespace
 		test::expectEqual( std::system( std::format( "%SystemRoot%\\System32\\schtasks /create /f /xml {} /tn \"Lexiglance as administrator (%USERNAME%)\" >nul 2>&1", xml.string() ).c_str() ), 0 );
 		// Wine reads no program from the file.
 		const auto made = elevation::taskProgram();
-		test::expect( made ? *made == "C:\\old\\lexiglanced.exe" : made.error().message.contains( "starts no program" ) );
+		test::expect( made ? *made == "C:\\old\\lexiglanced.exe" : made.error().message.english.contains( "starts no program" ) );
 		test::expect( elevation::retire().has_value() );
 		const auto after = elevation::taskProgram();
 		test::expect( after && after->empty() );

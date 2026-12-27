@@ -1490,14 +1490,13 @@ namespace lexiglance::platform
 						break;
 					case Portal::Consent::Refused:
 						shortcuts.status = health::Severity::Warning;
-						shortcuts.detail = text::both( "The keyboard shortcuts of Lexiglance were not accepted in the dialog of {}, so the trigger works over X11 windows only (games under Wine or Proton). Restart Lexiglance to see the dialog again.", session.wayland );
+						shortcuts.detail = text::both( "The dialog of {} did not allow the keyboard shortcuts of Lexiglance, so the trigger works over X11 windows only (games under Wine or Proton). Restart Lexiglance to see the dialog again.", session.wayland );
 						shortcuts.fix    = "restart";
 						break;
 					case Portal::Consent::Unavailable:
 						shortcuts.status = health::Severity::Warning;
 						shortcuts.detail = text::both(
-								"{} has no global shortcuts for applications, so the trigger reaches Lexiglance at most while an X11 window has the keyboard, "
-								"and on some GNOME versions not at all. If the trigger does nothing, choose the Xorg session at login.",
+								"{} has no global shortcuts for applications, so the trigger works only while an X11 window has the keyboard, and on some GNOME versions not at all. If the trigger does nothing, choose the Xorg session at login.",
 								session.wayland
 						);
 						if ( !state.shortcuts_problem.empty() )
@@ -1507,8 +1506,7 @@ namespace lexiglance::platform
 						break;
 					case Portal::Consent::NotAsked:
 						shortcuts.status = health::Severity::Warning;
-						shortcuts.detail = text::both( "A trigger with a mouse button, or with two keys other than Shift, Ctrl, Alt and Super, can't be a desktop shortcut, so it works over "
-						                               "X11 windows only. Choose other keys on the Scanning page." );
+						shortcuts.detail = text::both( "A trigger with a mouse button, or with two keys other than Shift, Ctrl, Alt and Super, can't be a desktop shortcut. It works over X11 windows only. Choose other keys on the Scanning page." );
 						shortcuts.fix    = "open-scanning";
 						break;
 				}
@@ -1537,10 +1535,7 @@ namespace lexiglance::platform
 						cast.detail.add( text::both( "Over an X11 window that \"Ignored windows\" names, the screen isn't shared." ) );
 						if ( !kde_ )
 						{
-							cast.detail.add( text::both( "Native Wayland windows have no class Lexiglance can see, so \"Ignored windows\" doesn't apply to them. When the pointer "
-							                             "leaves an ignored window for a native one, {} still places it over the ignored window, so native windows are read "
-							                             "again once the pointer has crossed another X11 window.",
-							                             session.wayland ) );
+							cast.detail.add( text::both( "Native Wayland windows have no class Lexiglance can see, so \"Ignored windows\" doesn't apply to them. When the pointer goes from an ignored window to a native one, {} still places it over the ignored window. Native windows are read again after the pointer has crossed another X11 window.", session.wayland ) );
 						}
 						if ( state.cast == Portal::Cast::Failed )
 						{
@@ -1551,8 +1546,7 @@ namespace lexiglance::platform
 					case Portal::Consent::Refused:
 						cast.status = health::Severity::Warning;
 						cast.detail = text::both(
-								"The screen was not shared in the dialog of {}, so over native Wayland windows Lexiglance doesn't know where the pointer is and OCR reads "
-								"nothing. X11 windows still work. Restart Lexiglance to see the dialog again.",
+								"The dialog of {} did not share the screen. Over native Wayland windows, Lexiglance doesn't know where the pointer is and OCR reads nothing. X11 windows still work. Restart Lexiglance to see the dialog again.",
 								session.wayland
 						);
 						cast.fix = "restart";

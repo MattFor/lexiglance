@@ -159,8 +159,7 @@ namespace lexiglance::platform
 			// macOS asks only the first time; afterwards this just answers no.
 			( void )CGRequestScreenCaptureAccess();
 			return fail(
-					"macOS has not given Lexiglance {}, so OCR cannot read other applications' windows. Turn Lexiglance on in System Settings, "
-					"Privacy & Security, Screen & System Audio Recording, then restart Lexiglance.",
+					"macOS has not given Lexiglance {}, so OCR cannot read other applications' windows. Turn Lexiglance on in System Settings → Privacy & Security → Screen & System Audio Recording, then restart Lexiglance.",
 					text::known( screen_permission_absent )
 			);
 		}

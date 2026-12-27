@@ -95,7 +95,7 @@ namespace lexiglance::gui
 		row->addWidget( watch_ );
 		layout->addLayout( row );
 		results_->setOpenLinks( false );
-		results_->setPlaceholderText( tr( "Results appear as you type. Words you look up on screen show up here too." ) );
+		results_->setPlaceholderText( tr( "Results appear while typing. Words looked up on the screen show here too." ) );
 		layout->addWidget( results_, 1 );
 		query_->installEventFilter( this );
 

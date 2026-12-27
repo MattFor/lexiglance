@@ -311,8 +311,7 @@ namespace lexiglance::gui::ocr_install
 		const auto answer = QMessageBox::question(
 				parent,
 				QStringLiteral( "Microsoft Visual C++ Redistributable" ),
-				tr( "OCR needs the Microsoft Visual C++ Redistributable, which isn't installed on this computer (%1 can't be found). "
-				    "Everything else in Lexiglance works without it.\n\nInstall it too? Windows will ask for permission." )
+				tr( "OCR needs the Microsoft Visual C++ Redistributable, which isn't installed on this computer (%1 can't be found). Everything else in Lexiglance works without it.\n\nInstall it too? Windows asks for permission." )
 						.arg( missing )
 		);
 		return answer == QMessageBox::Yes ? vcredist::installerPath() : QString();

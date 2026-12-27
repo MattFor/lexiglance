@@ -409,7 +409,7 @@ namespace
 				const auto removed   = elevation::remove();
 				run_as_administrator = !removed;
 				elevation_problem    = removed ? lg::text::both( "Run as administrator was turned off: from this version on it runs a protected copy of Lexiglance, which Windows asks about once. Click Run as administrator to turn it on again." )
-				                               : lg::text::both( "Run as administrator was set up by an older version in a way that isn't safe, and couldn't be turned off ({}). Turn it off in Overview -> Startup.", removed.error().message );
+				                               : lg::text::both( "Run as administrator was set up by an older version in a way that isn't safe, and couldn't be turned off ({}). Turn it off in Overview → Startup.", removed.error().message );
 			}
 			else if ( !elevated && ( task->empty() || !elevation::copyIsCurrent() ) )
 			{

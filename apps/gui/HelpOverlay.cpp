@@ -23,24 +23,24 @@ namespace lexiglance::gui
 			const QString                            scanning    = page( "scanning", tr( "Scanning" ) );
 			const QString                            translation = page( "translation", tr( "Translation" ) );
 			const QList<std::pair<QString, QString>> rows{
-				{ first ? tr( "Get a dictionary (do this first)" ) : tr( "Get a dictionary" ), pathText( { page( "dictionaries", tr( "Dictionaries" ) ), tr( "Get recommended dictionaries…" ) } ) },
+				{ first ? tr( "Get a dictionary (the first step)" ) : tr( "Get a dictionary" ), pathText( { page( "dictionaries", tr( "Dictionaries" ) ), tr( "Get recommended dictionaries…" ) } ) },
 				{ tr( "Look up a word" ), tr( "Hold <b>%1</b> and point at it, in any program" ).arg( trigger.toHtmlEscaped() ) },
 				{ tr( "Select more characters" ), tr( "Keep holding it and turn the scroll wheel: up selects more, down fewer" ) },
 				{ tr( "Translate a sentence" ),
-				  sentence.isEmpty() ? tr( "Choose a sentence key on the page %1" ).arg( translation )
-				                     : tr( "Hold <b>%1</b> as well to see the sentence, or the characters you selected, in English. It stays when you let go; press it again to hide it · Models: %2" ).arg( sentence.toHtmlEscaped(), translation ) },
+				  sentence.isEmpty() ? tr( "Choose a sentence key on this page: %1" ).arg( translation )
+				                     : tr( "Hold <b>%1</b> as well to see the sentence, or the selected characters, in English. The translation stays after release; press the key again to hide it. Models: %2" ).arg( sentence.toHtmlEscaped(), translation ) },
 				{ tr( "Use the popup" ),
-				  tr( "It closes when you let go of the keys, unless the pointer is on it, so move onto it first. Then: scroll for more entries · left‑click an entry to copy it · middle‑click to hear it · right‑click to select text" ) },
+				  tr( "It closes when the keys are released, unless the pointer is on it. On it: scroll for more entries, left-click an entry to copy it, middle-click to hear it, drag with the right button to select text." ) },
 				{ tr( "Games, videos, images" ), pathText( { scanning, tr( "Download PaddleOCR" ) } ) },
 				{ tr( "Change the trigger" ), pathText( { scanning, tr( "Trigger" ) } ) },
 				{ tr( "Change how the popup looks" ), page( "appearance", tr( "Appearance" ) ) },
-				{ tr( "Type a word in, or find one looked up lately" ), page( "search", tr( "Search" ) ) },
+				{ tr( "Type a word, or find a recent lookup" ), page( "search", tr( "Search" ) ) },
 				{ tr( "Make Anki cards" ), page( "anki", QStringLiteral( "Anki" ) ) },
 				{ tr( "Change a number quickly" ), tr( "Click the field, then turn the scroll wheel over it. <b>0</b> means automatic where the field says so" ) },
 				{ tr( "Start with the computer" ), pathText( { overview, tr( "Startup" ) } ) },
 				{ tr( "Take the settings to another computer" ), tr( "%1, then Import there" ).arg( pathText( { overview, tr( "Settings" ), tr( "Export…" ) } ) ) },
 				{ tr( "Something doesn't work" ), pathText( { overview, tr( "Check health" ) } ) },
-				{ tr( "Tell us about a problem" ), page( "report", tr( "Report a problem" ) ) },
+				{ tr( "It still doesn't work" ), page( "report", tr( "Report a problem" ) ) },
 			};
 			QString html = QStringLiteral( "<table cellspacing=\"0\" cellpadding=\"4\">" );
 			for ( const auto& [what, where] : rows )
@@ -58,7 +58,7 @@ namespace lexiglance::gui
 		simulate_setup_( std::move( simulate_setup ) ),
 		simulate_update_( std::move( simulate_update ) ),
 		text_( new QLabel() ),
-		close_( new QPushButton( tr( "Got it" ) ) ),
+		close_( new QPushButton( tr( "Close" ) ) ),
 		simulate_( new QPushButton( tr( "Run setup again" ) ) ),
 		simulate_update_button_( new QPushButton( tr( "What's new" ) ) )
 	{
@@ -69,10 +69,9 @@ namespace lexiglance::gui
 		layout->addWidget( text_ );
 
 		auto* footer = new QHBoxLayout();
-		simulate_->setToolTip( tr( "Opens the first-run setup again: languages, downloads and the sentence to try. Dictionaries you have stay." ) );
+		simulate_->setToolTip( tr( "Opens the setup again: languages, downloads and the sentence to try. Installed dictionaries stay." ) );
 		simulate_->setVisible( static_cast<bool>( simulate_setup_ ) );
 		footer->addWidget( simulate_ );
-		simulate_update_button_->setToolTip( tr( "What changed in this version" ) );
 		simulate_update_button_->setVisible( static_cast<bool>( simulate_update_ ) );
 		footer->addWidget( simulate_update_button_ );
 		footer->addStretch( 1 );

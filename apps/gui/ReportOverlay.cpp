@@ -158,16 +158,15 @@ namespace lexiglance::gui
 	{
 		auto* layout = cardLayout();
 		layout->addWidget( cardTitle( tr( "Report a problem" ) ) );
-		layout->addWidget( wrapped( tr( "Lexiglance doesn't send anything by itself. This saves a report on your computer and opens GitHub's issue "
-		                                "form with the main facts filled in, for you to drag the report into. You can check what it holds below." ) ) );
+		layout->addWidget( wrapped( tr( "This saves a report on this computer and opens a GitHub issue form with the main facts filled in. Drag the report into the form. Nothing is sent before the form is submitted, and all that the report holds is listed below." ) ) );
 
 		auto* form_layout = new QVBoxLayout( form_ );
 		form_layout->setContentsMargins( 0, 0, 0, 0 );
 		form_layout->setSpacing( 8 );
-		what_->setPlaceholderText( tr( "What happened? What did you do, what did you expect, and what happened instead?" ) );
+		what_->setPlaceholderText( tr( "What was done, what was expected, and what happened instead" ) );
 		what_->setFixedHeight( 96 );
 		form_layout->addWidget( what_ );
-		picture_->setToolTip( tr( "The popup drawn again as it was: the word and the entries it showed, nothing else from your screen" ) );
+		picture_->setToolTip( tr( "The popup drawn again as it was: the word and the entries it showed, nothing else from the screen" ) );
 		form_layout->addWidget( picture_ );
 		extras_->setToolTip( tr( "Every lookup since the Developer page was opened: the text read, where, in which window, and how long each step took" ) );
 		form_layout->addWidget( extras_ );
@@ -238,7 +237,7 @@ namespace lexiglance::gui
 		send_->setText( tr( "Save and open GitHub" ) );
 		send_->setEnabled( false );
 		cancel_->show();
-		status_->setText( tr( "Collecting the status and the health report..." ) );
+		status_->setText( tr( "Collecting the status and the health report…" ) );
 		contents_->setText( tr( "The report holds:" ) );
 		form_->show();
 		viewer_->hide();
@@ -329,7 +328,7 @@ namespace lexiglance::gui
 		const QString folder = QFileInfo( saved_ ).absolutePath();
 		QDesktopServices::openUrl( QUrl::fromLocalFile( folder ) );
 		QDesktopServices::openUrl( QUrl::fromEncoded( QByteArray::fromStdString( report::issueUrl( ss( what ), summary ) ) ) );
-		status_->setText( tr( "Saved as <a href=\"%1\">%2</a>. Drag it into the issue form that opened in your browser, then submit it. The summary is on the clipboard too." )
+		status_->setText( tr( "Saved as <a href=\"%1\">%2</a>. Drag it into the issue form that opened in the browser, then submit the form. The summary is on the clipboard too." )
 		                          .arg( QUrl::fromLocalFile( folder ).toString(), QDir::toNativeSeparators( saved_ ).toHtmlEscaped() ) );
 		cancel_->hide();
 		send_->setText( tr( "Done" ) );

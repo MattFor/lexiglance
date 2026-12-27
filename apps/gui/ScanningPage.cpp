@@ -94,7 +94,7 @@ namespace lexiglance::gui
 
 	ScanningPage::ScanningPage( const Context& context, QWidget* parent ) :
 		Page( context, parent ),
-		record_( new QPushButton( QIcon::fromTheme( QStringLiteral( "media-record" ) ), tr( "Record..." ) ) ),
+		record_( new QPushButton( QIcon::fromTheme( QStringLiteral( "media-record" ) ), tr( "Record" ) ) ),
 		record_hint_( new QLabel() ),
 		length_( spin( 1, 64, " " + tr( "characters" ) ) ),
 		delay_( spin( 0, 500, QStringLiteral( " ms" ) ) ),
@@ -109,8 +109,8 @@ namespace lexiglance::gui
 			settings().commit();
 		} ) ),
 		preferred_( new QComboBox() ),
-		wheel_( new QCheckBox( tr( "Scroll wheel selects more or fewer characters while you hold the trigger" ) ) ),
-		wheel_lock_( new QCheckBox( tr( "Stop the window underneath from scrolling too (uses a mouse hook some anti-cheats dislike)" ) ) ),
+		wheel_( new QCheckBox( tr( "The scroll wheel selects more or fewer characters while the trigger is held" ) ) ),
+		wheel_lock_( new QCheckBox( tr( "Stop the window underneath from scrolling too (some anti-cheat programs object to the mouse hook this uses)" ) ) ),
 		longer_( new QComboBox() ),
 		shorter_( new QComboBox() ),
 		selection_( new QComboBox() ),
@@ -129,10 +129,7 @@ namespace lexiglance::gui
 		auto*      trigger_box   = new QGroupBox( tr( "Trigger" ) );
 		auto*      trigger       = new QVBoxLayout( trigger_box );
 		trigger->addWidget( note(
-				gnome_wayland ? tr( "Hold these keys together and point at text to look it up. On Wayland they are a GNOME shortcut: the last key of the "
-				                    "chord no longer reaches other applications, and over native Wayland windows a chord of modifier keys is a switch, "
-				                    "pressed once to start and again to stop. Check health on the Overview page says whether this GNOME has such "
-				                    "shortcuts." )
+				gnome_wayland ? tr( "Hold these keys together and point at text to look it up. On Wayland the trigger is a GNOME shortcut, and its last key no longer reaches other applications. Over native Wayland windows, a trigger of modifier keys only is a switch: press it once to start and again to stop. Check health on the Overview page says whether this GNOME has such shortcuts." )
 				              : tr( "Hold these keys together and point at text to look it up. Lexiglance only watches the keys: other applications and "
 				                    "games still get every key press." )
 		) );
@@ -197,8 +194,7 @@ namespace lexiglance::gui
 		length_keys->addWidget( new QLabel( tr( "Shorter" ) ) );
 		length_keys->addWidget( shorter_ );
 		length_keys->addStretch( 1 );
-		length_row->setToolTip( tr( "Each press makes the looked-up text one character longer or shorter, as the wheel does. Lexiglance only watches "
-		                            "these keys, so the window underneath gets them too: the defaults type nothing and games leave them unbound." ) );
+		length_row->setToolTip( tr( "Each press makes the looked-up text one character longer or shorter, as the wheel does. The window underneath gets these keys too. The default keys type nothing, and games leave them unused." ) );
 		form->addRow( tr( "Length keys (with the trigger)" ), length_row );
 #ifdef Q_OS_WIN
 		// Windows applications answer UI Automation without being asked.
@@ -223,7 +219,7 @@ namespace lexiglance::gui
 		}
 		else
 		{
-			wheel_lock_->setText( tr( "Try to stop games from scrolling too (best effort)" ) );
+			wheel_lock_->setText( tr( "Also try to stop games from scrolling" ) );
 			wheel_lock_->setToolTip( tr( "Some games, CS2 among them, read the wheel before Lexiglance can keep it. With this on, the window under the "
 			                             "pointer is told that the pointer left it and came back, and it then drops the turn. A fast turn can still get "
 			                             "through, and the window can miss one scroll of its own after each lookup. The length keys always work." ) );
@@ -240,8 +236,7 @@ namespace lexiglance::gui
 
 		auto* ignore_box = new QGroupBox( tr( "Ignored windows" ) );
 		auto* ignore     = new QVBoxLayout( ignore_box );
-		ignore->addWidget( note( tr( "One pattern per line, matched against the window class (name.Class, * and ? allowed), for example steam_app_*. "
-		                             "Lexiglance does nothing at all while such a window is under the pointer." ) ) );
+		ignore->addWidget( note( tr( "One pattern per line, matched against the window class (name.Class, * and ? allowed), for example steam_app_*. Lexiglance does nothing while such a window is under the pointer." ) ) );
 		ignored_->setPlaceholderText( QStringLiteral( "steam_app_*" ) );
 		ignored_->setMaximumHeight( 110 );
 		ignore->addWidget( ignored_ );
@@ -262,7 +257,7 @@ namespace lexiglance::gui
 		} );
 
 		auto* reset_row = new QHBoxLayout();
-		auto* reset     = new QPushButton( tr( "Reset to defaults..." ) );
+		auto* reset     = new QPushButton( tr( "Reset to defaults…" ) );
 		reset->setToolTip( tr( "Resets the trigger, the scanning options and the OCR settings. Downloaded OCR models stay." ) );
 		reset_row->addStretch( 1 );
 		reset_row->addWidget( reset );
@@ -386,7 +381,7 @@ namespace lexiglance::gui
 				return;
 			}
 			recording_ = false;
-			record_->setText( tr( "Record..." ) );
+			record_->setText( tr( "Record" ) );
 			std::vector<std::string> keys;
 			for ( const json::Value& key : params["keys"].items() )
 			{
@@ -410,7 +405,7 @@ namespace lexiglance::gui
 		{
 			recording_ = false;
 			client().call( "keys.cancel" );
-			record_->setText( tr( "Record..." ) );
+			record_->setText( tr( "Record" ) );
 			record_hint_->clear();
 			return;
 		}
@@ -422,7 +417,7 @@ namespace lexiglance::gui
 			}
 			recording_ = true;
 			record_->setText( tr( "Cancel" ) );
-			record_hint_->setText( tr( "Press and hold the keys you want (or a mouse button), then let go." ) );
+			record_hint_->setText( tr( "Hold the new keys (or a mouse button), then release them." ) );
 		} );
 	}
 
@@ -534,7 +529,7 @@ namespace lexiglance::gui
 	void ScanningPage::updateAddWindow()
 	{
 		const auto window = ss( last_window_ );
-		add_window_->setText( tr( "Ignore %1 (the window of your last lookup)" ).arg( last_window_ ) );
+		add_window_->setText( tr( "Ignore %1 (the window of the last lookup)" ).arg( last_window_ ) );
 		add_window_->setVisible( !window.empty() && std::ranges::none_of( settings().config().scan.ignored_windows, [&]( const std::string& pattern ) { return globMatch( pattern, window ); } ) );
 	}
 

@@ -40,17 +40,16 @@ namespace lexiglance::gui
 		toggled_( std::move( toggled ) ),
 		list_( new QTreeWidget() ),
 		details_( new QLabel() ),
-		share_( new QPushButton( QIcon::fromTheme( QStringLiteral( "document-send" ) ), tr( "Share..." ) ) ),
-		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), tr( "Remove..." ) ) ),
+		share_( new QPushButton( QIcon::fromTheme( QStringLiteral( "document-send" ) ), tr( "Share…" ) ) ),
+		remove_( new QPushButton( QIcon::fromTheme( QStringLiteral( "edit-delete" ) ), tr( "Remove…" ) ) ),
 		form_( new QFormLayout() )
 	{
 		auto* layout = new QVBoxLayout( this );
-		layout->addWidget( note( tr( "Text in the ticked languages is looked up. Fewer languages make lookups and OCR faster; at least one must stay on. "
-		                             "Others can be added: from a file somebody shared, which can also be dropped on this window, or made here." ) ) );
+		layout->addWidget( note( tr( "Text in the ticked languages is looked up. Fewer languages make lookups and OCR faster; at least one must stay on. To add a language, install a shared file (or drop it on this window), or make a new one." ) ) );
 
 		auto* toolbar = new QHBoxLayout();
-		auto* install = new QPushButton( QIcon::fromTheme( QStringLiteral( "document-open" ) ), tr( "Install from file..." ) );
-		auto* create  = new QPushButton( tr( "New language..." ) );
+		auto* install = new QPushButton( QIcon::fromTheme( QStringLiteral( "document-open" ) ), tr( "Install from file…" ) );
+		auto* create  = new QPushButton( tr( "New language…" ) );
 		install->setToolTip( tr( "A language somebody shared (.zip), or a language file (.json)" ) );
 		create->setToolTip( tr( "Makes a language from its name and alphabet" ) );
 		share_->setToolTip( tr( "Writes the selected added language to a file for others to install" ) );
