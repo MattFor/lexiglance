@@ -209,6 +209,9 @@ namespace
 		const auto own    = lg::lang::ownLanguages().front();
 		const auto models = addon::installedModels( *added );
 		test::expect( models.recogniser == recogniser.size() && models.translation > 0 );
+		// Weights whose download stopped halfway stay out of it.
+		write( lg::paths::translationDir() / added->translationModel().directory() / "encoder_model.onnx", weights );
+		test::expectEqual( addon::installedModels( *added ).translation, models.translation );
 		test::expect( addon::share( own, home.folder / "whole.zip", true, true ).has_value() );
 		test::expect( addon::share( own, home.folder / "bare.zip", false, false ).has_value() );
 		{

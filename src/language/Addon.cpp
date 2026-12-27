@@ -18,6 +18,7 @@
 #include <format>
 #include <fstream>
 #include <functional>
+#include <iterator>
 #include <optional>
 #include <ranges>
 #include <sstream>
@@ -507,6 +508,25 @@ namespace lexiglance::lang::addon
 			return out;
 		}
 
+		// The files of a translation model in its folder, of the weights that are there whole: a download may have stopped.
+		std::vector<std::string_view> translationFiles( const fs::path& folder )
+		{
+			std::vector<std::string_view> out;
+			for ( const auto precision : { translate::Precision::Compact, translate::Precision::Full } )
+			{
+				const auto files = translate::modelFiles( precision );
+				if ( std::ranges::all_of( files, [&]( std::string_view name ) { return sizeOf( folder / name ) > 0; } ) )
+				{
+					std::ranges::copy_if( files, std::back_inserter( out ), [&]( std::string_view name ) { return !std::ranges::contains( out, name ); } );
+				}
+			}
+			if ( !out.empty() && sizeOf( folder / translate::source_vocabulary ) > 0 )
+			{
+				out.push_back( translate::source_vocabulary );
+			}
+			return out;
+		}
+
 		bool isJson( const fs::path& file )
 		{
 			auto extension = file.extension().string();
@@ -804,9 +824,10 @@ namespace lexiglance::lang::addon
 		}
 		if ( const auto& model = language.translationModel(); !model.empty() )
 		{
-			for ( const std::string_view name : translation_names )
+			const auto folder = paths::translationDir() / model.directory();
+			for ( const std::string_view name : translationFiles( folder ) )
 			{
-				out.translation += sizeOf( paths::translationDir() / model.directory() / name );
+				out.translation += sizeOf( folder / name );
 			}
 		}
 		return out;
@@ -838,10 +859,9 @@ namespace lexiglance::lang::addon
 		{
 			written = writer.addFile( recogniser_name, paths::ocrDir() / "paddle" / language->ocrModels().paddleFile() );
 		}
-		for ( const std::string_view name : translation_names )
+		for ( const std::string_view name : translation ? translationFiles( folder ) : std::vector<std::string_view>() )
 		{
-			std::error_code ec;
-			if ( written && translation && fs::exists( folder / name, ec ) )
+			if ( written )
 			{
 				written = writer.addFile( std::format( "translation/{}", name ), folder / name );
 			}
