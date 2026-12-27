@@ -21,6 +21,7 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QLocalServer>
 #include <QMenu>
@@ -457,6 +458,21 @@ namespace
 		overlay.hide();
 		test::expect( waitFor( [&] { return says( QStringLiteral( "Install fr?" ) ); } ) );
 		overlay.hide();
+
+		// The file dialog's title is no markup.
+		QString title;
+		QTimer  answer;
+		QObject::connect( &answer, &QTimer::timeout, &answer, [&title] {
+			if ( auto* dialog = dynamic_cast<QFileDialog*>( QApplication::activeModalWidget() ); dialog != nullptr )
+			{
+				title = dialog->windowTitle();
+				dialog->reject();
+			}
+		} );
+		answer.start( 10 );
+		overlay.share( lg::lang::ownLanguages().front() );
+		button( overlay, QStringLiteral( "Save as..." ) )->click();
+		test::expect( title == QStringLiteral( "Share es" ) );
 
 		std::filesystem::remove_all( lg::paths::dataDir() / "languages" );
 		lg::lang::reload();

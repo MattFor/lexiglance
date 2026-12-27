@@ -414,7 +414,7 @@ namespace lexiglance::gui
 	void LanguageOverlay::save( const lang::OwnLanguage& own )
 	{
 		const QString folder = QStandardPaths::writableLocation( QStandardPaths::DownloadLocation );
-		QString       file   = QFileDialog::getSaveFileName( this, QStringLiteral( "Share %1" ).arg( plain( nameOf( own ) ) ), QDir( folder ).filePath( QStringLiteral( "lexiglance-%1.zip" ).arg( qs( own.code ) ) ), QStringLiteral( "Language add-ons (*.zip)" ) );
+		QString       file   = QFileDialog::getSaveFileName( this, QStringLiteral( "Share %1" ).arg( nameOf( own ) ), QDir( folder ).filePath( QStringLiteral( "lexiglance-%1.zip" ).arg( qs( own.code ) ) ), QStringLiteral( "Language add-ons (*.zip)" ) );
 		if ( file.isEmpty() )
 		{
 			return;
