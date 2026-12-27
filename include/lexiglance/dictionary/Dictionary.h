@@ -85,6 +85,12 @@ namespace lexiglance::dict
 
 		[[nodiscard]] std::span<const std::uint32_t> findMeta( std::string_view expression ) const noexcept;
 
+		// The same for a key's format::indexHash(), and where the index has it, to read ahead.
+		[[nodiscard]] std::span<const std::uint32_t>     findTerms( std::uint64_t hash ) const noexcept;
+		[[nodiscard]] std::span<const std::uint32_t>     findMeta( std::uint64_t hash ) const noexcept;
+		[[nodiscard]] std::span<const format::IndexSlot> termSlot( std::uint64_t hash ) const noexcept;
+		[[nodiscard]] std::span<const format::IndexSlot> metaSlot( std::uint64_t hash ) const noexcept;
+
 		[[nodiscard]] std::span<const format::GlossRecord> glossary( const format::TermRecord& term ) const noexcept;
 
 		[[nodiscard]] const format::KanjiRecord* findKanji( char32_t codepoint ) const noexcept;
@@ -110,7 +116,7 @@ namespace lexiglance::dict
 		Dictionary() = default;
 
 		[[nodiscard]] static std::span<const std::uint32_t>
-		probe( std::span<const format::IndexSlot> index, std::span<const std::uint32_t> postings, std::string_view key ) noexcept;
+		probe( std::span<const format::IndexSlot> index, std::span<const std::uint32_t> postings, std::uint64_t hash ) noexcept;
 
 		MappedFile                           file_;
 		std::filesystem::path                path_;

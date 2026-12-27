@@ -164,6 +164,13 @@ namespace lexiglance::lookup
 			}
 		};
 
+		// What a dictionary may have the start of the text under, and how many characters of the text that is.
+		struct Candidate
+		{
+			lang::Deinflection form;
+			std::size_t        prefix = 0;
+		};
+
 		// A form-of entry reached from one match at one depth (dictionary, term, depth, then what the match carries on).
 		using FollowKey = std::tuple<std::uint16_t, std::uint32_t, int, std::uint32_t, bool, std::uint8_t, std::array<std::uint16_t, lang::Deinflection::max_chain>>;
 		struct Followed
@@ -180,6 +187,7 @@ namespace lexiglance::lookup
 
 		std::vector<lang::TextVariant>                 variants_;
 		std::vector<lang::Deinflection>                deinflections_;
+		std::vector<Candidate>                         candidates_;
 		std::vector<Match>                             matches_;
 		std::unordered_set<std::uint64_t>              searched_;
 		std::map<FollowKey, Followed>                  followed_;

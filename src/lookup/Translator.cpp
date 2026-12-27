@@ -2,6 +2,7 @@
 
 #include <lexiglance/core/Hash.h>
 #include <lexiglance/core/Json.h>
+#include <lexiglance/core/MappedFile.h>
 #include <lexiglance/core/Utf8.h>
 #include <lexiglance/dictionary/SearchKey.h>
 
@@ -77,6 +78,109 @@ namespace lexiglance::lookup
 				}
 			}
 			return forms;
+		}
+
+		// Searches for terms and for what is known of them (frequencies, pitch accents), as search() makes them.
+		struct Terms
+		{
+			static auto slot( const dict::Dictionary& dictionary, std::uint64_t hash )
+			{
+				return dictionary.termSlot( hash );
+			}
+			static auto find( const dict::Dictionary& dictionary, std::uint64_t hash )
+			{
+				return dictionary.findTerms( hash );
+			}
+			static auto records( const dict::Dictionary& dictionary )
+			{
+				return dictionary.terms();
+			}
+			static void readAhead( ReadAhead& pages, const dict::Dictionary& dictionary, const TermRecord& term )
+			{
+				pages.add( std::span( dictionary.string( term.expression ) ) );
+				pages.add( std::span( dictionary.string( term.reading ) ) );
+				pages.add( dictionary.glossary( term ) );
+			}
+		};
+
+		struct Meta
+		{
+			static auto slot( const dict::Dictionary& dictionary, std::uint64_t hash )
+			{
+				return dictionary.metaSlot( hash );
+			}
+			static auto find( const dict::Dictionary& dictionary, std::uint64_t hash )
+			{
+				return dictionary.findMeta( hash );
+			}
+			static auto records( const dict::Dictionary& dictionary )
+			{
+				return dictionary.meta();
+			}
+			static void readAhead( ReadAhead& pages, const dict::Dictionary& dictionary, const dict::format::MetaRecord& meta )
+			{
+				pages.add( std::span( dictionary.string( meta.expression ) ) );
+				pages.add( std::span( dictionary.string( meta.reading ) ) );
+				pages.add( std::span( dictionary.string( meta.display ) ) );
+			}
+		};
+
+		// The records a dictionary has under the hash of one key.
+		struct Hit
+		{
+			std::size_t                    key        = 0;
+			std::uint16_t                  dictionary = 0;
+			std::span<const std::uint32_t> records;
+		};
+
+		// Every key in every dictionary, by key and then by dictionary. Each page is found through the one before (the index,
+		// the list of records, the records, their texts), so each step is read for all of them at the same time.
+		template <typename Kind>
+		std::vector<Hit> search( const DictionarySet& set, std::span<const std::uint16_t> dictionaries, std::span<const std::uint64_t> keys )
+		{
+			ReadAhead pages;
+			for ( const std::uint64_t key : keys )
+			{
+				for ( const std::uint16_t index : dictionaries )
+				{
+					pages.add( Kind::slot( *set[index].dictionary, key ) );
+				}
+			}
+			pages.start();
+			std::vector<Hit> hits;
+			for ( std::size_t key = 0; key < keys.size(); ++key )
+			{
+				for ( const std::uint16_t index : dictionaries )
+				{
+					if ( const auto records = Kind::find( *set[index].dictionary, keys[key] ); !records.empty() )
+					{
+						pages.add( records );
+						hits.push_back( { .key = key, .dictionary = index, .records = records } );
+					}
+				}
+			}
+			pages.start();
+			for ( const bool texts : { false, true } )
+			{
+				for ( const Hit& hit : hits )
+				{
+					const auto& dictionary = *set[hit.dictionary].dictionary;
+					const auto  records    = Kind::records( dictionary );
+					for ( const std::uint32_t record : hit.records )
+					{
+						if ( record < records.size() && texts )
+						{
+							Kind::readAhead( pages, dictionary, records[record] );
+						}
+						else if ( record < records.size() )
+						{
+							pages.add( records.subspan( record, 1 ) );
+						}
+					}
+				}
+				pages.start();
+			}
+			return hits;
 		}
 
 		// How much of the text an entry matches, as it ranks: what a folded spelling left out does not count.
@@ -417,66 +521,67 @@ namespace lexiglance::lookup
 
 	void Translator::collect( const DictionarySet& set, const lang::TextVariant& variant, const lang::Deinflector& deinflector )
 	{
+		candidates_.clear();
+		std::vector<std::uint64_t> keys;
 		// Longest prefix first, so a candidate reached from several prefixes keeps the longest source span.
 		for ( std::size_t k = variant.offsets.size() - 1; k > 0; --k )
 		{
-			const std::string_view prefix( variant.text.data(), variant.offsets[k] );
-			const std::uint32_t    length = variant.source_length[k];
-
-			deinflector.deinflect( prefix, deinflections_ );
-			for ( const lang::Deinflection& candidate : deinflections_ )
+			deinflector.deinflect( std::string_view( variant.text.data(), variant.offsets[k] ), deinflections_ );
+			for ( lang::Deinflection& form : deinflections_ )
 			{
-				const std::uint64_t key = hash64( candidate.text, candidate.conditions );
-				if ( !searched_.insert( key ).second )
+				if ( searched_.insert( hash64( form.text, form.conditions ) ).second )
+				{
+					keys.push_back( dict::format::indexHash( form.text ) );
+					candidates_.push_back( { .form = std::move( form ), .prefix = k } );
+				}
+			}
+		}
+
+		for ( const Hit& hit : search<Terms>( set, term_dictionaries_, keys ) )
+		{
+			const auto& [candidate, k]         = candidates_[hit.key];
+			const std::uint32_t     length     = variant.source_length[k];
+			const dict::Dictionary& dictionary = *set[hit.dictionary].dictionary;
+			const auto              terms      = dictionary.terms();
+			for ( const std::uint32_t term_index : hit.records )
+			{
+				if ( term_index >= terms.size() )
 				{
 					continue;
 				}
-
-				for ( const std::uint16_t index : term_dictionaries_ )
+				// Terms are also found under their search key (ёлка as елка).
+				const auto& term       = terms[term_index];
+				const auto  spelling   = dictionary.string( term.expression );
+				bool        expression = spelling == candidate.text;
+				bool        folded     = false;
+				if ( !expression && dictionary.string( term.reading ) != candidate.text )
 				{
-					const dict::Dictionary& dictionary = *set[index].dictionary;
-					const auto              terms      = dictionary.terms();
-					for ( const std::uint32_t term_index : dictionary.findTerms( candidate.text ) )
+					expression = dict::matchesSearchKey( spelling, candidate.text );
+					if ( !expression && !dict::matchesSearchKey( dictionary.string( term.reading ), candidate.text ) )
 					{
-						if ( term_index >= terms.size() )
-						{
-							continue;
-						}
-						// Terms are also found under their search key (ёлка as елка).
-						const auto& term       = terms[term_index];
-						const auto  spelling   = dictionary.string( term.expression );
-						bool        expression = spelling == candidate.text;
-						bool        folded     = false;
-						if ( !expression && dictionary.string( term.reading ) != candidate.text )
-						{
-							expression = dict::matchesSearchKey( spelling, candidate.text );
-							if ( !expression && !dict::matchesSearchKey( dictionary.string( term.reading ), candidate.text ) )
-							{
-								continue;
-							}
-							folded = true;
-						}
-						if ( candidate.conditions != 0 && ( term.rules & candidate.conditions ) == 0 )
-						{
-							continue;
-						}
-						Match match{
-							.dictionary   = index,
-							.term         = term_index,
-							.length       = length,
-							.expression   = expression,
-							.chain_length = candidate.length,
-							.chain        = candidate.chain,
-							.form_of      = {},
-							.folded       = folded || variant.folded,
-							.unresolved   = false,
-							.left_out     = variant.ranked_length.empty() ? 0 : length - variant.ranked_length[k],
-						};
-						if ( !addFormsOf( set, dictionary, term, match ) )
-						{
-							matches_.push_back( std::move( match ) );
-						}
+						continue;
 					}
+					folded = true;
+				}
+				if ( candidate.conditions != 0 && ( term.rules & candidate.conditions ) == 0 )
+				{
+					continue;
+				}
+				Match match{
+					.dictionary   = hit.dictionary,
+					.term         = term_index,
+					.length       = length,
+					.expression   = expression,
+					.chain_length = candidate.length,
+					.chain        = candidate.chain,
+					.form_of      = {},
+					.folded       = folded || variant.folded,
+					.unresolved   = false,
+					.left_out     = variant.ranked_length.empty() ? 0 : length - variant.ranked_length[k],
+				};
+				if ( !addFormsOf( set, dictionary, term, match ) )
+				{
+					matches_.push_back( std::move( match ) );
 				}
 			}
 		}
@@ -650,32 +755,33 @@ namespace lexiglance::lookup
 		using dict::format::MetaKind;
 		const DictionarySet& set = *result.dictionaries;
 
-		for ( TermEntry& entry : result.terms )
+		std::vector<std::uint64_t> keys;
+		keys.reserve( result.terms.size() );
+		std::ranges::transform( result.terms, std::back_inserter( keys ), &dict::format::indexHash, &TermEntry::expression );
+		for ( const Hit& hit : search<Meta>( set, meta_dictionaries_, keys ) )
 		{
-			for ( const std::uint16_t index : meta_dictionaries_ )
+			TermEntry&              entry      = result.terms[hit.key];
+			const dict::Dictionary& dictionary = *set[hit.dictionary].dictionary;
+			const auto              meta       = dictionary.meta();
+			for ( const std::uint32_t meta_index : hit.records )
 			{
-				const dict::Dictionary& dictionary = *set[index].dictionary;
-				const auto              meta       = dictionary.meta();
-				for ( const std::uint32_t meta_index : dictionary.findMeta( entry.expression ) )
+				if ( meta_index >= meta.size() )
 				{
-					if ( meta_index >= meta.size() )
-					{
-						continue;
-					}
-					const auto& record  = meta[meta_index];
-					const auto  reading = dictionary.string( record.reading );
-					if ( dictionary.string( record.expression ) != entry.expression || ( !reading.empty() && reading != entry.reading ) )
-					{
-						continue;
-					}
-					if ( record.kind == MetaKind::Frequency )
-					{
-						entry.frequencies.push_back( { .dictionary = index, .value = record.value, .display = dictionary.string( record.display ) } );
-					}
-					else if ( record.kind == MetaKind::Pitch && !reading.empty() )
-					{
-						entry.pitches.push_back( { .dictionary = index, .position = record.value, .pattern = dictionary.string( record.display ) } );
-					}
+					continue;
+				}
+				const auto& record  = meta[meta_index];
+				const auto  reading = dictionary.string( record.reading );
+				if ( dictionary.string( record.expression ) != entry.expression || ( !reading.empty() && reading != entry.reading ) )
+				{
+					continue;
+				}
+				if ( record.kind == MetaKind::Frequency )
+				{
+					entry.frequencies.push_back( { .dictionary = hit.dictionary, .value = record.value, .display = dictionary.string( record.display ) } );
+				}
+				else if ( record.kind == MetaKind::Pitch && !reading.empty() )
+				{
+					entry.pitches.push_back( { .dictionary = hit.dictionary, .position = record.value, .pattern = dictionary.string( record.display ) } );
 				}
 			}
 		}

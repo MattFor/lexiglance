@@ -191,6 +191,65 @@ namespace lexiglance
 
 #endif
 
+#ifdef __linux__
+
+	namespace
+	{
+
+		std::size_t pageSize() noexcept
+		{
+			static const auto size = static_cast<std::size_t>( ::sysconf( _SC_PAGESIZE ) );
+			return size;
+		}
+
+		void* address( const std::byte* page ) noexcept
+		{
+			return const_cast<std::byte*>( page );
+		}
+
+	} // namespace
+
+	void ReadAhead::addPages( std::span<const std::byte> wanted )
+	{
+		const std::size_t into = reinterpret_cast<std::uintptr_t>( wanted.data() ) % pageSize();
+		for ( std::size_t at = 0; !wanted.empty() && at < into + wanted.size(); at += pageSize() )
+		{
+			pages_.push_back( wanted.data() - into + at );
+		}
+	}
+
+	void ReadAhead::start()
+	{
+		// Mostly all of it is in memory, which a few of the pages tell: asking for each would take longer than the lookup.
+		bool missing = false;
+		for ( std::size_t i = 0; i < pages_.size() && !missing; i += std::max<std::size_t>( 1, pages_.size() / 8 ) )
+		{
+			unsigned char resident = 1;
+			missing                = ::mincore( address( pages_[i] ), pageSize(), &resident ) == 0 && ( resident & 1U ) == 0;
+		}
+		if ( missing )
+		{
+			std::ranges::sort( pages_ );
+			pages_.erase( std::ranges::unique( pages_ ).begin(), pages_.end() );
+			for ( const std::byte* page : pages_ )
+			{
+				::madvise( address( page ), pageSize(), MADV_WILLNEED );
+			}
+		}
+		pages_.clear();
+	}
+
+#else
+
+	void ReadAhead::addPages( std::span<const std::byte> /*wanted*/ ) {}
+
+	void ReadAhead::start()
+	{
+		pages_.clear();
+	}
+
+#endif
+
 #ifdef _WIN32
 
 	namespace

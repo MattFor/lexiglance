@@ -1,5 +1,6 @@
 #include "Test.h"
 
+#include <lexiglance/core/MappedFile.h>
 #include <lexiglance/core/Zip.h>
 #include <lexiglance/dictionary/Dictionary.h>
 #include <lexiglance/dictionary/DictionaryStore.h>
@@ -8,10 +9,19 @@
 #include <lexiglance/dictionary/WordRules.h>
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <format>
 #include <fstream>
 #include <span>
+#include <thread>
 #include <utility>
+
+#ifdef __linux__
+	#include <fcntl.h>
+	#include <sys/mman.h>
+	#include <unistd.h>
+#endif
 
 namespace
 {
@@ -126,6 +136,36 @@ namespace
 		test::expectEqual( locks(), 0 );
 		test::expect( !std::filesystem::exists( store.directory() / "killed.lgd.tmp" ) );
 	} );
+
+#ifdef __linux__
+	const test::Registrar read_ahead( "reads the pages of a range ahead, its last one too", [] {
+		const auto page = static_cast<std::size_t>( ::sysconf( _SC_PAGESIZE ) );
+		const auto path = test::scratch( "read-ahead" ) / "file";
+		std::ofstream( path, std::ios::binary ) << std::string( 64 * page, 'x' );
+		// Out of the memory again; a file system without a disk keeps it there, and leaves nothing to test.
+		const int file = ::open( path.c_str(), O_RDONLY | O_CLOEXEC );
+		::fdatasync( file );
+		::posix_fadvise( file, 0, 0, POSIX_FADV_DONTNEED );
+		::close( file );
+		const auto mapped = lg::MappedFile::open( path );
+		if ( !test::expect( mapped.has_value() ) )
+		{
+			return;
+		}
+		mapped->adviseRandom();
+		lg::ReadAhead pages;
+		pages.add( std::span<const char>() );
+		pages.add( std::span( mapped->view().substr( ( 20 * page ) - 1, page + 2 ) ) );
+		pages.start();
+		std::array<unsigned char, 3> resident{};
+		const auto                   all = [&] { return ::mincore( const_cast<char*>( mapped->data() ) + ( 19 * page ), 3 * page, resident.data() ) == 0 && std::ranges::all_of( resident, []( unsigned char r ) { return ( r & 1U ) != 0; } ); };
+		for ( int i = 0; i < 500 && !all(); ++i )
+		{
+			std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
+		}
+		test::expect( all() );
+	} );
+#endif
 
 	void corruptFiles()
 	{

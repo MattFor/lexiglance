@@ -4,8 +4,11 @@
 #include <lexiglance/core/Error.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
+#include <span>
 #include <string_view>
+#include <vector>
 
 namespace lexiglance
 {
@@ -53,6 +56,27 @@ namespace lexiglance
 #ifdef _WIN32
 		void* mapping_ = nullptr;
 #endif
+	};
+
+	// Pages of mapped files wanted next. Read by page faults, each would wait for the disk after the one before it; the
+	// disk reads them at the same time when it is asked for all at once.
+	class ReadAhead
+	{
+	public:
+		template <typename T>
+		void add( std::span<const T> wanted )
+		{
+			addPages( std::as_bytes( wanted ) );
+		}
+
+		// Asks for what was added and is not in memory; does not wait for it. Windows and macOS are left to their page
+		// faults.
+		void start();
+
+	private:
+		void addPages( std::span<const std::byte> wanted );
+
+		std::vector<const std::byte*> pages_;
 	};
 
 	// Removing or replacing a file that may be mapped (a dictionary the daemon has open). Windows refuses to delete a

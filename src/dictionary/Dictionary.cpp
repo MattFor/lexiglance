@@ -171,15 +171,14 @@ namespace lexiglance::dict
 		return pool_.substr( ref.offset, ref.length );
 	}
 
-	std::span<const std::uint32_t> Dictionary::probe( std::span<const IndexSlot> index, std::span<const std::uint32_t> postings, std::string_view key ) noexcept
+	std::span<const std::uint32_t> Dictionary::probe( std::span<const IndexSlot> index, std::span<const std::uint32_t> postings, std::uint64_t hash ) noexcept
 	{
 		if ( index.empty() )
 		{
 			return {};
 		}
 
-		const std::uint64_t hash = indexHash( key );
-		const std::size_t   mask = index.size() - 1;
+		const std::size_t mask = index.size() - 1;
 		for ( std::size_t pos = hash & mask, probes = 0; probes < index.size(); pos = ( pos + 1 ) & mask, ++probes )
 		{
 			const IndexSlot& slot = index[pos];
@@ -201,12 +200,32 @@ namespace lexiglance::dict
 
 	std::span<const std::uint32_t> Dictionary::findTerms( std::string_view key ) const noexcept
 	{
-		return probe( term_index_, term_postings_, key );
+		return findTerms( indexHash( key ) );
 	}
 
 	std::span<const std::uint32_t> Dictionary::findMeta( std::string_view expression ) const noexcept
 	{
-		return probe( meta_index_, meta_postings_, expression );
+		return findMeta( indexHash( expression ) );
+	}
+
+	std::span<const std::uint32_t> Dictionary::findTerms( std::uint64_t hash ) const noexcept
+	{
+		return probe( term_index_, term_postings_, hash );
+	}
+
+	std::span<const std::uint32_t> Dictionary::findMeta( std::uint64_t hash ) const noexcept
+	{
+		return probe( meta_index_, meta_postings_, hash );
+	}
+
+	std::span<const IndexSlot> Dictionary::termSlot( std::uint64_t hash ) const noexcept
+	{
+		return term_index_.empty() ? term_index_ : term_index_.subspan( hash & ( term_index_.size() - 1 ), 1 );
+	}
+
+	std::span<const IndexSlot> Dictionary::metaSlot( std::uint64_t hash ) const noexcept
+	{
+		return meta_index_.empty() ? meta_index_ : meta_index_.subspan( hash & ( meta_index_.size() - 1 ), 1 );
 	}
 
 	std::span<const GlossRecord> Dictionary::glossary( const TermRecord& term ) const noexcept
