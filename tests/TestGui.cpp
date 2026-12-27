@@ -848,20 +848,21 @@ namespace
 	void triggerNames()
 	{
 		const Application application;
-		lg::text::setTexts( { { "Left Alt", "Alt links" }, { "Right Ctrl", "Strg rechts" } } );
+		// Keys with the same English name on every system.
+		lg::text::setTexts( { { "Left Shift", "Umschalt links" }, { "Right Ctrl", "Strg rechts" } } );
 		gui::DaemonClient client;
 		gui::Settings     settings( client );
-		settings.config().scan.trigger = { "Super", "Left Alt" };
+		settings.config().scan.trigger = { "Ctrl", "Left Shift" };
 		gui::ScanningPage page( { .client = &client, .settings = &settings, .show_page = {}, .show_summary = {} } );
 		page.refresh();
 		const auto combos = page.findChildren<QComboBox*>();
-		const auto second = std::ranges::find_if( combos, []( const QComboBox* combo ) { return combo->isEditable() && combo->currentText() == QStringLiteral( "Alt links" ); } );
+		const auto second = std::ranges::find_if( combos, []( const QComboBox* combo ) { return combo->isEditable() && combo->currentText() == QStringLiteral( "Umschalt links" ); } );
 		if ( test::expect( second != combos.end() ) )
 		{
 			( *second )->setCurrentText( QStringLiteral( "Strg rechts" ) );
-			test::expect( settings.config().scan.trigger == std::vector<std::string>{ "Super", "Right Ctrl" } );
-			( *second )->setCurrentText( QStringLiteral( "Right Alt" ) );
-			test::expect( settings.config().scan.trigger == std::vector<std::string>{ "Super", "Right Alt" } );
+			test::expect( settings.config().scan.trigger == std::vector<std::string>{ "Ctrl", "Right Ctrl" } );
+			( *second )->setCurrentText( QStringLiteral( "Right Shift" ) );
+			test::expect( settings.config().scan.trigger == std::vector<std::string>{ "Ctrl", "Right Shift" } );
 		}
 		lg::text::setTexts( {} );
 	}
