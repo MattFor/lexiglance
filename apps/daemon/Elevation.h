@@ -55,6 +55,16 @@ namespace lexiglance::daemon::elevation
 	// Deletes the task; there being none is fine too.
 	Result<> remove();
 
+	// remove() for a task that starts an outdated copy(): any program could go on starting it, with every fault fixed
+	// since. The option stays on, as a note in the user's state folder.
+	Result<> retire();
+
+	// Whether the option is on, but its task was retired: a new copy waits to be approved. Not once the copy is gone.
+	[[nodiscard]] bool retired();
+
+	// Deletes the note of retire(). Not with administrator rights: other programs can make the folder lead anywhere.
+	void forgetRetired();
+
 	// Deletes the copy(), waiting a few seconds for a daemon that is ending. Needs administrator rights when there is one.
 	Result<> removeCopy();
 

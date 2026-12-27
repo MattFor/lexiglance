@@ -10,6 +10,7 @@
 	#include <array>
 	#include <cstdint>
 	#include <format>
+	#include <fstream>
 	#include <string_view>
 	#include <thread>
 	#include <utility>
@@ -340,6 +341,11 @@ namespace lexiglance::daemon::elevation
 			return {};
 		}
 
+		fs::path retiredNote()
+		{
+			return paths::stateDir() / "run-as-administrator";
+		}
+
 		// Only administrators and the system change what is in it, whoever owns it; everyone may read and start it.
 		Result<> makeProtected( const fs::path& folder )
 		{
@@ -581,6 +587,30 @@ namespace lexiglance::daemon::elevation
 			return fail( "deleting the scheduled task takes administrator rights" );
 		}
 		return fail( "cannot delete the scheduled task ({})", failure( result ) );
+	}
+
+	Result<> retire()
+	{
+		auto removed = remove();
+		if ( removed )
+		{
+			std::ofstream( retiredNote() ) << "waiting for approval\n";
+		}
+		return removed;
+	}
+
+	bool retired()
+	{
+		std::error_code ec;
+		return fs::exists( retiredNote(), ec ) && fs::exists( copy(), ec );
+	}
+
+	void forgetRetired()
+	{
+		if ( std::error_code ec; !administrator() )
+		{
+			fs::remove( retiredNote(), ec );
+		}
 	}
 
 	Result<> removeCopy()

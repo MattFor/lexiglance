@@ -194,6 +194,10 @@ namespace
 		{
 			auto            removed = elevation::remove();
 			std::error_code ec;
+			if ( removed )
+			{
+				elevation::forgetRetired();
+			}
 			if ( removed && std::filesystem::exists( elevation::copy().parent_path(), ec ) )
 			{
 				if ( !elevation::administrator() )
@@ -394,9 +398,9 @@ namespace
 		// which does not know of a home other than the user's.
 		std::string elevation_problem;
 		bool        run_as_administrator = approved;
-		if ( const auto task = elevation::taskProgram(); !approved && std::getenv( "LEXIGLANCE_HOME" ) == nullptr && task && !task->empty() )
+		if ( const auto task = elevation::taskProgram(); !approved && std::getenv( "LEXIGLANCE_HOME" ) == nullptr && task && ( !task->empty() || elevation::retired() ) )
 		{
-			run_as_administrator = *task == elevation::copy();
+			run_as_administrator = task->empty() || *task == elevation::copy();
 			if ( !run_as_administrator )
 			{
 				// A version before 1.7.0 set it up, to start a program that others can change with administrator rights.
@@ -405,12 +409,17 @@ namespace
 				elevation_problem    = removed ? "Run as administrator was turned off: from this version on it runs a protected copy of Lexiglance, which Windows asks about once. Click Run as administrator to turn it on again."
 				                               : std::format( "Run as administrator was set up by an older version in a way that isn't safe, and couldn't be turned off ({}). Turn it off in Overview -> Startup.", removed.error().message );
 			}
-			else if ( !elevated && !elevation::copyIsCurrent() )
+			else if ( !elevated && ( task->empty() || !elevation::copyIsCurrent() ) )
 			{
+				if ( const auto done = elevation::retire(); !done )
+				{
+					lg::log::warn( "{}", done.error().message );
+				}
 				elevation_problem = "Lexiglance was updated, so it doesn't run as administrator until Windows is asked about the new version. Click Run as administrator.";
 			}
 			else if ( !elevated )
 			{
+				elevation::forgetRetired();
 				std::string problem;
 				if ( handOver( lock, problem ) )
 				{

@@ -5,6 +5,7 @@
 #include <lexiglance/core/Process.h>
 
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <string>
 
@@ -83,6 +84,34 @@ namespace
 		test::expect( elevation::copyProgram( folder ).has_value() );
 		test::expect( fs::exists( folder / "runtime/onnxruntime.dll" ) );
 		test::expect( !fs::exists( folder / "runtime/notes.txt" ) );
+	} );
+
+	const test::Registrar outdated( "run as administrator: nothing starts an old copy, and the option stays on until a new one", [] {
+		const auto before = elevation::taskProgram();
+		if ( !before || !before->empty() )
+		{
+			// No Task Scheduler, or this user's own task: left alone.
+			return;
+		}
+		const Variable home( "LEXIGLANCE_HOME", test::scratch( "elevation-retired" ).string() );
+		fs::create_directories( lexiglance::paths::stateDir() );
+		test::expect( !elevation::retired() );
+
+		const fs::path xml = test::scratch( "elevation-task" ) / "task.xml";
+		std::ofstream( xml ) << R"(<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Actions><Exec><Command>C:\old\lexiglanced.exe</Command></Exec></Actions></Task>)";
+		test::expectEqual( std::system( std::format( "%SystemRoot%\\System32\\schtasks /create /f /xml {} /tn \"Lexiglance as administrator (%USERNAME%)\" >nul 2>&1", xml.string() ).c_str() ), 0 );
+		// Wine reads no program from the file.
+		const auto made = elevation::taskProgram();
+		test::expect( made ? *made == "C:\\old\\lexiglanced.exe" : made.error().message.contains( "starts no program" ) );
+		test::expect( elevation::retire().has_value() );
+		const auto after = elevation::taskProgram();
+		test::expect( after && after->empty() );
+		// Without a copy, as here, there is nothing to approve again.
+		const fs::path note = lexiglance::paths::stateDir() / "run-as-administrator";
+		test::expect( fs::exists( note ) && !elevation::retired() );
+		// The folder can lead anywhere: with administrator rights nothing is deleted in it.
+		elevation::forgetRetired();
+		test::expectEqual( fs::exists( note ), elevation::administrator() );
 	} );
 
 	const test::Registrar rights( "run as administrator: a copy nobody approved is not current", [] {

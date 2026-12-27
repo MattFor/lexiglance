@@ -46,8 +46,9 @@ to change it takes an administrator.
 
 After an update, or when ONNX Runtime is downloaded later, the copy is an old one. Lexiglance then runs without
 administrator rights (after an update) or without PaddleOCR and translation (without ONNX Runtime), and Health offers
-**Run as administrator**, which makes a new copy: Windows asks again. The same happens once when the option was set up
-by version 1.6.3 or older, whose task started the program in the user's own folder. The new version deletes that task.
+**Run as administrator**, which makes a new copy: Windows asks again. The new version deletes the task when it first
+starts, so that no program can start the old copy. The same happens once when the option was set up by version 1.6.3 or
+older, whose task started the program in the user's own folder.
 
 Turning the option off, uninstalling, or `lexiglanced --run-as-administrator off` deletes the task, and the copy too
 when Windows' prompt is approved. A copy that stays is not started by anything. `lexiglanced --run-as-administrator
