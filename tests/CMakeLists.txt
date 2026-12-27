@@ -89,6 +89,12 @@ if(UNIX AND NOT APPLE)
     target_sources(lexiglance_tests PRIVATE TestPortalKeys.cpp TestKwinKeys.cpp)
 endif()
 
+# Where a terminal draws its characters. GLib comes with the renderer.
+if(LEXIGLANCE_HAVE_ATSPI)
+    target_sources(lexiglance_tests PRIVATE TestTerminalCells.cpp)
+    target_link_libraries(lexiglance_tests PRIVATE lexiglance::render)
+endif()
+
 add_test(NAME lexiglance_tests COMMAND lexiglance_tests)
 
 # Parts of the settings application, off screen. Not on Windows: nothing in them

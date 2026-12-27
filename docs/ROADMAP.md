@@ -2,7 +2,8 @@
 
 ## Known limitations
 
-- In VTE terminals the highlight can sit slightly off on wide characters. The text that is looked up is correct.
+- VTE terminals (GNOME Terminal, Xfce Terminal) that draw ambiguous-width characters wide, which is not the default,
+  give the wrong places for Cyrillic text: the lookup then takes a word to the right of the pointer.
 - OCR can confuse similar kanji in very small pixel fonts, and it skips lettering drawn as artwork.
 - On Windows the window under the pointer scrolls while the wheel changes the looked-up length, and Notepad on
   Windows 10 can only be read with OCR.

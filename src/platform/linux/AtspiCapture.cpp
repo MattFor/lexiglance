@@ -1,5 +1,7 @@
 #include "AtspiCapture.h"
 
+#include "TerminalCells.h"
+
 #include <lexiglance/core/Log.h>
 #include <lexiglance/core/Utf8.h>
 
@@ -12,8 +14,10 @@
 #include <cmath>
 #include <format>
 #include <fstream>
+#include <ranges>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace lexiglance::platform
 {
@@ -145,7 +149,92 @@ namespace lexiglance::platform
 		{
 			Ref<AtspiText> text;
 			Space          space;
+			// From cellWidth().
+			int cell = 0;
 		};
+
+		struct Passage
+		{
+			std::string text;
+			int         start = 0;
+			int         end   = 0;
+		};
+
+		// The sentence or line that holds a character.
+		std::optional<Passage> passageAt( AtspiText* text, int offset, AtspiTextGranularity granularity, ErrorSink& error )
+		{
+			AtspiTextRange* range = atspi_text_get_string_at_offset( text, offset, granularity, error.out() );
+			if ( range == nullptr )
+			{
+				return std::nullopt;
+			}
+			std::optional<Passage> passage;
+			if ( range->content != nullptr && range->start_offset <= offset && range->end_offset > offset )
+			{
+				passage = { .text = range->content, .start = range->start_offset, .end = range->end_offset };
+			}
+			g_free( range->content );
+			g_free( range );
+			return passage;
+		}
+
+		std::optional<Rect> characterBox( AtspiText* text, const Space& space, int offset, ErrorSink& error )
+		{
+			return space.out( toRect( atspi_text_get_character_extents( text, offset, space.type, error.out() ) ) );
+		}
+
+		// VTE (seen in 0.84) takes character n of a row to be in cell n, for the point as for the boxes, whatever the
+		// characters before it fill. The width of a cell where cellStarts() is to be used instead; 0 where each character
+		// fills one, or the terminal places them in a way of its own, which it knows better.
+		int cellWidth( AtspiText* text, const Space& space, const Passage& row, ErrorSink& error )
+		{
+			const auto starts = cellStarts( row.text );
+			const int  count  = row.end - row.start;
+			if ( std::ssize( starts ) != count + 1 || std::ranges::equal( starts, std::views::iota( 0, count + 1 ) ) )
+			{
+				return 0;
+			}
+			// How wide a cell is only a narrow character tells: a row can be of wide ones alone.
+			gchar*     content = atspi_text_get_text( text, 0, -1, error.out() );
+			const auto letters = utf8::toUtf32( content != nullptr ? content : "" );
+			const auto narrow  = std::ranges::find_if( letters, []( char32_t c ) { return c >= U' ' && c <= U'~'; } );
+			g_free( content );
+			const auto cell  = characterBox( text, space, narrow != letters.end() ? static_cast<int>( narrow - letters.begin() ) : row.start, error );
+			const auto first = characterBox( text, space, row.start, error );
+			const auto last  = characterBox( text, space, row.end - 1, error );
+			if ( !cell || !first || !last )
+			{
+				return 0;
+			}
+			const int  x      = last->x - first->x;
+			const bool taken  = x == ( count - 1 ) * cell->width;
+			const bool agreed = x == starts[static_cast<std::size_t>( count - 1 )] * cell->width;
+			return taken || agreed ? cell->width : 0;
+		}
+
+		// Where a terminal draws the characters from `start` to `end`: a box for each row.
+		std::vector<Rect> cellBoxes( AtspiText* text, const Space& space, int cell, int start, int end )
+		{
+			ErrorSink         error;
+			std::vector<Rect> boxes;
+			while ( start < end )
+			{
+				const auto row   = passageAt( text, start, ATSPI_TEXT_GRANULARITY_LINE, error );
+				const auto first = row ? characterBox( text, space, row->start, error ) : std::nullopt;
+				if ( !first )
+				{
+					break;
+				}
+				const auto starts  = cellStarts( row->text );
+				const auto cell_of = [&]( int offset ) { return starts[std::min( static_cast<std::size_t>( offset - row->start ), starts.size() - 1 )]; };
+				const int  stop    = std::min( end, row->end );
+				const int  left    = cell_of( start );
+				const int  right   = cell_of( stop );
+				boxes.push_back( { .x = first->x + ( left * cell ), .y = first->y, .width = ( right - left ) * cell, .height = first->height } );
+				start = stop;
+			}
+			return boxes;
+		}
 
 		// Screen readers set org.a11y.Status.IsEnabled; toolkits such as Qt and Chromium only export their accessibility tree
 		// once it is true.
@@ -306,19 +395,37 @@ namespace lexiglance::platform
 					return std::nullopt;
 				}
 
+				int        cell     = 0;
+				const bool terminal = atspi_accessible_get_role( ATSPI_ACCESSIBLE( text.get() ), error.out() ) == ATSPI_ROLE_TERMINAL;
+				if ( const auto row = terminal ? passageAt( text.get(), offset, ATSPI_TEXT_GRANULARITY_LINE, error ) : std::nullopt )
+				{
+					cell = cellWidth( text.get(), space, *row, error );
+					if ( const auto first = cell > 0 ? characterBox( text.get(), space, row->start, error ) : std::nullopt )
+					{
+						offset = row->start + characterAt( cellStarts( row->text ), ( point.x - first->x ) / cell );
+					}
+				}
+				const auto extents = [&]( int index ) {
+					if ( cell == 0 )
+					{
+						return characterBox( text.get(), space, index, error );
+					}
+					const auto boxes = cellBoxes( text.get(), space, cell, index, index + 1 );
+					return boxes.empty() ? std::nullopt : std::optional<Rect>( boxes.front() );
+				};
+
 				// Toolkits report the nearest character even past the end of a line; require the pointer to be on it. GTK 4 at
 				// fractional scales hit-tests a few pixels beside the boxes it gives: a neighbour under the pointer counts.
-				const auto box = [&]( int index ) {
-					auto r = space.out( toRect( atspi_text_get_character_extents( text.get(), index, space.type, error.out() ) ) );
+				const auto widened = []( const std::optional<Rect>& r ) {
 					return r ? std::optional<Rect>( Rect{ .x = r->x - 2, .y = r->y - 2, .width = r->width + 4, .height = r->height + 4 } ) : r;
 				};
-				auto character = space.out( toRect( atspi_text_get_character_extents( text.get(), offset, space.type, error.out() ) ) );
-				if ( const auto slack = box( offset ); slack && !slack->contains( point ) )
+				auto character = extents( offset );
+				if ( const auto slack = widened( character ); slack && !slack->contains( point ) )
 				{
 					std::optional<int> neighbour;
 					for ( const int index : { offset - 1, offset + 1 } )
 					{
-						if ( const auto other = index >= 0 && space.type != ATSPI_COORD_TYPE_SCREEN ? box( index ) : std::nullopt; other && other->contains( point ) )
+						if ( const auto other = index >= 0 && space.type != ATSPI_COORD_TYPE_SCREEN ? widened( extents( index ) ) : std::nullopt; other && other->contains( point ) )
 						{
 							neighbour = index;
 							break;
@@ -329,7 +436,7 @@ namespace lexiglance::platform
 						return std::nullopt;
 					}
 					offset    = *neighbour;
-					character = space.out( toRect( atspi_text_get_character_extents( text.get(), offset, space.type, error.out() ) ) );
+					character = extents( offset );
 				}
 
 				// Firefox reads nothing at all when asked for more than there is: the end of every short paragraph went unread.
@@ -346,26 +453,15 @@ namespace lexiglance::platform
 				// The sentence around the lookup (or at least its line), for Anki notes.
 				for ( const auto granularity : { ATSPI_TEXT_GRANULARITY_SENTENCE, ATSPI_TEXT_GRANULARITY_LINE } )
 				{
-					AtspiTextRange* range = atspi_text_get_string_at_offset( text.get(), offset, granularity, error.out() );
-					if ( range == nullptr )
+					if ( auto passage = passageAt( text.get(), offset, granularity, error ); passage && !passage->text.empty() )
 					{
-						continue;
-					}
-					if ( range->content != nullptr && range->start_offset <= offset && range->end_offset > offset )
-					{
-						const std::string_view whole( range->content );
-						captured.sentence        = whole;
-						captured.sentence_offset = utf8::prefix( whole, static_cast<std::size_t>( offset - range->start_offset ) ).size();
-					}
-					g_free( range->content );
-					g_free( range );
-					if ( !captured.sentence.empty() )
-					{
+						captured.sentence_offset = utf8::prefix( passage->text, static_cast<std::size_t>( offset - passage->start ) ).size();
+						captured.sentence        = std::move( passage->text );
 						break;
 					}
 				}
 
-				captured.handle = std::make_shared<Handle>( Handle{ .text = std::move( text ), .space = space } );
+				captured.handle = std::make_shared<Handle>( Handle{ .text = std::move( text ), .space = space, .cell = cell } );
 				return captured;
 			}
 
@@ -382,6 +478,15 @@ namespace lexiglance::platform
 				ErrorSink  error;
 				const auto start = std::max( 0, captured.offset - static_cast<gint>( captured.rewound ) );
 				const auto end   = start + static_cast<gint>( length );
+				if ( handle->cell > 0 )
+				{
+					std::optional<Rect> all;
+					for ( const Rect& box : cellBoxes( text, space, handle->cell, start, end ) )
+					{
+						all = all ? all->united( box ) : box;
+					}
+					return all;
+				}
 				if ( auto range = space.out( toRect( atspi_text_get_range_extents( text, start, end, space.type, error.out() ) ) ) )
 				{
 					return range;
@@ -395,6 +500,17 @@ namespace lexiglance::platform
 					return first;
 				}
 				return Rect{ .x = first->x, .y = first->y, .width = last->x + last->width - first->x, .height = std::max( first->height, last->height ) };
+			}
+
+			std::vector<Rect> lineBounds( const CapturedText& captured, std::size_t length ) override
+			{
+				const auto* handle = static_cast<const Handle*>( captured.handle.get() );
+				if ( handle == nullptr || handle->cell == 0 )
+				{
+					return TextCapture::lineBounds( captured, length );
+				}
+				const int start = std::max( 0, captured.offset - static_cast<int>( captured.rewound ) );
+				return cellBoxes( handle->text.get(), handle->space, handle->cell, start, start + static_cast<int>( length ) );
 			}
 
 			// Messages from the accessibility bus are only taken in while its connection is dispatched. Left alone they
