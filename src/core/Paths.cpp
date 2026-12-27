@@ -11,7 +11,10 @@
 #include <format>
 #include <string_view>
 
-#ifndef _WIN32
+#ifdef _WIN32
+	#include <fstream>
+	#include <iomanip>
+#else
 	#include <sys/stat.h>
 	#include <unistd.h>
 #endif
@@ -167,9 +170,14 @@ namespace lexiglance::paths
 		return dataDir() / "translation";
 	}
 
-	std::string ipcEndpoint()
-	{
 #ifdef _WIN32
+	fs::path endpointFile()
+	{
+		return runtimeDir() / "endpoint";
+	}
+
+	std::string usualEndpoint()
+	{
 		const auto user = env( "USERNAME" );
 		// A home of its own (LEXIGLANCE_HOME) has a daemon of its own, as its socket below that home does elsewhere.
 		// Hashed the way Windows compares paths: C:\x, c:\X\ and C:/x are one home and one daemon.
@@ -180,6 +188,18 @@ namespace lexiglance::paths
 		}
 		std::ranges::transform( root, root.begin(), []( unsigned char c ) { return static_cast<char>( std::tolower( c ) ); } );
 		return "\\\\.\\pipe\\lexiglance-" + user.string() + ( root.empty() ? std::string() : std::format( "-{:08x}", static_cast<std::uint32_t>( hash64( root ) ) ) );
+	}
+#endif
+
+	std::string ipcEndpoint()
+	{
+#ifdef _WIN32
+		// Digits and nothing else: programs of the user can write the file, and one that runs as administrator reads it.
+		std::string   digits;
+		std::ifstream file( endpointFile() );
+		file >> std::setw( 17 ) >> digits;
+		const bool moved = digits.size() == 16 && std::ranges::all_of( digits, []( unsigned char c ) { return std::isxdigit( c ) != 0; } );
+		return usualEndpoint() + ( moved ? "-" + digits : std::string() );
 #else
 		// sockaddr_un holds at most 107 bytes; deep runtime directories fall back to a short, stable temp path.
 		auto socket = runtimeDir() / "daemon.sock";

@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <future>
 #include <memory>
 #include <string>
@@ -118,6 +119,50 @@ namespace
 		server.stop();
 		lg::test::expect( !lg::ipc::connectTo( name, 300ms ).has_value() );
 	} );
+
+#ifdef _WIN32
+	// Every account sees the name of a pipe and can take it first, to keep the daemon from starting.
+	const lg::test::Registrar ipc_taken( "a pipe name that something else keeps busy does not stop the daemon", [] {
+		const char*       saved  = std::getenv( "LEXIGLANCE_HOME" );
+		const std::string before = saved != nullptr ? saved : "";
+		setHome( lg::test::scratch( "ipc-taken" ).string() );
+		( void )lg::paths::ensureDirectory( lg::paths::runtimeDir(), true );
+		const std::string usual = lg::paths::usualEndpoint();
+		// Its only instance has a client already.
+		HANDLE taken  = CreateNamedPipeA( usual.c_str(), PIPE_ACCESS_DUPLEX, PIPE_TYPE_BYTE, 1, 0, 0, 0, nullptr );
+		HANDLE inside = CreateFileA( usual.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr );
+		lg::test::expect( taken != INVALID_HANDLE_VALUE && inside != INVALID_HANDLE_VALUE );
+		{
+			lg::daemon::IpcServer server;
+			lg::test::expect( server.startForUser().has_value() );
+			lg::test::expect( lg::paths::ipcEndpoint().starts_with( usual + "-" ) );
+			auto client = lg::ipc::Client::connect( lg::paths::ipcEndpoint(), 2s );
+			lg::test::expect( client.has_value() );
+			// A second daemon finds the first one, and leaves its address alone.
+			const std::string     address = lg::paths::ipcEndpoint();
+			lg::daemon::IpcServer second;
+			lg::test::expect( !second.startForUser().has_value() );
+			lg::test::expectEqual( lg::paths::ipcEndpoint(), address );
+		}
+		CloseHandle( inside );
+		CloseHandle( taken );
+		// The name is free again: the next daemon has it, whatever the last one left.
+		lg::daemon::IpcServer server;
+		lg::test::expect( server.startForUser().has_value() );
+		lg::test::expectEqual( lg::paths::ipcEndpoint(), usual );
+		lg::daemon::IpcServer second;
+		lg::test::expect( !second.startForUser().has_value() );
+		lg::test::expectEqual( lg::paths::ipcEndpoint(), usual );
+		// Only digits count: a client that runs as administrator reads the file too.
+		for ( const char* planted : { "", "0123", "0123456789abcdef0", R"(\..\..\..\C:\abc)", "0123456789abcde/" } )
+		{
+			std::ofstream( lg::paths::endpointFile() ) << planted;
+			lg::test::expectEqual( lg::paths::ipcEndpoint(), usual );
+		}
+		server.stop();
+		setHome( before );
+	} );
+#endif
 
 	// Handlers that wait (health, translate, Anki, audio) run on workers: another client is answered meanwhile, and a
 	// client's own requests are still answered in the order it sent them.

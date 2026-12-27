@@ -430,7 +430,7 @@ namespace lexiglance::daemon
 			return 1;
 		}
 #endif
-		if ( auto started = ipc_.start( paths::ipcEndpoint() ); !started )
+		if ( auto started = ipc_.startForUser(); !started )
 		{
 			log::error( "{}", started.error().message );
 			return 1;

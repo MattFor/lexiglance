@@ -51,6 +51,8 @@ namespace lexiglance::daemon
 		void onSlow( std::string method, Handler handler );
 
 		Result<> start( const std::string& endpoint );
+		// At paths::ipcEndpoint(), where every client of this user looks.
+		Result<> startForUser();
 		void     stop();
 
 		// Thread-safe: sends an event to every connected client.

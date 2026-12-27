@@ -305,7 +305,7 @@ namespace
 		// (DesktopEntry.h). A window says which copy it is as soon as it is reached, then reads one request.
 #ifdef _WIN32
 		// The daemon pipe's name after "lexiglance-": the user, and the home when it has one of its own.
-		const QString instance    = QStringLiteral( "lexiglance-gui-%1" ).arg( lexiglance::gui::qs( lexiglance::paths::ipcEndpoint() ).section( QLatin1Char( '-' ), 1 ) );
+		const QString instance    = QStringLiteral( "lexiglance-gui-%1" ).arg( lexiglance::gui::qs( lexiglance::paths::usualEndpoint() ).section( QLatin1Char( '-' ), 1 ) );
 		const bool    private_dir = true;
 #else
 		// Beside the daemon's socket: a bare name would be in the shared /tmp, where another user can take it first.

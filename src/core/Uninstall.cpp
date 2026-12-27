@@ -69,12 +69,12 @@ namespace lexiglance::uninstall
 		// The settings window's single-instance socket, named after the daemon's as apps/gui/main.cpp does.
 		std::string windowEndpoint()
 		{
-			const std::string daemon = paths::ipcEndpoint();
 #ifdef _WIN32
+			const std::string          daemon = paths::usualEndpoint();
 			constexpr std::string_view prefix = "lexiglance-";
 			return "\\\\.\\pipe\\lexiglance-gui-" + daemon.substr( daemon.find( prefix ) + prefix.size() );
 #else
-			return ( fs::path( daemon ).parent_path() / "gui.sock" ).string();
+			return ( fs::path( paths::ipcEndpoint() ).parent_path() / "gui.sock" ).string();
 #endif
 		}
 

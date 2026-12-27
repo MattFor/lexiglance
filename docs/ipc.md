@@ -4,9 +4,10 @@
 directory so deep that the path would not fit in a socket address moves it to `/tmp/lexiglance-<uid>-<hash>/daemon.sock`.
 Without `$XDG_RUNTIME_DIR` the folder is `/tmp/lexiglance-<uid>`, or `~/.local/state/lexiglance/run` when another account
 has taken that name.
-On Windows it listens on the named pipe `\\.\pipe\lexiglance-<username>` instead, on macOS on
-`~/Library/Application Support/Lexiglance/run/daemon.sock` (not in `$TMPDIR`, which macOS clears of old files every
-night). Messages are single-line JSON objects.
+On Windows it listens on the named pipe `\\.\pipe\lexiglance-<username>` instead. When another account has taken that
+name, it adds `-` and 16 random digits, which it leaves in `%LOCALAPPDATA%\Lexiglance\cache\run\endpoint`. On macOS it
+listens on `~/Library/Application Support/Lexiglance/run/daemon.sock` (not in `$TMPDIR`, which macOS clears of old files
+every night). Messages are single-line JSON objects.
 
 One daemon runs per user: it holds an exclusive lock on `$XDG_RUNTIME_DIR/lexiglance/daemon.lock`, which records its
 pid. A second `lexiglanced` exits; `lexiglanced --replace` takes over instead: it asks the running daemon to shut down,

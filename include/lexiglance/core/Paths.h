@@ -34,6 +34,12 @@ namespace lexiglance::paths
 
 	// Unix domain socket path, or a named pipe name on Windows.
 	[[nodiscard]] std::string ipcEndpoint();
+#ifdef _WIN32
+	// The pipe's usual name. Any account can know it and take it first: the daemon then serves the same name with 16 random
+	// digits after it, which it leaves in endpointFile() for ipcEndpoint().
+	[[nodiscard]] std::string           usualEndpoint();
+	[[nodiscard]] std::filesystem::path endpointFile();
+#endif
 
 	// Where the AppImage goes in `home`: the folder of the user's own AppImages (Applications, applications, AppImages,
 	// in whatever case; of several, the one with the most besides Lexiglance's files), else Applications.

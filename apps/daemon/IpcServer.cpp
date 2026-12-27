@@ -1,6 +1,7 @@
 #include "IpcServer.h"
 
 #include <lexiglance/core/Log.h>
+#include <lexiglance/core/Paths.h>
 #include <lexiglance/core/Thread.h>
 
 #include <algorithm>
@@ -9,6 +10,10 @@
 #include <ranges>
 
 #ifdef _WIN32
+	#include <format>
+	#include <fstream>
+	#include <random>
+
 	#ifndef NOMINMAX
 		#define NOMINMAX
 	#endif
@@ -193,6 +198,41 @@ namespace lexiglance::daemon
 			loop( stop );
 		} );
 		return {};
+	}
+
+	Result<> IpcServer::startForUser()
+	{
+#ifdef _WIN32
+		const std::string usual = paths::usualEndpoint();
+		// The lock (main.cpp) is a file in a cache folder, which can be cleared while its daemon runs.
+		for ( const std::string& name : { paths::ipcEndpoint(), usual } )
+		{
+			if ( ipc::connectTo( name, std::chrono::milliseconds( 500 ) ) )
+			{
+				return fail( "another instance is already listening on {}", name );
+			}
+		}
+		std::error_code ec;
+		std::filesystem::remove( paths::endpointFile(), ec );
+		auto started = start( usual );
+		// Whoever keeps the name, another account say, does not answer as this user.
+		if ( !started )
+		{
+			std::random_device random;
+			const std::string  digits = std::format( "{:08x}{:08x}", random(), random() );
+			started                   = start( usual + "-" + digits );
+			std::ofstream file( paths::endpointFile(), std::ios::trunc );
+			file << digits;
+			file.close();
+			if ( started && !file )
+			{
+				return fail( "cannot write {}", paths::endpointFile().string() );
+			}
+		}
+		return started;
+#else
+		return start( paths::ipcEndpoint() );
+#endif
 	}
 
 	void IpcServer::stop()
