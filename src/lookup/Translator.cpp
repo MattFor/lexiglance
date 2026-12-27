@@ -26,6 +26,8 @@ namespace lexiglance::lookup
 		constexpr int max_form_depth = 3;
 		// Routes followed through one form-of entry: each says what the text is of it, but pronoun tables have dozens.
 		constexpr std::size_t max_form_routes = 4;
+		// Bytes of what the text is of an entry, from which on no other route is added: pronouns came to 17,000.
+		constexpr std::size_t enough_form_text = 400;
 
 		// Rules applied, or the one step a form-of entry stands for; unresolved form-of entries go last.
 		std::size_t steps( const TermEntry& entry ) noexcept
@@ -704,7 +706,7 @@ namespace lexiglance::lookup
 				if ( const auto it = groups_.find( key ); it != groups_.end() && !match.form_of.empty() )
 				{
 					TermEntry& entry = result.terms[it->second];
-					if ( entry.expression == expression && entry.reading == reading && entry.matched_length == match.length && steps( entry ) == match.steps() && !entry.form_of.contains( match.form_of ) )
+					if ( entry.expression == expression && entry.reading == reading && entry.matched_length == match.length && steps( entry ) == match.steps() && entry.form_of.size() < enough_form_text && !entry.form_of.contains( match.form_of ) )
 					{
 						entry.form_of.append( ", " ).append( match.form_of );
 					}

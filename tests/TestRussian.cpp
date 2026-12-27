@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <format>
 #include <fstream>
 
 // Russian, and what makes a language pluggable: detection by script, languages turned off, search keys, form-of
@@ -320,6 +321,31 @@ namespace
 		{
 			const auto& form_of = result.terms.front().form_of;
 			test::expect( form_of.contains( "genitive" ) && form_of.contains( "accusative" ) );
+		}
+	} );
+
+	const test::Registrar form_of_text( "an entry reached by very many routes names the first of them", [] {
+		const auto source = test::scratch( "form-of-text-source" );
+		std::ofstream( source / "index.json" ) << R"json({"title": "Text", "revision": "1", "format": 3, "sourceLanguage": "ru"})json";
+		std::ofstream bank( source / "term_bank_1.json" );
+		bank << R"json([["он", "", "pron", "", 0, ["he"], 0, ""])json";
+		for ( int i = 0; i < 200; ++i )
+		{
+			bank << std::format( R"json(, ["её", "", "non-lemma", "", 0, [["он", ["form number {}"]]], 0, ""])json", i );
+		}
+		bank << "]";
+		bank.close();
+		const auto set = setOf( { compiled( source, "form-of-text" ) } );
+		if ( !test::expect( set != nullptr ) )
+		{
+			return;
+		}
+		lg::lookup::Translator translator;
+		const auto             result = translator.lookup( set, "её" );
+		if ( test::expect( !result.terms.empty() && result.terms.front().expression == "он" ) )
+		{
+			const auto& form_of = result.terms.front().form_of;
+			test::expect( form_of.contains( "form number 0" ) && form_of.contains( "form number 9" ) && form_of.size() < 500 );
 		}
 	} );
 
