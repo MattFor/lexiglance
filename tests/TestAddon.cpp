@@ -7,6 +7,7 @@
 #include <lexiglance/dictionary/SearchKey.h>
 #include <lexiglance/language/Addon.h>
 #include <lexiglance/language/Language.h>
+#include <lexiglance/translate/Local.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -256,6 +257,18 @@ namespace
 		}
 		// Russian reads with the first; nobody with the others.
 		test::expect( fs::exists( eslav ) && !fs::exists( extra ) && !fs::exists( best ) );
+	} );
+
+	const test::Registrar add_on_folders( "removing a language keeps the language models beside its own", [] {
+		const Home home( "language-addon-llm" );
+		const auto own  = write( lg::translate::localModelPath( "mine.gguf" ), "GGUF" );
+		const auto file = write( home.folder / "mine.json", R"({"code":"xx","script":["0061-007A"],"translation":{"model":"someone/llm"}})" );
+		{
+			auto opened = addon::Addon::open( file );
+			test::expect( opened && opened->contents().downloads.empty() && opened->install().has_value() );
+		}
+		test::expect( language( "xx" ) != nullptr && addon::remove( lg::lang::ownLanguages().front() ).has_value() );
+		test::expect( fs::exists( own ) );
 	} );
 
 	const test::Registrar add_on_failure( "an add-on that cannot be installed changes nothing", [] {

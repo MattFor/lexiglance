@@ -871,12 +871,16 @@ namespace lexiglance::lang::addon
 		reload();
 		for ( const Language* language : languages() )
 		{
-			for ( const fs::path& used : modelPaths( *language ) )
-			{
-				std::erase( models, used );
-			}
+			auto used = modelPaths( *language );
 			// Or the older one, until its own is downloaded.
-			std::erase( models, paths::ocrDir() / "paddle" / language->ocrModels().replaces );
+			used.push_back( paths::ocrDir() / "paddle" / language->ocrModels().replaces );
+			// Not by name: Windows and macOS take one in other capitals for the same file.
+			std::erase_if( models, [&]( const fs::path& model ) {
+				return std::ranges::any_of( used, [&]( const fs::path& other ) {
+					std::error_code ec;
+					return fs::equivalent( model, other, ec );
+				} );
+			} );
 		}
 		for ( const fs::path& model : models )
 		{

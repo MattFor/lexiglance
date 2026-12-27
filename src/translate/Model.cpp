@@ -105,10 +105,10 @@ namespace lexiglance::translate
 			{
 				const auto      directory = root / old.directory();
 				std::error_code ec;
+				// Not by name: Windows and macOS take one in other capitals for the same folder.
+				const auto same = [&]( const lang::TranslationModel& other ) { return std::filesystem::equivalent( root / other.directory(), directory, ec ); };
 				// Kept while any language translates with it, or would once its own model is gone (its current model).
-				const bool used = std::ranges::any_of( languages, [&]( const lang::Language* other ) {
-					return other->translationModel().directory() == old.directory() || inUse( *other, root ).directory() == old.directory();
-				} );
+				const bool used = std::ranges::any_of( languages, [&]( const lang::Language* other ) { return same( other->translationModel() ) || same( inUse( *other, root ) ); } );
 				if ( !used && std::filesystem::exists( directory, ec ) && !std::ranges::contains( out, directory ) )
 				{
 					out.push_back( directory );

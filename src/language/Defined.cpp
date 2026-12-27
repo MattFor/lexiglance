@@ -50,12 +50,13 @@ namespace lexiglance::lang
 		}
 
 		// Names a file or a repository below a fixed address and folder, such as "PP-OCRv5/rec/x.onnx": parts of plain
-		// letters, digits, '.', '_' and '-', none of which starts with a dot. So no "..", no absolute path, no scheme.
+		// letters, digits, '.', '_' and '-', none of which starts with a dot, or ends with one, which Windows drops. So no
+		// "..", no absolute path, no scheme.
 		bool plainPath( std::string_view path )
 		{
 			return !path.empty() && std::ranges::all_of( path | std::views::split( '/' ), []( const auto& piece ) {
 				const std::string_view part( piece );
-				return !part.empty() && !part.starts_with( '.' ) && part.find_first_not_of( "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" ) == std::string_view::npos;
+				return !part.empty() && !part.starts_with( '.' ) && !part.ends_with( '.' ) && part.find_first_not_of( "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" ) == std::string_view::npos;
 			} );
 		}
 
@@ -341,6 +342,15 @@ namespace lexiglance::lang
 			return plainPath( repository ) && plainPath( revision ) && !revision.contains( '/' );
 		}
 
+		// The folders of the language models, beside those of the languages' own (translate/Local.h).
+		bool reserved( std::string_view directory )
+		{
+			const auto same = [directory]( std::string_view folder ) {
+				return std::ranges::equal( directory, folder, {}, []( char c ) { return c >= 'A' && c <= 'Z' ? static_cast<char>( c - 'A' + 'a' ) : c; } );
+			};
+			return same( "llm" ) || same( "llama.cpp" );
+		}
+
 		TranslationModel modelOf( const json::Value& model )
 		{
 			TranslationModel out;
@@ -348,7 +358,7 @@ namespace lexiglance::lang
 			out.revision   = std::string( model["revision"].asString( "main" ) );
 			out.bytes      = static_cast<std::uint64_t>( std::max<std::int64_t>( 0, model["size"].asInt( 0 ) ) );
 			out.full_bytes = static_cast<std::uint64_t>( std::max<std::int64_t>( 0, model["full_size"].asInt( 0 ) ) );
-			if ( !safe( out.repository, out.revision ) )
+			if ( !safe( out.repository, out.revision ) || reserved( out.directory() ) )
 			{
 				return {};
 			}
