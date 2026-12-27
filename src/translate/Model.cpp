@@ -20,6 +20,9 @@ namespace lexiglance::translate
 		// Longer input is cut there (a screenful of text, not a book).
 		constexpr std::size_t max_input = 256;
 
+		// OPUS-MT has 6. The names of billions, which a shared model can ask for, fill the memory.
+		constexpr int max_layers = 100;
+
 		Result<std::string> readFile( const std::filesystem::path& path )
 		{
 			const std::ifstream in( path, std::ios::binary );
@@ -149,7 +152,7 @@ namespace lexiglance::translate
 		model->layers_   = static_cast<int>( c["decoder_layers"].asInt( 0 ) );
 		model->heads_    = static_cast<int>( c["decoder_attention_heads"].asInt( 0 ) );
 		const auto width = c["d_model"].asInt( 0 );
-		if ( model->layers_ <= 0 || model->heads_ <= 0 || width <= 0 || width % model->heads_ != 0 )
+		if ( model->layers_ <= 0 || model->layers_ > max_layers || model->heads_ <= 0 || width <= 0 || width % model->heads_ != 0 )
 		{
 			return fail( "config.json does not describe the decoder" );
 		}

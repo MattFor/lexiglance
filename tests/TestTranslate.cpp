@@ -277,6 +277,22 @@ namespace
 		test::expect( !missing && missing.error().message == translate::model_absent );
 	} );
 
+	const test::Registrar model_layers( "a translation model cannot ask for any number of layers", [] {
+		namespace translate  = lg::translate;
+		const auto directory = test::scratch( "translation-layers" );
+		for ( const std::string_view file : translate::modelFiles( translate::Precision::Compact ) )
+		{
+			std::ofstream( directory / file ) << "x";
+		}
+		const auto problem = [&]( std::string_view layers ) {
+			std::ofstream( directory / "config.json" ) << R"({"model_type":"marian","decoder_attention_heads":8,"d_model":512,"decoder_layers":)" << layers << "}";
+			const auto loaded = translate::Model::load( directory, translate::Precision::Compact, directory, 1 );
+			return loaded ? std::string() : loaded.error().message;
+		};
+		test::expect( problem( "6" ).contains( "tokenizer.json" ) );
+		test::expect( problem( "2000000000" ).contains( "decoder" ) );
+	} );
+
 	const test::Registrar replaced_models( "a translation model that replaces older ones", [] {
 		namespace translate = lg::translate;
 		const auto language = []( std::string_view json ) -> std::unique_ptr<lg::lang::Language> {
