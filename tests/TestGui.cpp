@@ -557,6 +557,12 @@ namespace
 		const Application application;
 		NoNetwork         network;
 		qputenv( "APPIMAGE", QByteArray::fromStdString( ( test::scratch( "gui-update" ) / "Lexiglance.AppImage" ).string() ) );
+		{
+			gui::Downloader closed;
+			closed.download( QUrl( QStringLiteral( "https://example.org/model" ) ), gui::qs( ( test::scratch( "gui-closed" ) / "model" ).string() ), {}, []( const QString& ) {} );
+			test::expectEqual( gui::Downloader::running(), 1 );
+		}
+		test::expectEqual( gui::Downloader::running(), 0 );
 		gui::Downloader downloader;
 		QString         failed;
 		int             running = -1;

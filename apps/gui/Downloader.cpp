@@ -97,7 +97,9 @@ namespace lexiglance::gui
 		QNetworkRequest request = makeRequest( url );
 		request.setTransferTimeout( 0 );
 		QNetworkReply* reply = network_->get( request );
+		// Until it ends, or this object does, which ends it without a word.
 		++downloads_running;
+		auto running = std::shared_ptr<void>( nullptr, []( void* ) { --downloads_running; } );
 		// Why Lexiglance itself ended the transfer; empty while it did not.
 		auto  stopped = std::make_shared<QString>();
 		auto* idle    = new QTimer( reply );
@@ -133,8 +135,8 @@ namespace lexiglance::gui
 				progress( received, total );
 			}
 		} );
-		connect( reply, &QNetworkReply::finished, this, [reply, file, hash, keep, target, started, stopped, expected = sha256.isEmpty() ? ocr_install::checksum( url.fileName() ) : sha256, done = std::move( done )] {
-			--downloads_running;
+		connect( reply, &QNetworkReply::finished, this, [reply, file, hash, keep, target, started, stopped, running = std::move( running ), expected = sha256.isEmpty() ? ocr_install::checksum( url.fileName() ) : sha256, done = std::move( done )]() mutable {
+			running.reset();
 			reply->deleteLater();
 			keep();
 			const auto size = file->size();
