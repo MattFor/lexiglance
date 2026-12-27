@@ -80,7 +80,8 @@ namespace lexiglance::gui
 			QString    cells;
 			for ( auto each = cell.globalMatch( match.captured( 1 ) ); each.hasNext(); )
 			{
-				cells.prepend( QStringLiteral( "<td dir=\"rtl\"%1</td>" ).arg( each.next().captured( 1 ).replace( QStringLiteral( "padding-right:" ), QStringLiteral( "padding-left:" ) ) ) );
+				QString rest = each.next().captured( 1 );
+				cells.prepend( QStringLiteral( "<td dir=\"rtl\"%1</td>" ).arg( rest.replace( QStringLiteral( "padding-right:" ), QStringLiteral( "padding-left:" ) ) ) );
 			}
 			// The names on the right stay the narrow column.
 			cells.insert( 3, QStringLiteral( " width=\"70%\"" ) );

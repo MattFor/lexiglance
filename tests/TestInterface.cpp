@@ -142,9 +142,9 @@ namespace
 		std::ofstream( OwnFiles::folder() / "en.json" ) << R"({"texts":{"Close":"Shut"}})";
 		const auto all = text::languages();
 		test::expect( all.front().code == "en" && all.front().name == "English" );
-		const auto klingon = std::ranges::find( all, "tlh", &text::Language::code );
+		const auto klingon = std::ranges::find( all, std::string_view( "tlh" ), &text::Language::code );
 		test::expect( klingon != all.end() && klingon->name == "tlhIngan Hol" );
-		test::expect( std::ranges::find( all, "xx", &text::Language::code ) == all.end() );
+		test::expect( std::ranges::find( all, std::string_view( "xx" ), &text::Language::code ) == all.end() );
 		test::expectEqual( text::use( "tlh" ), "tlh" );
 		test::expectEqual( text::tr( "Close" ), "SoQmoH" );
 		test::expectEqual( text::tr( "Hold {}", 1 ), "Hold 1" );
