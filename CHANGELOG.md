@@ -77,7 +77,7 @@
 - Lexiglance quits at once during a slow translation.
 - A translation server that never answers delays one sentence, not each one.
 - New translation settings no longer hold up lookups or keep an old translation.
-- An answer that arrives while the settings window shows a message box is no longer lost until the next one. For example,
+- An answer from the background program that arrives while the settings window shows a message box is no longer lost until the next one. For example,
   **Sort automatically** then showed no question.
 - Windows and macOS: every quick press of the trigger or the sentence key counts.
 - Windows: Lexiglance starts also when another account uses the name of its connection.
