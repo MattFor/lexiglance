@@ -4,6 +4,9 @@
 
 ### Added
 
+- The interface, the popup and the messages in 62 more languages. Lexiglance follows the language of the system; the
+  Appearance page and the setup choose another one. The translations are made by a language model, and a file beside the
+  settings corrects or adds one ([docs/interface.md](docs/interface.md)).
 - Any language can be added under **Scanning -> Languages**: from a file that somebody shared, or made there from its
   name and alphabet. It works at once, without a restart ([docs/languages.md](docs/languages.md)).
 - An added language can be shared as one `.zip` file, with its OCR and translation models. To install it, drop the file
@@ -29,6 +32,7 @@
 
 ### Changed
 
+- Shorter and plainer texts in the settings window, the setup and the messages.
 - Better OCR models for Japanese, Russian and Ukrainian, above all for vertical and outlined text. **Scanning ->
   Download better PaddleOCR models** gets them. The older ones read until then.
 - The translation models are kept only when they are the exact files Lexiglance expects.

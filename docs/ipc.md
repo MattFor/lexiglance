@@ -18,9 +18,13 @@ seconds.
 
 ```
 -> {"id": 1, "method": "lookup", "params": {"text": "食べた"}}
-← {"id": 1, "result": {...}}          or   {"id": 1, "error": {"message": "..."}}
+← {"id": 1, "result": {...}}          or   {"id": 1, "error": {"message": "...", "shown_message": "..."}}
 ← {"event": "import.progress", "params": {...}}     (broadcast to every client)
 ```
+
+Names and texts are English. Where the [language of the interface](interface.md) is another one, `shown_NAME` beside a
+text (`shown_message` of an error, `shown_title` and `shown_detail` of a health check, `shown_capture` of the status)
+holds what the interface shows.
 
 A connection's requests are answered in the order they were sent. The ones that wait (`health`, `translate`,
 `anki.add`, `audio.play`, `debug.capture`, `debug.pointer`) are worked on beside everything else, so they hold up no

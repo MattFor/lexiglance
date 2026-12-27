@@ -190,6 +190,9 @@ installed.
 
 Most languages are a single JSON file in `data/languages`. [docs/languages.md](docs/languages.md) explains the format.
 
+Texts of the interface are translated in `data/interface`. After a change to a text in the source, run
+`python3 tools/interface.py`; [docs/interface.md](docs/interface.md) says how to mark one.
+
 ## Style
 
 - Format with the repository's `.clang-format`; CI checks it.

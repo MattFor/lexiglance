@@ -33,6 +33,8 @@ jobs:
         run: |
           ruff check --output-format=github .
           ruff format --check .
+      - name: Translations of the interface
+        run: python3 tools/interface.py
 
   linux:
     name: Linux (${{ matrix.name }})
