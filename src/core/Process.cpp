@@ -401,12 +401,24 @@ namespace lexiglance::process
 		{
 			return true;
 		}
-		// Windows has no SIGTERM: the daemon was asked to exit over its pipe and gets `grace` to do so.
 		const Handle process( OpenProcess( PROCESS_TERMINATE | SYNCHRONIZE, FALSE, static_cast<DWORD>( pid ) ) );
 		if ( !process )
 		{
 			return false;
 		}
+		// Windows has no SIGTERM. A daemon whose pipe is unknown here ends as it does when the user logs off.
+		( void )EnumWindows(
+				[]( HWND window, LPARAM wanted ) -> BOOL {
+					DWORD owner = 0;
+					( void )GetWindowThreadProcessId( window, &owner );
+					if ( owner == static_cast<DWORD>( wanted ) )
+					{
+						( void )PostMessageW( window, WM_ENDSESSION, TRUE, 0 );
+					}
+					return TRUE;
+				},
+				static_cast<LPARAM>( pid )
+		);
 		if ( WaitForSingleObject( process.get(), static_cast<DWORD>( std::max<long long>( 0, grace.count() ) ) ) == WAIT_OBJECT_0 )
 		{
 			return true;

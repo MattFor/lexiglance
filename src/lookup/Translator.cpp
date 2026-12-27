@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <tuple>
 
@@ -43,6 +44,50 @@ namespace lexiglance::lookup
 			return !glossary.empty() && std::ranges::all_of( glossary, []( const GlossRecord& gloss ) { return gloss.kind == GlossKind::Deinflection; } );
 		}
 
+		// Whether every word of a form is in another: "first-person singular present" in the same with "indicative".
+		bool saidBy( std::string_view shorter, std::string_view longer )
+		{
+			return std::ranges::all_of( std::views::split( shorter, ' ' ), [&]( const auto& word ) {
+				return std::ranges::any_of( std::views::split( longer, ' ' ), [&]( const auto& other ) { return std::ranges::equal( word, other ); } );
+			} );
+		}
+
+		// Adds forms to a list of them ("genitive singular, nominative plural"), without those another one says already.
+		void addForms( std::string& list, std::string_view forms )
+		{
+			static constexpr std::string_view comma = ", ";
+			const auto                        join  = []( std::string& out, std::string_view form ) { out.append( out.empty() ? "" : comma ).append( form ); };
+			// What follows a « is said of every form before it.
+			if ( list.contains( "«" ) || forms.contains( "«" ) )
+			{
+				if ( !list.contains( forms ) )
+				{
+					join( list, forms );
+				}
+				return;
+			}
+			for ( const auto part : std::views::split( forms, comma ) )
+			{
+				const std::string_view form( part.begin(), part.end() );
+				std::string            kept;
+				bool                   said = false;
+				for ( const auto listed : std::views::split( std::string_view( list ), comma ) )
+				{
+					const std::string_view other( listed.begin(), listed.end() );
+					said = said || saidBy( form, other );
+					if ( said || !saidBy( other, form ) )
+					{
+						join( kept, other );
+					}
+				}
+				if ( !said )
+				{
+					join( kept, form );
+				}
+				list = std::move( kept );
+			}
+		}
+
 		struct FormOf
 		{
 			std::string lemma;
@@ -66,7 +111,7 @@ namespace lexiglance::lookup
 				{
 					if ( !rule.asString().empty() )
 					{
-						description.append( description.empty() ? "" : ", " ).append( rule.asString() );
+						addForms( description, rule.asString() );
 					}
 				}
 				const std::string_view lemma = root[0].asString();
@@ -74,9 +119,9 @@ namespace lexiglance::lookup
 				{
 					forms.push_back( { .lemma = std::string( lemma ), .description = std::move( description ) } );
 				}
-				else if ( !description.empty() && !it->description.contains( description ) )
+				else
 				{
-					it->description.append( it->description.empty() ? "" : ", " ).append( description );
+					addForms( it->description, description );
 				}
 			}
 			return forms;
@@ -706,9 +751,9 @@ namespace lexiglance::lookup
 				if ( const auto it = groups_.find( key ); it != groups_.end() && !match.form_of.empty() )
 				{
 					TermEntry& entry = result.terms[it->second];
-					if ( entry.expression == expression && entry.reading == reading && entry.matched_length == match.length && steps( entry ) == match.steps() && entry.form_of.size() < enough_form_text && !entry.form_of.contains( match.form_of ) )
+					if ( entry.expression == expression && entry.reading == reading && entry.matched_length == match.length && steps( entry ) == match.steps() && entry.form_of.size() < enough_form_text )
 					{
-						entry.form_of.append( ", " ).append( match.form_of );
+						addForms( entry.form_of, match.form_of );
 					}
 				}
 				continue;

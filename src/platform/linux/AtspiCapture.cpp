@@ -1,5 +1,7 @@
 #include "AtspiCapture.h"
 
+#include "AskAgain.h"
+#include "LinkedText.h"
 #include "TerminalCells.h"
 
 #include <lexiglance/core/Log.h>
@@ -14,6 +16,8 @@
 #include <cmath>
 #include <format>
 #include <fstream>
+#include <limits>
+#include <memory>
 #include <ranges>
 #include <string>
 #include <unordered_map>
@@ -32,6 +36,10 @@ namespace lexiglance::platform
 		// Upkeep between captures: how often, and for how long at most each time.
 		constexpr auto upkeep_interval = std::chrono::milliseconds( 200 );
 		constexpr auto upkeep_budget   = std::chrono::milliseconds( 20 );
+		// How long a window that answers a hit test with itself is asked again.
+		constexpr auto hit_test_patience = std::chrono::milliseconds( 500 );
+		// Links of one sentence that are read; each takes about a millisecond.
+		constexpr int max_links = 32;
 
 		template <typename T>
 		struct Unref
@@ -147,10 +155,13 @@ namespace lexiglance::platform
 		// What bounds() needs of a capture.
 		struct Handle
 		{
-			Ref<AtspiText> text;
-			Space          space;
+			std::shared_ptr<AtspiText> text;
+			Space                      space;
 			// From cellWidth().
 			int cell = 0;
+			// Where the sentence comes from, and which of its characters is the one under the pointer.
+			std::vector<TextPiece<std::shared_ptr<AtspiText>>> pieces;
+			int                                                origin = 0;
 		};
 
 		struct Passage
@@ -181,6 +192,43 @@ namespace lexiglance::platform
 		std::optional<Rect> characterBox( AtspiText* text, const Space& space, int offset, ErrorSink& error )
 		{
 			return space.out( toRect( atspi_text_get_character_extents( text, offset, space.type, error.out() ) ) );
+		}
+
+		// Where characters of one element are.
+		std::optional<Rect> rangeBox( AtspiText* text, const Space& space, int start, int end )
+		{
+			ErrorSink error;
+			if ( auto range = space.out( toRect( atspi_text_get_range_extents( text, start, end, space.type, error.out() ) ) ) )
+			{
+				return range;
+			}
+			// Some toolkits do not implement range extents: join the first and last character boxes.
+			const auto first = characterBox( text, space, start, error );
+			const auto last  = characterBox( text, space, end - 1, error );
+			if ( !first || !last || last->y != first->y )
+			{
+				return first;
+			}
+			return Rect{ .x = first->x, .y = first->y, .width = last->x + last->width - first->x, .height = std::max( first->height, last->height ) };
+		}
+
+		// The element that stands at a U+FFFC of a text, when it has text itself.
+		std::optional<LinkedText<std::shared_ptr<AtspiText>>::Link> linkAt( AtspiText* text, int offset )
+		{
+			ErrorSink                  error;
+			const Ref<AtspiHypertext>  hypertext( atspi_accessible_get_hypertext_iface( ATSPI_ACCESSIBLE( text ) ) );
+			const int                  index = hypertext ? atspi_hypertext_get_link_index( hypertext.get(), offset, error.out() ) : -1;
+			const Ref<AtspiHyperlink>  link( index >= 0 ? atspi_hypertext_get_link( hypertext.get(), index, error.out() ) : nullptr );
+			const Ref<AtspiAccessible> object( link ? atspi_hyperlink_get_object( link.get(), 0, error.out() ) : nullptr );
+			Ref<AtspiText>             inner( object ? atspi_accessible_get_text_iface( object.get() ) : nullptr );
+			gchar*                     content = inner ? atspi_text_get_text( inner.get(), 0, -1, error.out() ) : nullptr;
+			if ( content == nullptr )
+			{
+				return std::nullopt;
+			}
+			LinkedText<std::shared_ptr<AtspiText>>::Link out{ .element = std::move( inner ), .text = content };
+			g_free( content );
+			return out;
 		}
 
 		// VTE (seen in 0.84) takes character n of a row to be in cell n, for the point as for the boxes, whatever the
@@ -344,30 +392,16 @@ namespace lexiglance::platform
 				}
 				const Point at = space.in( point );
 
-				// Descend to the deepest element under the pointer.
 				ErrorSink error;
-				for ( int depth = 0; depth < 64 && !expired(); ++depth )
-				{
-					const Ref<AtspiComponent> component( atspi_accessible_get_component_iface( target.get() ) );
-					if ( !component )
-					{
-						break;
-					}
-					Ref<AtspiAccessible> child( atspi_component_get_accessible_at_point( component.get(), at.x, at.y, space.type, error.out() ) );
-					if ( !child || child.get() == target.get() )
-					{
-						break;
-					}
-					target = std::move( child );
-				}
+				target = deepest( target.get(), point, space );
 
-				Ref<AtspiText> text( atspi_accessible_get_text_iface( target.get() ) );
+				std::shared_ptr<AtspiText> text = Ref<AtspiText>( atspi_accessible_get_text_iface( target.get() ) );
 				if ( !text )
 				{
 					// Qt's text views (QTextEdit, QTextBrowser) hit-test to their viewport, a child of the text.
 					if ( const Ref<AtspiAccessible> parent( atspi_accessible_get_parent( target.get(), error.out() ) ); parent )
 					{
-						text.reset( atspi_accessible_get_text_iface( parent.get() ) );
+						text = Ref<AtspiText>( atspi_accessible_get_text_iface( parent.get() ) );
 					}
 				}
 				if ( !text )
@@ -376,7 +410,7 @@ namespace lexiglance::platform
 					int budget = 256;
 					if ( const auto found = searchText( target.get(), at, space.type, 0, budget ) )
 					{
-						text.reset( atspi_accessible_get_text_iface( found.get() ) );
+						text = Ref<AtspiText>( atspi_accessible_get_text_iface( found.get() ) );
 					}
 				}
 				if ( !text )
@@ -450,6 +484,7 @@ namespace lexiglance::platform
 				CapturedText captured{ .text = content, .offset = offset, .character = character.value_or( Rect{ .x = point.x, .y = point.y, .width = 1, .height = 1 } ) };
 				g_free( content );
 
+				auto handle = std::make_shared<Handle>( Handle{ .text = text, .space = space, .cell = cell, .pieces = { { .element = text, .length = std::numeric_limits<int>::max() } }, .origin = offset } );
 				// The sentence around the lookup (or at least its line), for Anki notes.
 				for ( const auto granularity : { ATSPI_TEXT_GRANULARITY_SENTENCE, ATSPI_TEXT_GRANULARITY_LINE } )
 				{
@@ -457,11 +492,14 @@ namespace lexiglance::platform
 					{
 						captured.sentence_offset = utf8::prefix( passage->text, static_cast<std::size_t>( offset - passage->start ) ).size();
 						captured.sentence        = std::move( passage->text );
+						if ( captured.sentence.contains( "\uFFFC" ) )
+						{
+							readLinks( captured, *handle, passage->start, passage->end, max_chars );
+						}
 						break;
 					}
 				}
-
-				captured.handle = std::make_shared<Handle>( Handle{ .text = std::move( text ), .space = space, .cell = cell } );
+				captured.handle = std::move( handle );
 				return captured;
 			}
 
@@ -475,31 +513,22 @@ namespace lexiglance::platform
 				AtspiText*   text  = handle->text.get();
 				const Space& space = handle->space;
 
-				ErrorSink  error;
-				const auto start = std::max( 0, captured.offset - static_cast<gint>( captured.rewound ) );
-				const auto end   = start + static_cast<gint>( length );
+				std::optional<Rect> all;
+				const auto          join = [&all]( const Rect& box ) { all = all ? all->united( box ) : box; };
 				if ( handle->cell > 0 )
 				{
-					std::optional<Rect> all;
-					for ( const Rect& box : cellBoxes( text, space, handle->cell, start, end ) )
-					{
-						all = all ? all->united( box ) : box;
-					}
+					const auto start = std::max( 0, captured.offset - static_cast<gint>( captured.rewound ) );
+					std::ranges::for_each( cellBoxes( text, space, handle->cell, start, start + static_cast<gint>( length ) ), join );
 					return all;
 				}
-				if ( auto range = space.out( toRect( atspi_text_get_range_extents( text, start, end, space.type, error.out() ) ) ) )
+				for ( const auto& piece : cut( handle->pieces, std::max( 0, handle->origin - static_cast<int>( captured.rewound ) ), static_cast<int>( length ) ) )
 				{
-					return range;
+					if ( const auto box = rangeBox( piece.element.get(), space, piece.start, piece.start + piece.length ) )
+					{
+						join( *box );
+					}
 				}
-
-				// Some toolkits do not implement range extents: join the first and last character boxes.
-				const auto first = space.out( toRect( atspi_text_get_character_extents( text, start, space.type, error.out() ) ) );
-				const auto last  = space.out( toRect( atspi_text_get_character_extents( text, end - 1, space.type, error.out() ) ) );
-				if ( !first || !last || last->y != first->y )
-				{
-					return first;
-				}
-				return Rect{ .x = first->x, .y = first->y, .width = last->x + last->width - first->x, .height = std::max( first->height, last->height ) };
+				return all;
 			}
 
 			std::vector<Rect> lineBounds( const CapturedText& captured, std::size_t length ) override
@@ -592,6 +621,69 @@ namespace lexiglance::platform
 			[[nodiscard]] bool expired() const
 			{
 				return Clock::now() >= deadline_;
+			}
+
+			// The deepest element under the point. Firefox answers the first hit test in a new page with the window, and only
+			// then fetches where things are: 210 ms for 4,000 paragraphs.
+			Ref<AtspiAccessible> deepest( AtspiAccessible* window, Point point, const Space& space ) const
+			{
+				const Point at  = space.in( point );
+				const auto  hit = [&] {
+					ErrorSink            error;
+					Ref<AtspiAccessible> target( static_cast<AtspiAccessible*>( g_object_ref( window ) ) );
+					for ( int depth = 0; depth < 64 && !expired(); ++depth )
+					{
+						const Ref<AtspiComponent> component( atspi_accessible_get_component_iface( target.get() ) );
+						if ( !component )
+						{
+							break;
+						}
+						Ref<AtspiAccessible> child( atspi_component_get_accessible_at_point( component.get(), at.x, at.y, space.type, error.out() ) );
+						if ( !child || child.get() == target.get() )
+						{
+							break;
+						}
+						target = std::move( child );
+					}
+					return target;
+				};
+				return askAgain( hit, [&]( const Ref<AtspiAccessible>& target ) { return target.get() != window || !holdsPart( window, point, space ); }, std::min( deadline_, Clock::now() + hit_test_patience ) );
+			}
+
+			// Whether a window says itself that one of its parts, each a U+FFFC of its text, is at the point.
+			static bool holdsPart( AtspiAccessible* window, Point point, const Space& space )
+			{
+				ErrorSink            error;
+				const Point          at = space.in( point );
+				const Ref<AtspiText> text( atspi_accessible_get_text_iface( window ) );
+				const int            offset  = text ? atspi_text_get_offset_at_point( text.get(), at.x, at.y, space.type, error.out() ) : -1;
+				gchar*               content = offset >= 0 ? atspi_text_get_text( text.get(), offset, offset + 1, error.out() ) : nullptr;
+				const bool           part    = content != nullptr && std::string_view( content ) == "\uFFFC";
+				g_free( content );
+				const auto box = part ? characterBox( text.get(), space, offset, error ) : std::nullopt;
+				return box && box->contains( point );
+			}
+
+			// Puts the text of the links in the sentence, which is from character `start` to `end` of its element, in their
+			// place, and so in what is looked up: up to `characters` of it.
+			void readLinks( CapturedText& captured, Handle& handle, int start, int end, std::size_t characters ) const
+			{
+				LinkedText<std::shared_ptr<AtspiText>> linked( [this]( const std::shared_ptr<AtspiText>& text, int at ) { return expired() ? std::nullopt : linkAt( text.get(), at ); }, max_links );
+				const std::string_view                 sentence = captured.sentence;
+				const std::string_view                 rest     = sentence.substr( captured.sentence_offset );
+				linked.addOpened( handle.text, sentence.substr( 0, captured.sentence_offset ), start );
+				const std::size_t offset = linked.text().size();
+				handle.origin            = static_cast<int>( utf8::length( linked.text() ) );
+				// The character under the pointer is no link: the hit test would have found that.
+				const std::string_view under = utf8::prefix( rest, 1 );
+				linked.add( handle.text, under, captured.offset );
+				linked.addOpened( handle.text, rest.substr( under.size() ), captured.offset + 1 );
+				captured.sentence        = linked.text();
+				captured.sentence_offset = offset;
+				// What was read past the end of the sentence.
+				linked.add( handle.text, std::string_view( captured.text ).substr( utf8::offsetOf( captured.text, static_cast<std::size_t>( end - captured.offset ) ) ), end );
+				captured.text = utf8::prefix( std::string_view( linked.text() ).substr( offset ), characters );
+				handle.pieces = linked.pieces();
 			}
 
 			std::uint32_t pidOf( AtspiAccessible* application )

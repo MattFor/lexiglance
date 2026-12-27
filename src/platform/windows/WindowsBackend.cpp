@@ -1,6 +1,7 @@
 #include "WindowsBackend.h"
 
 #include "../Capture.h"
+#include "../PopupPlacement.h"
 #include "../ocr/OcrCapture.h"
 #include "GdiScreen.h"
 #include "UiaCapture.h"
@@ -582,35 +583,14 @@ namespace lexiglance::platform
 				select_anchor_.reset();
 				select_focus_.reset();
 				popup_size_  = render::popupSize( *popup_.image, popup_.style );
-				const int  w = popup_size_.width;
-				const int  h = popup_size_.height;
 				const Rect a = popup_.anchor;
 
 				const Rect monitor = monitorAt( { .x = a.x + ( a.width / 2 ), .y = a.y + ( a.height / 2 ) } );
-				const int  gap     = popup_.style.px( popup_offset_y_ );
-				int        x       = a.x + popup_.style.px( popup_offset_x_ );
-				// The preferred side, the other one when it does not fit there, or as much as fits at the bottom.
-				const int  below      = a.y + a.height + gap;
-				const int  above      = a.y - gap - h;
-				const bool fits_below = below + h <= monitor.y + monitor.height;
-				const bool fits_above = above >= monitor.y;
-				const int  last       = std::max( monitor.y, monitor.y + monitor.height - h );
-				int        y          = 0;
-				if ( placement_ == config::PopupPlacement::AboveText )
-				{
-					y = fits_above ? above : fits_below ? below
-					                                    : last;
-				}
-				else
-				{
-					y = fits_below ? below : fits_above ? above
-					                                    : last;
-				}
-				x = std::clamp( x, monitor.x, std::max( monitor.x, monitor.x + monitor.width - w ) );
+				popup_rect_        = placePopup( a, monitor, popup_size_, { .x = popup_.style.px( popup_offset_x_ ), .y = popup_.style.px( popup_offset_y_ ) }, placement_ );
+				popup_size_.height = popup_rect_.height;
 
 				ensurePopupWindow();
-				popup_rect_ = { .x = x, .y = y, .width = w, .height = h };
-				popup_canvas_.resize( w, h );
+				popup_canvas_.resize( popup_rect_.width, popup_rect_.height );
 				paintPopup( true );
 				raise( popup_window_ );
 				popup_shown_ = true;

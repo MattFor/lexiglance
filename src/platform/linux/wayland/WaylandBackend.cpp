@@ -4,6 +4,7 @@
 	#include "../AtspiCapture.h"
 #endif
 #include "../../Capture.h"
+#include "../../PopupPlacement.h"
 #include "../../ocr/OcrCapture.h"
 #include "HyprlandIpc.h"
 #include "WlrScreen.h"
@@ -631,31 +632,13 @@ namespace lexiglance::platform
 				popup_size_ = render::popupSize( *popup_.image, popup_.style );
 
 				// As on macOS: a pixel of the image is a pixel of the monitor, the surface is in logical pixels.
-				const Rect              a           = popup_.anchor;
-				const hyprland::Monitor monitor     = monitorAt( { .x = a.x + ( a.width / 2 ), .y = a.y + ( a.height / 2 ) } );
-				const double            s           = viewporter_ != nullptr ? monitor.scale : 1.0;
-				const int               w           = static_cast<int>( std::ceil( popup_size_.width / s ) );
-				const int               h           = static_cast<int>( std::ceil( popup_size_.height / s ) );
-				const Rect              m           = monitor.rect;
-				const int               gap         = static_cast<int>( std::lround( popup_.style.px( popup_offset_y_ ) / s ) );
-				int                     x           = a.x + static_cast<int>( std::lround( popup_.style.px( popup_offset_x_ ) / s ) );
-				const int               below       = a.y + a.height + gap;
-				const int               above       = a.y - gap - h;
-				const bool              fits_below  = below + h <= m.y + m.height;
-				const bool              fits_above  = above >= m.y;
-				const int               last        = std::max( m.y, m.y + m.height - h );
-				const bool              above_first = placement_ == config::PopupPlacement::AboveText;
-				int                     y           = last;
-				if ( above_first ? fits_above : fits_below )
-				{
-					y = above_first ? above : below;
-				}
-				else if ( above_first ? fits_below : fits_above )
-				{
-					y = above_first ? below : above;
-				}
-				x           = std::clamp( x, m.x, std::max( m.x, m.x + m.width - w ) );
-				popup_rect_ = { .x = x, .y = y, .width = w, .height = h };
+				const Rect              a       = popup_.anchor;
+				const hyprland::Monitor monitor = monitorAt( { .x = a.x + ( a.width / 2 ), .y = a.y + ( a.height / 2 ) } );
+				const double            s       = viewporter_ != nullptr ? monitor.scale : 1.0;
+				const auto              logical = [&]( int pixels ) { return static_cast<int>( std::ceil( pixels / s ) ); };
+				const Point             offset{ .x = static_cast<int>( std::lround( popup_.style.px( popup_offset_x_ ) / s ) ), .y = static_cast<int>( std::lround( popup_.style.px( popup_offset_y_ ) / s ) ) };
+				popup_rect_        = placePopup( a, monitor.rect, { .width = logical( popup_size_.width ), .height = logical( popup_size_.height ) }, offset, placement_ );
+				popup_size_.height = std::min( popup_size_.height, static_cast<int>( std::lround( popup_rect_.height * s ) ) );
 				place( popup_layer_, popup_rect_, monitor, s, true );
 				const bool was_visible = popup_visible_;
 				popup_visible_         = true;

@@ -5,10 +5,12 @@
 #include "DaemonClient.h"
 #include "DictionariesPage.h"
 #include "Downloader.h"
+#include "Icons.h"
 #include "InterfaceLanguage.h"
 #include "LanguageGroup.h"
 #include "LanguageModelGroup.h"
 #include "LanguageOverlay.h"
+#include "Motion.h"
 #include "NewLanguageOverlay.h"
 #include "OcrInstall.h"
 #include "ScanningPage.h"
@@ -37,9 +39,12 @@
 #include <QNetworkProxy>
 #include <QProcess>
 #include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QTextDocument>
+#include <QWheelEvent>
 
 #include <algorithm>
 #include <array>
@@ -868,6 +873,89 @@ namespace
 	}
 
 	const test::Registrar trigger_names( "gui: the trigger's keys show translated and are stored in English", &triggerNames );
+
+	// Each icon is drawn, and nothing of it is cut off.
+	void icons()
+	{
+		const Application application;
+		for ( int which = 0; which < gui::icon_count; ++which )
+		{
+			const QImage picture = gui::icon( static_cast<gui::Icon>( which ) ).pixmap( QSize( 48, 48 ), 1.0 ).toImage();
+			int          inside  = 0;
+			int          edge    = 0;
+			for ( int y = 0; y < picture.height(); ++y )
+			{
+				for ( int x = 0; x < picture.width(); ++x )
+				{
+					const bool rim = x == 0 || y == 0 || x == picture.width() - 1 || y == picture.height() - 1;
+					( rim ? edge : inside ) += qAlpha( picture.pixel( x, y ) ) > 0 ? 1 : 0;
+				}
+			}
+			test::expect( inside > 100 );
+			test::expectEqual( edge, 0 );
+		}
+	}
+
+	const test::Registrar all_icons( "gui: every icon is drawn within its bounds", &icons );
+
+	// Every notch counts, however fast they come, and the page is where they lead to in the end.
+	void wheelGlides()
+	{
+		test::expect( gui::motion::wheelTarget( 0, -120, 60, 0, 1000 ) == 60 );
+		test::expect( gui::motion::wheelTarget( 60, -15, 60, 0, 1000 ) == 67.5 );
+		test::expect( gui::motion::wheelTarget( 990, -120, 60, 0, 1000 ) == 1000 );
+		test::expect( gui::motion::wheelTarget( 30, 240, 60, 0, 1000 ) == 0 );
+
+		const Application application;
+		QObject           owner;
+		QScrollArea       area;
+		auto*             page = new QWidget();
+		page->setFixedHeight( 5000 );
+		area.setWidget( page );
+		area.resize( 200, 200 );
+		area.show();
+		gui::motion::setEnabled( true );
+		gui::motion::install( &owner );
+		const auto turn = [&area]( int angle, QPoint pixels = {} ) {
+			QWheelEvent event( QPointF( 50, 50 ), area.viewport()->mapToGlobal( QPointF( 50, 50 ) ), pixels, QPoint( 0, angle ), Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false );
+			QCoreApplication::sendEvent( area.viewport(), &event );
+			return event.isAccepted();
+		};
+		QScrollBar* bar   = area.verticalScrollBar();
+		const int   notch = QApplication::wheelScrollLines() * bar->singleStep();
+		for ( int i = 0; i < 25; ++i )
+		{
+			turn( -120 );
+			// Some in one go, some while it glides.
+			if ( i % 3 == 0 )
+			{
+				QCoreApplication::processEvents( QEventLoop::AllEvents, 5 );
+			}
+		}
+		test::expect( bar->value() < 25 * notch );
+		test::expect( waitFor( [&] { return bar->value() >= 25 * notch; } ) );
+		test::expectEqual( bar->value(), 25 * notch );
+		// A touchpad's pixels at once.
+		turn( -30, QPoint( 0, -30 ) );
+		test::expectEqual( bar->value(), ( 25 * notch ) + ( notch / 4 ) );
+		// A key in the middle of it has the last word.
+		turn( -120 );
+		bar->setValue( bar->maximum() );
+		( void )waitFor( [timer = QElapsedTimer(), started = false]() mutable {
+			if ( !std::exchange( started, true ) )
+			{
+				timer.start();
+			}
+			return timer.elapsed() > 300;
+		} );
+		test::expectEqual( bar->value(), bar->maximum() );
+		// At its end it leaves the wheel to what is around it.
+		test::expect( !turn( -120 ) );
+		test::expect( turn( 120 ) );
+		gui::motion::setEnabled( false );
+	}
+
+	const test::Registrar wheel_glides( "gui: the wheel glides and loses no notch", &wheelGlides );
 
 	// A new version of a download needs its checksum.
 	const test::Registrar known_checksums( "gui: every OCR download has a checksum", [] {

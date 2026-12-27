@@ -4,6 +4,7 @@
 	#include "AtspiCapture.h"
 #endif
 #include "../Capture.h"
+#include "../PopupPlacement.h"
 #include "../ocr/OcrCapture.h"
 #include "KwinKeys.h"
 #include "Session.h"
@@ -610,40 +611,15 @@ namespace lexiglance::platform
 				select_anchor_.reset();
 				select_focus_.reset();
 				popup_size_  = render::popupSize( *popup_.image, popup_.style );
-				const int  w = popup_size_.width;
-				const int  h = popup_size_.height;
 				const Rect a = popup_.anchor;
 
 				const Rect monitor = monitorAt( { .x = a.x + ( a.width / 2 ), .y = a.y + ( a.height / 2 ) } );
-				const int  gap     = popup_.style.px( popup_offset_y_ );
-				int        x       = a.x + popup_.style.px( popup_offset_x_ );
-				// The preferred side, the other one when it does not fit there, or as much as fits at the bottom.
-				const int  below      = a.y + a.height + gap;
-				const int  above      = a.y - gap - h;
-				const bool fits_below = below + h <= monitor.y + monitor.height;
-				const bool fits_above = above >= monitor.y;
-				const int  last       = std::max( monitor.y, monitor.y + monitor.height - h );
-				int        y          = 0;
-				// The side asked for when the popup fits there, else the other one, else as low as it goes.
-				const bool above_first = placement_ == config::PopupPlacement::AboveText;
-				if ( above_first ? fits_above : fits_below )
-				{
-					y = above_first ? above : below;
-				}
-				else if ( above_first ? fits_below : fits_above )
-				{
-					y = above_first ? below : above;
-				}
-				else
-				{
-					y = last;
-				}
-				x = std::clamp( x, monitor.x, std::max( monitor.x, monitor.x + monitor.width - w ) );
+				popup_rect_        = placePopup( a, monitor, popup_size_, { .x = popup_.style.px( popup_offset_x_ ), .y = popup_.style.px( popup_offset_y_ ) }, placement_ );
+				popup_size_.height = popup_rect_.height;
 
 				ensurePopupWindow();
-				XMoveResizeWindow( display_, popup_window_, x, y, static_cast<unsigned>( w ), static_cast<unsigned>( h ) );
-				cairo_xlib_surface_set_size( popup_surface_.get(), w, h );
-				popup_rect_ = { .x = x, .y = y, .width = w, .height = h };
+				XMoveResizeWindow( display_, popup_window_, popup_rect_.x, popup_rect_.y, static_cast<unsigned>( popup_rect_.width ), static_cast<unsigned>( popup_rect_.height ) );
+				cairo_xlib_surface_set_size( popup_surface_.get(), popup_rect_.width, popup_rect_.height );
 				if ( !popup_mapped_ )
 				{
 					XMapRaised( display_, popup_window_ );

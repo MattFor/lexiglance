@@ -63,6 +63,7 @@ if(LEXIGLANCE_BUILD_DAEMON)
     target_sources(
         lexiglance_tests
         PRIVATE TestRender.cpp
+                TestPlacement.cpp
                 TestThemes.cpp
                 TestTranslationService.cpp
                 TestAnki.cpp
@@ -92,9 +93,11 @@ if(UNIX AND NOT APPLE)
     target_sources(lexiglance_tests PRIVATE TestPortalKeys.cpp TestKwinKeys.cpp)
 endif()
 
-# Where a terminal draws its characters. GLib comes with the renderer.
+# Where a terminal draws its characters, and what applications answer. GLib
+# comes with the renderer.
 if(LEXIGLANCE_HAVE_ATSPI)
-    target_sources(lexiglance_tests PRIVATE TestTerminalCells.cpp)
+    target_sources(lexiglance_tests PRIVATE TestTerminalCells.cpp
+                                            TestAtspi.cpp)
     target_link_libraries(lexiglance_tests PRIVATE lexiglance::render)
 endif()
 
@@ -115,10 +118,12 @@ if(TARGET lexiglance AND NOT WIN32)
         ${GUI_DIR}/DaemonClient.cpp
         ${GUI_DIR}/DictionariesPage.cpp
         ${GUI_DIR}/Downloader.cpp
+        ${GUI_DIR}/Icons.cpp
         ${GUI_DIR}/InterfaceLanguage.cpp
         ${GUI_DIR}/LanguageGroup.cpp
         ${GUI_DIR}/LanguageModelGroup.cpp
         ${GUI_DIR}/LanguageOverlay.cpp
+        ${GUI_DIR}/Motion.cpp
         ${GUI_DIR}/NewLanguageOverlay.cpp
         ${GUI_DIR}/OcrGroup.cpp
         ${GUI_DIR}/OcrInstall.cpp
@@ -140,6 +145,9 @@ if(TARGET lexiglance AND NOT WIN32)
     if(APPLE)
         target_link_libraries(lexiglance_gui_tests
                               PRIVATE objc "-framework CoreGraphics")
+    else()
+        find_package(Qt6 6.4 REQUIRED COMPONENTS DBus)
+        target_link_libraries(lexiglance_gui_tests PRIVATE Qt6::DBus)
     endif()
     add_test(NAME lexiglance_gui_tests COMMAND lexiglance_gui_tests)
 endif()

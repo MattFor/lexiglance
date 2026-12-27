@@ -324,6 +324,29 @@ namespace
 		}
 	} );
 
+	// As the Wiktionary dictionary lists помню: under one entry in few words, under another in full.
+	const test::Registrar form_of_repeats( "a form is left out when another one shown has all its words", [] {
+		const auto source = test::scratch( "form-of-repeats-source" );
+		std::ofstream( source / "index.json" ) << R"json({"title": "Repeats", "revision": "1", "format": 3, "sourceLanguage": "ru"})json";
+		std::ofstream( source / "term_bank_1.json" ) << R"json([
+			["помню", "", "non-lemma", "", 0, [["помнить", ["first-person singular present"]], ["помнить", ["first-person singular future"]]], 0, ""],
+			["помню", "", "non-lemma", "", 0, [["помнить", ["first-person singular present imperfective indicative"]], ["помнить", ["first-person singular future perfective indicative"]]], 0, ""],
+			["помню", "", "non-lemma", "", 0, [["помнить", ["singular present"]]], 0, ""],
+			["помнить", "", "v", "", 0, ["to remember"], 0, ""]
+		])json";
+		const auto set = setOf( { compiled( source, "form-of-repeats" ) } );
+		if ( !test::expect( set != nullptr ) )
+		{
+			return;
+		}
+		lg::lookup::Translator translator;
+		const auto             result = translator.lookup( set, "помню" );
+		if ( test::expect( !result.terms.empty() && result.terms.front().expression == "помнить" ) )
+		{
+			test::expectEqual( result.terms.front().form_of, std::string( "first-person singular present imperfective indicative, first-person singular future perfective indicative" ) );
+		}
+	} );
+
 	const test::Registrar form_of_text( "an entry reached by very many routes names the first of them", [] {
 		const auto source = test::scratch( "form-of-text-source" );
 		std::ofstream( source / "index.json" ) << R"json({"title": "Text", "revision": "1", "format": 3, "sourceLanguage": "ru"})json";

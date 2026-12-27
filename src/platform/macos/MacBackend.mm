@@ -1,6 +1,7 @@
 #include "MacBackend.h"
 
 #include "../Capture.h"
+#include "../PopupPlacement.h"
 #include "../ocr/OcrCapture.h"
 #include "AxCapture.h"
 #include "CgScreen.h"
@@ -585,34 +586,14 @@ namespace lexiglance::platform
 				const Point where = { .x = a.x + ( a.width / 2 ), .y = a.y + ( a.height / 2 ) };
 				// A pixel of the image is a pixel of the display, sharp whatever the scale it was drawn at (the desktop's, or the
 				// popup scale setting, which on every platform counts device pixels); the window is in points.
-				popup_backing_ = backingAt( where );
-				const double w = popup_size_.width / popup_backing_;
-				const double h = popup_size_.height / popup_backing_;
-
-				const Rect   monitor    = monitorAt( where );
-				const double gap        = popup_.style.px( popup_offset_y_ ) / popup_backing_;
-				double       x          = a.x + ( popup_.style.px( popup_offset_x_ ) / popup_backing_ );
-				const double below      = a.y + a.height + gap;
-				const double above      = a.y - gap - h;
-				const bool   fits_below = below + h <= monitor.y + monitor.height;
-				const bool   fits_above = above >= monitor.y;
-				const double last       = std::max<double>( monitor.y, monitor.y + monitor.height - h );
-				double       y          = 0;
-				if ( placement_ == config::PopupPlacement::AboveText )
-				{
-					y = fits_above ? above : fits_below ? below
-					                                    : last;
-				}
-				else
-				{
-					y = fits_below ? below : fits_above ? above
-					                                    : last;
-				}
-				x = std::clamp<double>( x, monitor.x, std::max<double>( monitor.x, monitor.x + monitor.width - w ) );
+				popup_backing_     = backingAt( where );
+				const auto  points = [&]( int pixels ) { return static_cast<int>( std::ceil( pixels / popup_backing_ ) ); };
+				const Point offset{ .x = static_cast<int>( std::lround( popup_.style.px( popup_offset_x_ ) / popup_backing_ ) ), .y = static_cast<int>( std::lround( popup_.style.px( popup_offset_y_ ) / popup_backing_ ) ) };
 
 				ensurePopupWindow();
-				popup_rect_ = { .x = static_cast<int>( std::floor( x ) ), .y = static_cast<int>( std::floor( y ) ), .width = static_cast<int>( std::ceil( w ) ), .height = static_cast<int>( std::ceil( h ) ) };
-				[popup_window_ setFrame:cocoaRect( x, y, w, h ) display:NO];
+				popup_rect_        = placePopup( a, monitorAt( where ), { .width = points( popup_size_.width ), .height = points( popup_size_.height ) }, offset, placement_ );
+				popup_size_.height = std::min( popup_size_.height, static_cast<int>( std::lround( popup_rect_.height * popup_backing_ ) ) );
+				[popup_window_ setFrame:cocoaRect( popup_rect_.x, popup_rect_.y, popup_size_.width / popup_backing_, popup_size_.height / popup_backing_ ) display:NO];
 				popup_canvas_.resize( popup_size_.width, popup_size_.height );
 				paintPopup( true );
 				[popup_window_ orderFrontRegardless];
