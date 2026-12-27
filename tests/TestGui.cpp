@@ -7,6 +7,7 @@
 #include "Downloader.h"
 #include "LanguageGroup.h"
 #include "LanguageOverlay.h"
+#include "NewLanguageOverlay.h"
 #include "OcrInstall.h"
 #include "Settings.h"
 #include "VcRedist.h"
@@ -24,7 +25,10 @@
 #include <QLocalServer>
 #include <QMenu>
 #include <QMessageBox>
+#include <QNetworkProxy>
 #include <QProcess>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTextDocument>
 
 #include <algorithm>
@@ -387,6 +391,75 @@ namespace
 	}
 
 	const test::Registrar added_language( "gui: a language is installed from its card, listed, and removed", &addedLanguage );
+
+	// Every connection ends at a proxy of the test's, which never answers.
+	class NoNetwork
+	{
+	public:
+		NoNetwork()
+		{
+			proxy_.listen( QHostAddress::LocalHost );
+			QNetworkProxy::setApplicationProxy( { QNetworkProxy::HttpProxy, QStringLiteral( "127.0.0.1" ), proxy_.serverPort() } );
+		}
+
+		~NoNetwork()
+		{
+			QNetworkProxy::setApplicationProxy( QNetworkProxy::NoProxy );
+		}
+
+		NoNetwork( const NoNetwork& )            = delete;
+		NoNetwork& operator=( const NoNetwork& ) = delete;
+		NoNetwork( NoNetwork&& )                 = delete;
+		NoNetwork& operator=( NoNetwork&& )      = delete;
+
+		// Whoever waits for an answer gets an error.
+		void refuse()
+		{
+			proxy_.close();
+			qDeleteAll( proxy_.findChildren<QTcpSocket*>() );
+		}
+
+	private:
+		QTcpServer proxy_;
+	};
+
+	void newLanguage()
+	{
+		const Application       application;
+		NoNetwork               network;
+		QWidget                 window;
+		std::string             made;
+		gui::NewLanguageOverlay form(
+				[&]( const std::string& language ) {
+					made = language;
+					return QString();
+				},
+				&window
+		);
+		window.resize( 900, 700 );
+		window.show();
+		form.open();
+		auto*       create = button( form, QStringLiteral( "Create" ) );
+		const auto* name   = form.findChild<QComboBox*>();
+		// A made-up one has no dictionary to look for.
+		name->lineEdit()->setText( QStringLiteral( "Klingon" ) );
+		test::expect( create->isEnabled() );
+		name->lineEdit()->setText( QStringLiteral( "Spanish" ) );
+		test::expect( !create->isEnabled() );
+		QElapsedTimer timer;
+		timer.start();
+		waitFor( [&] { return create->isEnabled() || timer.elapsed() > 1000; } );
+		test::expect( !create->isEnabled() );
+		// Nobody could be asked: it keeps its dictionary.
+		network.refuse();
+		if ( test::expect( waitFor( [&] { return create->isEnabled(); } ) ) )
+		{
+			create->click();
+			test::expect( made.contains( "wty-es-en" ) );
+		}
+	}
+
+	const test::Registrar new_language( "gui: a new language is made once its dictionary was looked for", &newLanguage );
 
 	// An archive with the names of the real one, holding something else.
 	void forgedRuntime()

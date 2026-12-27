@@ -176,6 +176,8 @@ namespace lexiglance::gui
 			const QSignalBlocker blocker( code_ );
 			code_->setText( known_ ? codeOf( *known_ ) : qs( addon::codeFor( ss( typed ) ) ) );
 		}
+		// The same code is asked about only once its language is known.
+		asked_.clear();
 		describe();
 	}
 
@@ -238,7 +240,7 @@ namespace lexiglance::gui
 		}
 		problem_->setText( problem );
 		problem_->setVisible( !problem.isEmpty() );
-		make_button_->setEnabled( problem.isEmpty() && !code.empty() && !name_.isEmpty() );
+		make_button_->setEnabled( problem.isEmpty() && !code.empty() && !name_.isEmpty() && ( !known_ || dictionary_ ) );
 		if ( isVisible() )
 		{
 			place();
@@ -252,10 +254,11 @@ namespace lexiglance::gui
 		{
 			return;
 		}
-		downloader_->resolve( QUrl( qs( addon::dictionaryAddress( ss( asked_ ) ) ) ), [this, asked = asked_]( const QUrl&, const QString& error ) {
+		downloader_->resolve( QUrl( qs( addon::dictionaryAddress( ss( asked_ ) ) ) ), [this, asked = asked_]( const QUrl& url, const QString& error ) {
 			if ( asked == asked_ )
 			{
-				dictionary_ = error.isEmpty();
+				// Offered too when nobody could be asked: most languages have one.
+				dictionary_ = error.isEmpty() || url.isEmpty();
 				describe();
 			}
 		} );

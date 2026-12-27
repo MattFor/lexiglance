@@ -202,7 +202,7 @@ namespace lexiglance::gui
 			reply->deleteLater();
 			if ( reply->error() != QNetworkReply::NoError )
 			{
-				done( {}, reply->errorString() );
+				done( reply->error() == QNetworkReply::ContentNotFoundError ? reply->url() : QUrl(), reply->errorString() );
 				return;
 			}
 			done( reply->url(), {} );

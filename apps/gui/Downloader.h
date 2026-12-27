@@ -33,7 +33,8 @@ namespace lexiglance::gui
 		// Small in-memory request, e.g. a dictionary's update index.
 		void fetch( const QUrl& url, Fetched done );
 
-		// Where `url` leads after its redirects (a HEAD request), e.g. a project's latest release.
+		// Where `url` leads after its redirects (a HEAD request), e.g. a project's latest release. With an error there is
+		// a URL only when the server has nothing there.
 		void resolve( const QUrl& url, Resolved done );
 
 	private:
