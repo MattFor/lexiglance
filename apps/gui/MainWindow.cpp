@@ -890,7 +890,9 @@ QStatusBar QLabel { padding: 3px 8px; color: %6; }
 
 	void MainWindow::updateStatus( const json::Value& status )
 	{
-		connection_->setText( statusLine( status, client_->bytesSent(), client_->bytesReceived() ) );
+		const QString line = statusLine( status, client_->bytesSent(), client_->bytesReceived() );
+		connection_->setText( connection_->fontMetrics().elidedText( line, Qt::ElideRight, connection_->contentsRect().width() ) );
+		connection_->setToolTip( line );
 		client_->setDaemonPid( status["pid"].asInt() );
 		// After an update the daemon still running can be the older version: this one's replaces it, once. So does another
 		// copy's daemon when this is the installed copy (the release just put in place of a build, say).
