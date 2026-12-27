@@ -6,6 +6,7 @@
 #include "DictionariesPage.h"
 #include "Downloader.h"
 #include "LanguageGroup.h"
+#include "LanguageModelGroup.h"
 #include "LanguageOverlay.h"
 #include "NewLanguageOverlay.h"
 #include "OcrInstall.h"
@@ -713,6 +714,48 @@ namespace
 	}
 
 	const test::Registrar own_model( "gui: an own recognition model is copied with its character list, and deleted", &ownModel );
+
+	// The daemon that runs as administrator (Windows) starts no program, llama.cpp neither: said before a gigabyte comes.
+	void modelAsAdministrator()
+	{
+		const Application application;
+		QDir().mkpath( gui::qs( lg::paths::runtimeDir().string() ) );
+		QLocalServer server;
+		if ( !test::expect( server.listen( gui::qs( lg::paths::ipcEndpoint() ) ) ) )
+		{
+			return;
+		}
+		bool administrator = true;
+		QObject::connect( &server, &QLocalServer::newConnection, &server, [&] {
+			auto* daemon = server.nextPendingConnection();
+			QObject::connect( daemon, &QLocalSocket::readyRead, daemon, [&administrator, daemon] {
+				while ( daemon->canReadLine() )
+				{
+					const auto request = lg::json::Document::parse( daemon->readLine().toStdString() );
+					const bool status  = request->root()["method"].asString() == "status";
+					daemon->write( QByteArray::fromStdString( lg::ipc::response( request->root()["id"].asInt(), status && administrator ? R"({"run_as_administrator":true})" : "{}" ) ) );
+				}
+			} );
+		} );
+
+		gui::DaemonClient       client;
+		gui::Settings           settings( client );
+		gui::LanguageModelGroup group( { .client = &client, .settings = &settings, .show_page = {}, .show_summary = {} } );
+		settings.config().translation.engine = "file";
+		const auto says                      = [&group] {
+			const auto labels = group.findChildren<QLabel*>();
+			return std::ranges::any_of( labels, []( const QLabel* label ) { return label->text().contains( QStringLiteral( "administrator" ) ); } );
+		};
+		client.connectNow();
+		test::expect( waitFor( [&] { return client.connected(); } ) );
+		group.refresh();
+		test::expect( waitFor( says ) );
+		administrator = false;
+		group.refresh();
+		test::expect( waitFor( [&] { return !says(); } ) );
+	}
+
+	const test::Registrar model_as_administrator( "gui: a language model that Run as administrator keeps from running is not offered without a word", &modelAsAdministrator );
 
 	// The recognition model of an older version reads until the better one is downloaded, its character list with it.
 	void betterModels()

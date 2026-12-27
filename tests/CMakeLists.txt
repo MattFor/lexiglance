@@ -113,6 +113,7 @@ if(TARGET lexiglance AND NOT WIN32)
         ${GUI_DIR}/DictionariesPage.cpp
         ${GUI_DIR}/Downloader.cpp
         ${GUI_DIR}/LanguageGroup.cpp
+        ${GUI_DIR}/LanguageModelGroup.cpp
         ${GUI_DIR}/LanguageOverlay.cpp
         ${GUI_DIR}/NewLanguageOverlay.cpp
         ${GUI_DIR}/OcrInstall.cpp

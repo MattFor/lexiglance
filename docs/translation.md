@@ -48,7 +48,8 @@ with it. No model is good at internet slang.
 that reads it, so use files from a trusted source only. llama.cpp runs as a process of its own, answers only to
 Lexiglance and to nothing on the network, and is ended about ten minutes after the last translation.
 
-There is no llama.cpp download for Intel Macs. A server works there.
+There is no llama.cpp download for Intel Macs, and on Windows llama.cpp does not run while **Run as administrator** is
+on. A server works there.
 
 ## A server
 

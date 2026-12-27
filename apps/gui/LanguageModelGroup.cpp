@@ -235,6 +235,11 @@ namespace lexiglance::gui
 		}
 		loading_ = false;
 		showEngine();
+		// Turning the option on or off starts another daemon, whose settings bring this here again.
+		context_.client->call( "status", "{}", [this]( const json::Value* status, const QString& ) {
+			administrator_ = status != nullptr && ( *status )["run_as_administrator"].asBool();
+			updateState();
+		} );
 	}
 
 	void LanguageModelGroup::store()
@@ -301,6 +306,11 @@ namespace lexiglance::gui
 			else
 			{
 				about_->setText( QStringLiteral( "llama.cpp runs this file on this computer. The models below translate when it cannot. Only use a file from a source that can be trusted." ) );
+			}
+			if ( administrator_ )
+			{
+				// Its daemon starts no program (process::guard()).
+				about_->setText( QStringLiteral( "No language model runs on this computer while Run as administrator is on. " ) + about_->text() );
 			}
 			download_->setVisible( !busy_ && missing > 0 && !runner.archive.empty() );
 			download_->setText( QStringLiteral( "Download (%1)" ).arg( translation_install::megabytes( missing ) ) );

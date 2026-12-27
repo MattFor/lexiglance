@@ -60,8 +60,9 @@ namespace lexiglance::gui
 		QPlainTextEdit* prompt_;
 		QWidget*        prompt_row_;
 		QLabel*         status_;
-		bool            loading_ = false;
-		bool            busy_    = false;
+		bool            loading_       = false;
+		bool            busy_          = false;
+		bool            administrator_ = false; // Run as administrator is on
 	};
 
 } // namespace lexiglance::gui
