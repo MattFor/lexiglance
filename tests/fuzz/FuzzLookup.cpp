@@ -2,6 +2,7 @@
 #include <lexiglance/dictionary/Dictionary.h>
 #include <lexiglance/dictionary/Importer.h>
 #include <lexiglance/ipc/Messages.h>
+#include <lexiglance/language/Language.h>
 #include <lexiglance/lookup/Translator.h>
 
 #include <cstddef>
@@ -42,6 +43,22 @@ namespace
 		return std::make_shared<const lg::lookup::DictionarySet>( std::move( loaded ) );
 	}
 
+	// What a page of text goes through before its lookup: who speaks, a time, a channel's mark, the language.
+	void onScreen( std::string_view text )
+	{
+		const auto line = text.substr( 0, text.find( '\n' ) );
+		if ( lg::lang::speakerLabel( line ) > line.size() || lg::lang::speakerLabel( line, true ) > line.size() )
+		{
+			__builtin_trap();
+		}
+		( void )lg::lang::endsInTime( line );
+		( void )lg::lang::channelMark( line );
+		std::vector<const lg::lang::Language*> among( lg::lang::languages().begin(), lg::lang::languages().end() );
+		( void )lg::lang::startsInKnownScript( line, among, text );
+		lg::lang::keepSentenceLanguage( text, among );
+		( void )lg::lang::translationLanguage( text, nullptr, among );
+	}
+
 } // namespace
 
 // Text from the screen, OCR or an IPC client, looked up and written out as the daemon answers a lookup request.
@@ -63,5 +80,6 @@ extern "C" int LLVMFuzzerTestOneInput( const std::uint8_t* data, std::size_t siz
 		__builtin_trap();
 	}
 	( void )translator.readings( set, text.substr( 0, 64 ), {} );
+	onScreen( text );
 	return 0;
 }
