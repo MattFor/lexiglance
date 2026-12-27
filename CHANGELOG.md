@@ -73,6 +73,9 @@
 - Lexiglance quits at once during a slow translation.
 - A translation server that never answers delays one sentence, not each one.
 - New translation settings no longer hold up lookups or keep an old translation.
+- Windows and macOS: every quick press of the trigger or the sentence key counts.
+- Windows: Lexiglance starts also when another account uses the name of its connection.
+- Windows: the Translation page says that no language model runs on the computer while **Run as administrator** is on.
 - In Linux terminals such as Xfce Terminal and GNOME Terminal, the word under the pointer is found and marked in lines
   with Japanese, Korean, emoji or tabs. Before, a word further right was taken, or none.
 
@@ -83,6 +86,7 @@
   rights as soon as it starts. It loads no library and starts no program from a folder that other programs can change.
 - **Run as administrator** is turned off once by this update when an older version turned it on. Health says so, and
   turning it on again takes one Windows prompt. Windows also asks again after each update.
+- After an update, the old copy of **Run as administrator** can no longer be started.
 - While Lexiglance runs as administrator, other programs are not told what is looked up over a program that also does.
 - After an import, only a file that Lexiglance itself put there for the import is deleted.
 - While Lexiglance runs as administrator, developer mode is off, and keys typed into a program that runs as
