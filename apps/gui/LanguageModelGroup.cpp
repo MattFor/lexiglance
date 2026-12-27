@@ -135,6 +135,7 @@ namespace lexiglance::gui
 		url_->setPlaceholderText( QStringLiteral( "http://localhost:11434 (Ollama), http://localhost:1234 (LM Studio), https://…" ) );
 		server_form->addRow( QStringLiteral( "Address" ), url_ );
 		model_->setEditable( true );
+		model_->setAccessibleName( QStringLiteral( "Model" ) );
 		model_->setInsertPolicy( QComboBox::NoInsert );
 		model_->setSizePolicy( QSizePolicy::Expanding, QSizePolicy::Fixed );
 		auto* model_row = new QHBoxLayout();

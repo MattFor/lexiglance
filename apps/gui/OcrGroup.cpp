@@ -152,6 +152,8 @@ namespace lexiglance::gui
 		auto* own = new QHBoxLayout();
 		choose_->setToolTip( QStringLiteral( "A PaddleOCR text recognition model (.onnx) to read with instead of the downloaded one. A model without a character list of its own needs it beside it, as a .txt with the same name." ) );
 		remove_->setToolTip( QStringLiteral( "Deletes Lexiglance's copy of the model. The downloaded one reads again." ) );
+		choose_->setAccessibleName( QStringLiteral( "Choose own recognition model" ) );
+		remove_->setAccessibleName( QStringLiteral( "Remove own recognition model" ) );
 		own->addWidget( own_, 1 );
 		own->addWidget( choose_ );
 		own->addWidget( remove_ );

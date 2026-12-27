@@ -62,6 +62,7 @@ namespace lexiglance::gui
 		toolbar->addWidget( remove_ );
 		layout->addLayout( toolbar );
 
+		list_->setAccessibleName( QStringLiteral( "Languages" ) );
 		list_->setColumnCount( 2 );
 		list_->setHeaderLabels( { QStringLiteral( "Language" ), QStringLiteral( "Origin" ) } );
 		list_->setRootIsDecorated( false );
