@@ -1,5 +1,6 @@
 #include "OcrCapture.h"
 
+#include "MessageTime.h"
 #include "Tesseract.h"
 
 #include <lexiglance/core/Paths.h>
@@ -2087,6 +2088,8 @@ namespace lexiglance::platform
 			return std::max( 1, static_cast<int>( std::lround( c.to - c.from ) ) );
 		}
 
+		std::optional<std::pair<int, int>> gapBetween( const std::vector<ocr::Character>& chars, std::pair<std::size_t, std::size_t> one, std::pair<std::size_t, std::size_t> other, const InkColumns& ink );
+
 		// Japanese and Chinese are written without spaces, so a wide gap between two of their characters is not a word
 		// break but a break between two separate things: the columns of a menu, a word beside its reading. It gets a
 		// space, which ends the sentence there, so translating one of them leaves the other alone. Only an unmistakable
@@ -2151,6 +2154,13 @@ namespace lexiglance::platform
 				std::ranges::nth_element( heights, heights.begin() + static_cast<std::ptrdiff_t>( heights.size() / 2 ) );
 				return heights[heights.size() / 2];
 			};
+			// The gap before a message's time (12:39, 昨日 12:39, Today at 12:39) is narrower.
+			const float digit = timeDigit( line );
+			std::size_t time  = digit > 0.0F ? chars.size() : 0;
+			while ( time > 1 && ( utf8::first( chars[time - 1].text ) < 0x80 || std::u32string_view( U"昨今日午前後：" ).contains( utf8::first( chars[time - 1].text ) ) ) )
+			{
+				--time;
+			}
 			for ( std::size_t i = chars.size(); i-- > 1; )
 			{
 				if ( !plain( chars[i] ) || !plain( chars[i - 1] ) )
@@ -2167,9 +2177,22 @@ namespace lexiglance::platform
 					chars.insert( chars.begin() + static_cast<std::ptrdiff_t>( i ), { .text = " ", .confidence = std::min( chars[i].confidence, chars[i - 1].confidence ), .from = chars[i - 1].to, .to = chars[i].from } );
 					continue;
 				}
-				if ( gap * 5 >= size * 4 )
+				if ( gap * 5 >= size * 4 || ( i == time && static_cast<float>( gap ) > digit ) )
 				{
 					chars.insert( chars.begin() + static_cast<std::ptrdiff_t>( i ), { .text = " ", .confidence = std::min( chars[i].confidence, chars[i - 1].confidence ), .from = chars[i - 1].to, .to = chars[i].from } );
+				}
+			}
+			// How wide its spaces are tells such a time (timeAtEnd()).
+			for ( std::size_t i = 1; digit > 0.0F && i + 1 < chars.size(); ++i )
+			{
+				if ( !isSpace( chars[i].text ) && utf8::first( chars[i].text ) != 0x3000 )
+				{
+					continue;
+				}
+				if ( const auto gap = gapBetween( chars, { i - 1, i }, { i + 1, i + 2 }, ink ) )
+				{
+					chars[i].from = static_cast<float>( gap->first );
+					chars[i].to   = static_cast<float>( gap->second );
 				}
 			}
 		}
@@ -2999,17 +3022,6 @@ namespace lexiglance::platform
 				spreadWords( chars, words, extents, ink, height );
 			}
 
-			// The recognised text from the character under the pointer on, if the recognition is sure enough.
-			[[nodiscard]] static std::string lineText( const ocr::TextLine& line )
-			{
-				std::string text;
-				for ( const auto& c : line.characters )
-				{
-					text.append( c.text );
-				}
-				return text;
-			}
-
 			// A chat channel's mark boxed on its own: the message after it is in any script.
 			[[nodiscard]] static bool channelMark( const ocr::TextLine& line )
 			{
@@ -3051,27 +3063,11 @@ namespace lexiglance::platform
 				std::erase_if( cached.cut, [&]( const auto& c ) { return !cached.lines[c.first]; } );
 			}
 
-			// Whether a line is the one over a chat message, its writer's name and the time: it ends in a time of day, or
-			// what is beside it on its row does. No sentence runs on from it or on to it.
+			// Whether a chat message ends between two lines, or parts of one, the second going on from the first.
 			template <typename Read>
-			[[nodiscard]] static bool messageHeader( const PaddleRegion& cached, std::size_t index, const Read& read )
+			[[nodiscard]] static bool messageBetween( const PaddleRegion& cached, std::size_t upper, std::size_t lower, const Read& read )
 			{
-				if ( read( index ).vertical || lang::endsInTime( lineText( read( index ) ) ) )
-				{
-					return !read( index ).vertical;
-				}
-				const ocr::Box&            a = cached.boxes[index];
-				std::optional<std::size_t> beside;
-				for ( std::size_t i = 0; i < cached.strict; ++i )
-				{
-					const ocr::Box& b       = cached.boxes[i];
-					const int       overlap = std::min( a.inner_y + a.inner_height, b.inner_y + b.inner_height ) - std::max( a.inner_y, b.inner_y );
-					if ( i != index && overlap * 2 >= std::min( a.inner_height, b.inner_height ) && b.inner_x >= a.inner_x + a.inner_width && ( !beside || b.inner_x < cached.boxes[*beside].inner_x ) )
-					{
-						beside = i;
-					}
-				}
-				return beside && lang::endsInTime( lineText( read( *beside ) ) );
+				return platform::messageBetween( std::span( cached.boxes ).first( cached.strict ), upper, lower, read );
 			}
 
 			// The lines the text of line `chosen` goes on in, in order, until one ends a sentence: at most four, and 400
@@ -3087,7 +3083,7 @@ namespace lexiglance::platform
 				{
 					const auto next = continuation( cached, current, line.vertical );
 					// A line that begins with a name or a channel's mark is the next message of a chat, not this one going on.
-					if ( !next || *next == chosen || std::ranges::contains( following, &read( *next ) ) || !sameScript( line, read( *next ) ) || lang::speakerLabel( lineText( read( *next ) ) ) > 0 || channelMark( read( *next ) ) || messageHeader( cached, *next, read ) )
+					if ( !next || *next == chosen || std::ranges::contains( following, &read( *next ) ) || !sameScript( line, read( *next ) ) || lang::speakerLabel( lineText( read( *next ) ) ) > 0 || channelMark( read( *next ) ) || messageBetween( cached, current, *next, read ) )
 					{
 						break;
 					}
@@ -3110,7 +3106,7 @@ namespace lexiglance::platform
 				for ( int more = 0; more < 4 && lang::speakerLabel( lineText( read( current ) ) ) == 0 && !channelMark( read( current ) ); ++more )
 				{
 					const auto previous = precedingLine( cached, current, line.vertical );
-					if ( !previous || *previous == chosen || std::ranges::contains( preceding, &read( *previous ) ) || ( !sameScript( line, read( *previous ) ) && !channelMark( read( *previous ) ) ) || endsSentence( lineText( read( *previous ) ) ) || messageHeader( cached, *previous, read ) )
+					if ( !previous || *previous == chosen || std::ranges::contains( preceding, &read( *previous ) ) || ( !sameScript( line, read( *previous ) ) && !channelMark( read( *previous ) ) ) || endsSentence( lineText( read( *previous ) ) ) || messageBetween( cached, *previous, current, read ) )
 					{
 						break;
 					}

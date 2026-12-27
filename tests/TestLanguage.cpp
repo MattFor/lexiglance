@@ -384,11 +384,11 @@ namespace
 	} );
 
 	const test::Registrar line_ends_in_time( "language the line over a chat message ends in a time", [] {
-		for ( const char* line : { "00:39", "23/12/2026, 00:39", "ゆうき 昨日 9:05", "Оксана Сегодня, в 12:39", "지민 오후 3:12 ", "Kotik Yesterday at 12:39 AM", "yuki_03 12：39 pm", "Фә Yesterday at 6:39 АМ", "12:39 РМ" } )
+		for ( const char* line : { "00:39", "23/12/2026, 00:39", "ゆうき 昨日 9:05", "Оксана Сегодня, в 12:39", "지민 오후 3:12 ", "Kotik Yesterday at 12:39 AM", "yuki_03 12：39 pm", "Фә Yesterday at 6:39 АМ", "12:39 РМ", "Max Gestern um 12:39 Uhr" } )
 		{
 			test::expect( lg::lang::endsInTime( line ) );
 		}
-		for ( const char* line : { "", "2026", "12:3", "1239", ":39", "12:75", "12:39に集合", "am", "それな。", "xD :39", "Осталось 3", "в 12:39 там" } )
+		for ( const char* line : { "", "2026", "12:3", "1239", ":39", "12:75", "12:39に集合", "am", "それな。", "xD :39", "Осталось 3", "в 12:39 там", "um 12 Uhr" } )
 		{
 			test::expect( !lg::lang::endsInTime( line ) );
 		}

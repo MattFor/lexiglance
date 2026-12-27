@@ -1,4 +1,5 @@
 #include "../src/platform/linux/X11Pixel.h"
+#include "../src/platform/ocr/MessageTime.h"
 #include "Test.h"
 
 #include <lexiglance/core/Utf8.h>
@@ -8,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <fstream>
 #include <initializer_list>
 #include <ios>
@@ -228,6 +230,97 @@ namespace
 		test::expectEqual( taken( "[ALL] h3adshot: дaёшь)))", "даёшь))", slavic ), std::string( "[ALL] h3adshot: дaёшь)))" ) );
 		test::expectEqual( taken( "[ALL] h3adshot: ro 6", "го на б", slavic ), std::string( "[ALL] h3adshot: ro 6" ) );
 		test::expectEqual( taken( "[ALL] h3adshot: ro 6", "ro 6", japanese ), std::string( "[ALL] h3adshot: ro 6" ) );
+	} );
+
+	// A box of text on screen: where (beside the one before it if x is 0), its letters' size, and the text. What is after
+	// a tab stands off from what is before it, in smaller letters.
+	struct Row
+	{
+		int              x    = 0;
+		int              y    = 0;
+		int              size = 16;
+		std::string_view text;
+		// Whether it is another message than the row before it.
+		bool another = false;
+		// Beside the text, which goes on in the row after it.
+		bool panel = false;
+	};
+
+	void expectMessages( std::string_view what, const std::vector<Row>& rows )
+	{
+		std::vector<lg::ocr::Box>      boxes;
+		std::vector<lg::ocr::TextLine> lines;
+		for ( const Row& row : rows )
+		{
+			auto& line = lines.emplace_back();
+			auto  at   = static_cast<float>( row.x > 0 ? row.x : boxes.back().inner_x + boxes.back().inner_width + 10 );
+			auto  size = static_cast<float>( row.size );
+			for ( const char32_t c : lg::utf8::toUtf32( row.text ) )
+			{
+				// As in the chats: 10 pixels before the time, and a space with the edges of the letters beside it.
+				const float width = c == U'\t' ? 10.0F : size * ( c == U' ' ? 0.35F : c < 0x2E80 ? 0.55F
+				                                                                                 : 1.0F );
+				line.characters.push_back( { .text = c == U'\t' ? " " : lg::utf8::fromUtf32( std::u32string( 1, c ) ), .confidence = 0.9F, .from = at, .to = at + width } );
+				at += width;
+				size = c == U'\t' ? size * 0.75F : size;
+			}
+			const int from = static_cast<int>( line.characters.front().from );
+			boxes.push_back( { .inner_x = from, .inner_y = row.y, .inner_width = static_cast<int>( at ) - from, .inner_height = row.size * 5 / 8 } );
+		}
+		const auto  read  = [&]( std::size_t index ) -> const lg::ocr::TextLine& { return lines[index]; };
+		std::size_t above = 0;
+		for ( std::size_t i = 1; i < rows.size(); ++i )
+		{
+			if ( rows[i].panel )
+			{
+				continue;
+			}
+			if ( lg::platform::messageBetween( boxes, above, i, read ) != rows[i].another )
+			{
+				test::report( std::string( what ).append( rows[i].another ? ": runs on to \"" : ": breaks before \"" ).append( rows[i].text ).append( "\"" ), std::source_location::current() );
+			}
+			above = i;
+		}
+	}
+
+	const test::Registrar ocr_message_headers( "ocr a message ends at the name and time over the next", [] {
+		for ( const auto& [name, time] : std::initializer_list<std::pair<std::string, std::string>>{ { "Kotik", "Yesterday at 12:39 AM" }, { "Some Long Name", "12:39 PM" }, { "yuki_03", "12/23/2026 12:39 AM" }, { "ゆうき", "昨日 9:05" }, { "さくら", "12:39" }, { "名前", "2026/12/23 0:39" }, { "Max Mustermann", "Gestern um 12:39 Uhr" }, { "Anna", "23.12.2026, 00:39" } } )
+		{
+			const std::string header = std::format( "{}\t{}", name, time );
+			expectMessages( header, { { 72, 34, 16, header }, { 72, 56, 16, "それな", true }, { 72, 95, 16, header, true }, { 72, 117, 16, "明日の放課後、屋上に来て", true }, { 72, 139, 16, "くれないか" }, { 72, 178, 16, header, true } } );
+			// The time in a box of its own.
+			expectMessages( time, { { 72, 56, 16, "Na klar" }, { 72, 95, 16, name, true }, { 0, 96, 12, time, true }, { 72, 117, 16, "Kommst du heute noch vorbei", true }, { 72, 139, 16, "oder lieber morgen" } } );
+		}
+	} );
+
+	const test::Registrar ocr_message_bubbles( "ocr a bubble's text goes on to the line with its time", [] {
+		// Telegram: 21 pixels from line to line, 36 to the next bubble. WhatsApp: 19 and 35.
+		for ( const auto& [line, bubble] : { std::pair{ 21, 36 }, std::pair{ 19, 35 } } )
+		{
+			const int two   = 40 + bubble;
+			const int three = two + line + bubble;
+			const int last  = three + ( 2 * line ) + bubble;
+			expectMessages( "the time in the line's box", { { 32, 40, 16, "Na klar\t12:33" }, { 32, two, 16, "Wir haben gestern den ganzen", true }, { 32, two + line + 2, 16, "Abend auf dich gewartet\t12:34" }, { 32, three, 16, "明日の放課後、みんなで一緒に駅前の", true }, { 32, three + line, 16, "新しい店に行くことにしたから、時間" }, { 32, three + ( 2 * line ) + 2, 16, "があれば来てくれないか\t12:35" }, { 32, last, 16, "それな\t9:36 PM", true } } );
+			expectMessages( "the time in a box of its own", { { 32, 40, 16, "Na klar" }, { 0, 45, 12, "12:33", true }, { 32, two, 16, "Wir haben gestern den ganzen", true }, { 32, two + line, 16, "Abend auf dich gewartet" }, { 0, two + line + 5, 12, "12:34", true }, { 32, three, 16, "明日の放課後、みんなで一緒に駅前の", true }, { 32, three + line, 16, "新しい店に行くことにしたから、時間" }, { 32, three + ( 2 * line ), 16, "があれば来てくれないか" }, { 0, three + ( 2 * line ) + 5, 12, "12:35", true }, { 32, last, 16, "それな", true } } );
+			// One alone on the screen.
+			expectMessages( "a bubble of two lines", { { 32, 40, 16, "Мы вчера весь вечер тебя" }, { 32, 40 + line, 16, "ждали возле кинотеатра\t12:34" } } );
+			// Its edge hides the gap before the time from the reading.
+			expectMessages( "a time read as the text's", { { 32, 40, 16, "Ну да 12:33" }, { 32, two, 16, "Мы вчера весь вечер тебя", true }, { 32, two + line, 16, "ждали возле кинотеатра 12:34" }, { 32, three, 16, "Ну да", true } } );
+		}
+	} );
+
+	const test::Registrar ocr_times_in_text( "ocr a sentence goes on after a time it names", [] {
+		expectMessages( "two lines", { { 40, 40, 16, "Wir treffen uns morgen um 18:30" }, { 40, 64, 16, "vor dem Bahnhof." } } );
+		expectMessages( "a paragraph", { { 40, 40, 16, "Der Zug nach Berlin fährt um 9:45 Uhr" }, { 40, 64, 16, "von Gleis drei ab und kommt dort um 13:20" }, { 40, 88, 16, "an, wenn alles gut geht" }, { 40, 136, 16, "Abfahrt 18:30", true }, { 40, 160, 16, "ab Gleis drei" } } );
+		expectMessages( "japanese", { { 40, 40, 16, "明日の集合時間は午前９時、出発は10:30" }, { 40, 64, 16, "ですから、遅れないように来てください。" } } );
+		expectMessages( "japanese with a space", { { 40, 40, 16, "会議は明日の 14:00" }, { 40, 64, 16, "から始まるので準備してください。" } } );
+		// A clock in a panel beside the text is not its time.
+		expectMessages( "a clock beside it", { { 72, 56, 16, "明日の放課後、みんなで一緒に駅前の新しい店に行く" }, { 640, 56, 14, "14:00", false, true }, { 72, 78, 16, "ことにしたから、必ず来てくれないかと思っているん" }, { 640, 78, 14, "14:01", false, true }, { 72, 100, 16, "だけどどうかな" } } );
+	} );
+
+	const test::Registrar ocr_time_as_one_character( "ocr a time that a model reads as one character", [] {
+		const lg::ocr::TextLine line{ .characters = { { .text = "12:39", .confidence = 0.9F, .from = 0.0F, .to = 40.0F } } };
+		test::expect( lg::platform::timeDigit( line ) == 0.0F );
 	} );
 
 	// Whether the system has an ONNX Runtime of its own, which then answers about a model instead of saying it has none.

@@ -538,7 +538,7 @@ namespace lexiglance::lang
 			const auto* const last = std::ranges::find_if( letters, [&]( std::string_view letter ) { return of.ends_with( letter ); } );
 			return last != letters.end() ? of.substr( 0, of.size() - last->size() ) : of;
 		};
-		line = trimmed( line );
+		line = trimmed( without( trimmed( line ), { "Uhr" } ) );
 		if ( const auto half = without( line, { "M", "m", "М", "м", "Μ" } ); half.size() < line.size() )
 		{
 			line = trimmed( without( half, { "A", "a", "P", "p", "А", "а", "Р", "р", "Α", "Ρ", "ρ" } ) );
